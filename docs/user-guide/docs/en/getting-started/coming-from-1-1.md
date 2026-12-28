@@ -8,7 +8,7 @@ search: ["what's new", changes, version 2, where did it go]
 # Coming from 1.1
 
 AfterNight 1.1 had a dashboard, images docked with toolbars of their own, and a window for each process. This version
-has one main window: a [rail](../reference/glossary.md#rail) of places down its left, a top bar, a centre that shows
+has one main window: a [rail](../reference/glossary.md#rail) of places down its left, a top bar, a center that shows
 one place or one [task](../reference/glossary.md#task) at a time, a [readout](../reference/glossary.md#readout) beside
 the images and a status line along the bottom.
 
@@ -25,15 +25,15 @@ window.
 
 Installing this version over 1.1 keeps your settings, your recent files and the folders AfterNight uses, and
 AfterNight starts in the new main window. Your theme and contrast are kept as you chose them. Your accent and surface
-tint are kept too, and the Interface page of [Settings](../interface/settings-dialog.md) shows them as the colour
+tint are kept too, and the Interface page of [Settings](../interface/settings-dialog.md) shows them as the color
 preset they make, or as **Custom**. The density, which 1.1 did not have, starts at **Compact**.
 [Appearance](../interface/appearance.md) describes these choices.
 
 Two things of 1.1 are not kept:
 
-- **Some favourites and recent processes.** One that names a retired process leaves its list without a message. So does
+- **Some favorites and recent processes.** One that names a retired process leaves its list without a message. So does
   one that names **Star Profiler v2**, **Range Selection**, **Binarize** or **CFA Integer Resample**. Those four are
-  still there, the first as **Star Profiler**: mark them as favourites again.
+  still there, the first as **Star Profiler**: mark them as favorites again.
 - **Saved star profiles.** An `.anspv1` or `.anspv2` file is refused. Detect the stars again with
   [Star Profiler](../processes/star-operations/star-profiler.md) and save them as an `.anstars` file.
 
@@ -49,7 +49,7 @@ Two things of 1.1 are not kept:
 | The status bar | The status line: the box that chooses the [active image](../reference/glossary.md#active-image), the image's facts and zoom, the sky coordinates, and the **Console** button | [The Main Window](../interface/overview.md) |
 | The window's size and place, kept between sessions | Kept the same way. A [project](../reference/glossary.md#project) also keeps its workspaces and the images open in them. | [Projects](../interface/projects.md) |
 | The Session Console, a dock with its toolbar | A drawer above the status line, with the same toolbar, which can float in a window of its own. **Session Console** in the rail and **Console** in the status line open it. | [Session Console](../interface/log-viewer.md) |
-| Settings, nine pages | The same dialog, from the rail's **Settings**, with a tenth page, **Projects**. The Interface page adds colour presets, tint strength, density and Night. | [Settings](../interface/settings-dialog.md) |
+| Settings, nine pages | The same dialog, from the rail's **Settings**, with a tenth page, **Projects**. The Interface page adds color presets, tint strength, density and Night. | [Settings](../interface/settings-dialog.md) |
 | Help and About | **User Guide** and **Information** in the top bar, and the **Help** and **About** menus. ++f1++ opens this guide, at a process's page on its task. | [Top Bar and Menus](../interface/top-bar-and-menus.md) |
 
 ## Images and their views
@@ -69,7 +69,7 @@ Two things of 1.1 are not kept:
 
 | In 1.1 | Now | Page |
 | --- | --- | --- |
-| A process window | A task: a page of the centre with an item in the rail. It can float in a window of its own, from **Float as window** or by dragging its item, and be attached again. | [Tasks](../interface/tasks.md) |
+| A process window | A task: a page of the center with an item in the rail. It can float in a window of its own, from **Float as window** or by dragging its item, and be attached again. | [Tasks](../interface/tasks.md) |
 | The window's title, description and message strip | The task header, which names the process and its target, the column's header, and the message strip over the controls | [Tasks](../interface/tasks.md) |
 | The controls at the left, the preview at the right | The preview in the canvas at the left, the controls in the column at the right | [Tasks](../interface/tasks.md) |
 | The preview's toolbar | The canvas's floating toolbar, and the column's toggles row: **Preview**, **Preview area** and **Processed** | [Tasks](../interface/tasks.md) |
@@ -77,7 +77,7 @@ Two things of 1.1 are not kept:
 | A run's progress and its **Cancel** | A row of the task's column that says how far the run has come, **Cancel** in the footer, and a ring around the task's item in the rail | [Tasks](../interface/tasks.md) |
 | Several process windows, each on its image | Several tasks, each with its item in the rail | [The Rail and Its Places](../interface/rail-and-places.md) |
 | A view locked while a run writes it | The view names the task that writes it, with **Show** to go to the task | [Tasks](../interface/tasks.md) |
-| The Process menu, Favorite Processes and Recent Processes | The same menus, and the command palette, which lists the favourites first | [Command Palette](../interface/command-palette.md) |
+| The Process menu, Favorite Processes and Recent Processes | The same menus, and the command palette, which lists the favorites first | [Command Palette](../interface/command-palette.md) |
 | A process that is no longer in the menus | The process that does its work now. The command palette finds it by the retired name. | [Processes Retired In 2.0](../reference/retired-processes.md) |
 | Star Profiler v1 and Star Profiler v2 | One Star Profiler, in the same menu | [Star Profiler](../processes/star-operations/star-profiler.md) |
 | An extension's process with a window of its own | A task too: one that describes its settings shows them in a column, and one that brings its own window keeps it, with an item in the rail | [Tasks Reference](../interface/tasks-reference.md) |
@@ -86,20 +86,20 @@ Two things of 1.1 are not kept:
 
 | In 1.1 | Now | Page |
 | --- | --- | --- |
-| A window of its own | A task whose page fills the centre, opened from the Integration place, Home's **Image integration** or **Process > Preprocess** | [Image Integration](../processes/stacking-integration/image-integration.md) |
+| A window of its own | A task whose page fills the center, opened from the Integration place, Home's **Image integration** or **Process > Preprocess** | [Image Integration](../processes/stacking-integration/image-integration.md) |
 | The Frame Sources and Workflow tabs | One stage list at the page's left, under **Run sheet**: **Bias**, **Darks**, **Flats**, **Lights**, then **Calibration**, **Registration**, **Stacking** and **Summary** | [Image Integration](../processes/stacking-integration/image-integration.md) |
 | Its six menus: Frames, Project, Edit, Run, Navigate, Help | The same menus, under the button of the task header, and the buttons at the foot of the stage list | [Image Integration](../processes/stacking-integration/image-integration.md) |
 | The Importing files window | A band over the stages, with the same **Pause**, **Resume** and **Cancel** | [Image Integration](../processes/stacking-integration/image-integration.md) |
 | The Image Integration - Processing window | The run's view, which takes the place of the stage's page until you close it. The task's item in the rail shows the run's progress, and so does the Integration place. | [Image Integration](../processes/stacking-integration/image-integration.md) |
 | A saved session, reopened with the window | An [integration job](../reference/glossary.md#integration-job), listed in the Integration place with how its last run ended | [Integration Hub](../interface/integration-hub.md) |
-| Image Integration Lite, Image Calibration, Image Registration, Image Stacking and Image List Analyzer | Tasks whose pages fill the centre, opened from the Integration place or from **Process > Preprocess** | [Integration Hub](../interface/integration-hub.md) |
+| Image Integration Lite, Image Calibration, Image Registration, Image Stacking and Image List Analyzer | Tasks whose pages fill the center, opened from the Integration place or from **Process > Preprocess** | [Integration Hub](../interface/integration-hub.md) |
 | Blink Comparator, the registration points and comet tracking | The same windows, from the same buttons | [Image Integration](../processes/stacking-integration/image-integration.md) |
 
 ## The keyboard
 
 Every key of 1.1 does what it did, and **Help > User Guide** keeps ++f1++. This version adds ++ctrl+k++ for the command
 palette, ++ctrl+shift+n++ for Night, ++ctrl+w++ for **File > Close**, ++ctrl+enter++ and ++esc++ on a task, ++f6++ and
-++shift+f6++ to move between the rail, the centre and the column, and ++alt++ for the menu bar.
+++shift+f6++ to move between the rail, the center and the column, and ++alt++ for the menu bar.
 [Keyboard Shortcuts](../reference/keyboard-shortcuts.md) lists them all.
 
 ## What is new

@@ -44,8 +44,8 @@ image: ../../assets/images/processes/color-calibration/color-calibration.webp
 alt: >-
   The Color Calibration task's column under its header, Color Calibration, with Target Image naming the master. Under
   the White Reference heading, the Reference image box at <--TARGET IMAGE-->, Lower Limit at 0 and Upper Limit at 0.9
-  with their sliders, and the Region of Interest section ticked, with Left 6000, Top 200, Width 1000, Height 1000 and
-  a From Selection button. Below, Manual White Balance unticked over its greyed Red, Green and Blue at 1, the Output
+  with their sliders, and the Region of Interest section checked, with Left 6000, Top 200, Width 1000, Height 1000 and
+  a From Selection button. Below, Manual White Balance unchecked over its grayed Red, Green and Blue at 1, the Output
   White Reference Mask check box, and the first rows of the Background Reference, where the column scrolls on. Reset,
   Close and Apply stand in the footer.
 caption: >-
@@ -71,16 +71,16 @@ caption: >-
    [active image](../../reference/glossary.md#active-image) and choose **Process > Color Calibration > Color
    Calibration**, or find it in the [command palette](../../interface/command-palette.md) with ++ctrl+k++. The task
    opens as a page: the canvas at the left shows the image itself, the column at the right holds its controls.
-2. **Choose what should be white.** Under **White Reference**, tick **Region of interest** and type **Left**, **Top**,
+2. **Choose what should be white.** Under **White Reference**, check **Region of interest** and type **Left**, **Top**,
    **Width** and **Height** of a field of stars without nebula. Or choose **From Selection** and drag it on the canvas.
 3. **Leave out saturated stars.** Keep **Upper Limit** below the level of saturated star cores, which have lost their
    color. Leave **Lower Limit** at 0, so that the stars' faint light counts too.
-4. **Choose the sky under it.** Under **Background Reference**, tick **Region of interest** and type the same
+4. **Choose the sky under it.** Under **Background Reference**, check **Region of interest** and type the same
    rectangle, or a patch of star-poor sky of the same brightness beside it. The white is measured above this sky.
    Keep its **Upper Limit** above the sky and below the stars.
-5. **Or type the balance.** Tick **Manual White Balance** and lower **Red**, **Green** or **Blue** for a channel that
+5. **Or type the balance.** Check **Manual White Balance** and lower **Red**, **Green** or **Blue** for a channel that
    is too strong. The background reference is still measured.
-6. **Ask for the masks.** Tick **Output White Reference Mask** and **Output Background Reference Mask** to see which
+6. **Ask for the masks.** Check **Output White Reference Mask** and **Output Background Reference Mask** to see which
    pixels each reference kept.
 7. **Apply.** Choose **Apply** in the column's footer, or press ++ctrl+enter++. The task closes, the view shows the
    balanced image, its history lists **Color Calibration**, and the masks open beside it.
@@ -114,7 +114,7 @@ controls:
     note: >-
       A view that holds no image when you press **Apply** is refused with "The selected white reference image is no
       longer available.", and one that no longer holds an RGB image with "the white reference is not a three-channel
-      colour image".
+      color image".
   - name: Lower Limit
     kind: spinbox
     default: "0.000000"
@@ -505,7 +505,7 @@ brought together. The lineage records the offset \(B_c\,(1 - K_c)\) that equatio
 ### Worked example
 
 The linear Carina master is an RGB image of 7246 by 5429 pixels whose three channels have a median of 0.02766. Its top
-right corner is a field of stars without nebula. Under **White Reference** and under **Background Reference**, tick
+right corner is a field of stars without nebula. Under **White Reference** and under **Background Reference**, check
 **Region of interest** and type **Left** 6000, **Top** 200, **Width** 1000 and **Height** 1000, and leave the limits as
 they open. In that rectangle the channels' medians between 0 and 0.1 are 0.02628, 0.02825 and 0.02789, and their means between 0 and 0.9 are 0.02792, 0.03024 and 0.03102. Equation (1) gives gaps of 0.00164,
 0.00199 and 0.00313: the stars' light is strongest in blue. Equation (2) gives gains of 1.913, 1.575 and 1.

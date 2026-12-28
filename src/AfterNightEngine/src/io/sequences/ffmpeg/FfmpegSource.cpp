@@ -237,7 +237,7 @@ Status checkOptions(const FfmpegSourceOptions& options)
         static_cast<std::uint8_t>(FfmpegEmptyPalettePolicy::Grayscale))
         return argumentFailure("the empty-palette policy is not one this build knows", "emptyPalette");
     if (!isColorSpace(options.colorSpace))
-        return argumentFailure("the colour space is not one this build knows", "colorSpace");
+        return argumentFailure("the color space is not one this build knows", "colorSpace");
     if (!isNumericDomain(options.numericDomain))
         return argumentFailure("the numeric domain is not one this build knows", "numericDomain");
     if (static_cast<std::uint8_t>(options.decodeDevice) > static_cast<std::uint8_t>(FfmpegDecodeDevice::Vulkan))

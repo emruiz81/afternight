@@ -20,7 +20,7 @@
       "picture": "assets/images/workflows/mosaic-workflow.webp",
       "page": "workflows/mosaic-workflow.md",
       "data": ["ngc253", "gaia"],
-      "note": "A dialog opened by a button of a task's page; the lights of one field stand in for the panels, since the dialog shows only the group's name. The gaia storage root has a plate solver set up, which ticks and greys Auto-solve. The dialog opens only on a group of lights, so the root holds a job of the NGC 253 lights, added once from the Lights stage of Image Integration run with it.",
+      "note": "A dialog opened by a button of a task's page; the lights of one field stand in for the panels, since the dialog shows only the group's name. The gaia storage root has a plate solver set up, which ticks and grays Auto-solve. The dialog opens only on a group of lights, so the root holds a job of the NGC 253 lights, added once from the Lights stage of Image Integration run with it.",
       "shows": "The Registration Settings dialog of an Image Integration group of lights with the Mosaic canvas chosen and a plate solver set up",
       "options": ["-Storage", "{gaia}", "-ReuseStorage", "-View", "Process > Preprocess > Image Integration;@Registration,...", "-Capture", "mosaic-workflow=@Registration Settings", "-Set", "alignModeMosaic=On", "-Width", "1280"]
     },

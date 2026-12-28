@@ -44,7 +44,7 @@ image: ../../assets/images/processes/masking/binarize.webp
 alt: >-
   The Binarize task's column. At its top the compact readout of the preview: an empty histogram, Clip Low at 94.695 %
   and Clip High at 5.305 %, and Min, Max, Mean, Median and StdDev each a dash, as is its change from the image.
-  Below it the column's header, the Preview box ticked, Preview area unticked and the Processed button, Target Image
+  Below it the column's header, the Preview box checked, Preview area unchecked and the Processed button, Target Image
   at RGB, the RGB/K box at 0.500000 with its slider, the Green and Blue boxes grayed out at the same value, and
   Selection at Joint RGB/K channels. Reset, Close and Apply stand in its footer.
 caption: >-
@@ -72,7 +72,7 @@ caption: >-
    [command palette](../../interface/command-palette.md) with ++ctrl+k++. The task opens as a page: the canvas at the
    left shows the image already cut at the default threshold, and the column at the right holds its controls.
 2. **Choose the channels.** Leave **Selection** at **Joint RGB/K channels** to cut every channel at one value, or
-   choose **Individual RGB/K channels** to give red, green and blue their own. The first box is then labelled
+   choose **Individual RGB/K channels** to give red, green and blue their own. The first box is then labeled
    **Red**.
 3. **Set the threshold.** Raise **RGB/K** until only what you want stays white, or lower it to keep more. The
    preview follows.
@@ -142,8 +142,8 @@ controls:
     default: "On"
     effect: Shows the binary image in the canvas, with the mask blended in.
     enabled: Disabled while Apply runs, with the whole toggles row.
-    tradeoff: Each change cuts the whole image again on a copy of it. A **Preview area** cuts only its part, and shows exactly what Apply writes there, because no sample depends on its neighbours.
-    scope: "The canvas only. The canvas's toolbar offers **Display Mode**: judge the result in **Linear**, since an Autostretch display can hide the gray a mask left. **Preview area** is off when the task opens, and ticked it starts at 600 by 600 pixels in the middle of the image."
+    tradeoff: Each change cuts the whole image again on a copy of it. A **Preview area** cuts only its part, and shows exactly what Apply writes there, because no sample depends on its neighbors.
+    scope: "The canvas only. The canvas's toolbar offers **Display Mode**: judge the result in **Linear**, since an Autostretch display can hide the gray a mask left. **Preview area** is off when the task opens, and checked it starts at 600 by 600 pixels in the middle of the image."
     persistence: Until the task closes. **Reset** leaves it as it is.
     note: A snapshot, named `<target> - Binarize - SNAPSHOT`, holds what the preview shows. It keeps the target's metadata and is not recorded as nonlinear, so it is not what Apply writes there.
   - name: Close
@@ -163,7 +163,7 @@ controls:
     effect: Cuts the whole image, or every frame of the sequence, with the thresholds and **Selection** as they are when you press it, then returns them to their defaults. The task stays open.
     enabled: From the moment the task opens, at any value. While the run works **Cancel** takes its place, and the thresholds, **Selection**, **Target Image**, the toggles, **Take snapshot**, **Reset** and **Close** are disabled.
     tradeoff: One pass over each channel on the threads the run is given, with no floating-point working copy. The result is copied once more when its header is restated, and the history keeps a copy of the image before. A mask adds a blend, and a sequence the decoding, encoding and disk space of a second copy.
-    scope: The whole image or sequence, never limited by a preview area, with the mask blended afterwards.
+    scope: The whole image or sequence, never limited by a preview area, with the mask blended afterward.
     persistence: "The history step is **Binarize** and reads `K: 0.5` for a grayscale or mosaic image, `R: 0.5, G: 0.5, B: 0.5` for RGB in the joint mode, and `R: 0.4, G: 0.5, B: 0.6` for those thresholds in the individual mode. Undoing it restores the image. The rest of its metadata stays attached, and what it still means after the cut is for you to judge."
 ```
 
@@ -208,7 +208,7 @@ Inverting the mask swaps the two weights. A gray mask therefore leaves values be
 
 ### Boundaries
 
-- No sample depends on its neighbours. The image's edges get no special treatment, no halo forms, and the channels
+- No sample depends on its neighbors. The image's edges get no special treatment, no halo forms, and the channels
   are cut independently.
 - A mosaic image is cut as one plane and keeps its mosaic. A sequence's frames are read as its view shows them, so a
   mosaic sequence with automatic debayer on is cut as RGB.

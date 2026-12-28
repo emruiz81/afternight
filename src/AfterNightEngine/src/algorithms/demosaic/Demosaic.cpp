@@ -716,7 +716,7 @@ Result<DemosaicResult> demosaicImage(const ExecutionContext& execution, SampleTy
     {
         result.run.selection.valid = result.run.selection.total;
         result.workingBytes += peakScratchBytes;
-        execution.reportProgress(result.tileCount + 3u, totalProgress, "finalising demosaic validity");
+        execution.reportProgress(result.tileCount + 3u, totalProgress, "finalizing demosaic validity");
         const Status afterValidity = execution.checkCancellation();
         if (afterValidity.failed())
         {
@@ -735,7 +735,7 @@ Result<DemosaicResult> demosaicImage(const ExecutionContext& execution, SampleTy
         return combined;
     }
     result.workingBytes += (std::max)(peakScratchBytes, validityScratchBytes);
-    execution.reportProgress(result.tileCount + 3u, totalProgress, "finalising demosaic validity");
+    execution.reportProgress(result.tileCount + 3u, totalProgress, "finalizing demosaic validity");
     const Status afterValidity = execution.checkCancellation();
     if (afterValidity.failed())
     {

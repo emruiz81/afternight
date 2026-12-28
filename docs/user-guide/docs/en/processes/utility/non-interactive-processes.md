@@ -22,7 +22,7 @@ masks: post-blend
 external: none
 glance:
   enabled: >-
-    An image or a sequence view is active. A command that does not fit it is greyed: Extract Channel and Convert to
+    An image or a sequence view is active. A command that does not fit it is grayed: Extract Channel and Convert to
     Grayscale need an RGB image, Convert to RGB a grayscale one, and the Sequence submenu a sequence.
   inputs: >-
     The active image or sequence, of any pixel type. Negative Transformation also reads the mask on its view, and
@@ -54,11 +54,11 @@ alt: >-
   The main window with the Carina Nebula master in a workspace, stretched for the screen, and its readout at the
   right. The menu bar, which Alt shows, runs across the top with File, Edit, View, Image, Process, Extensions, Window,
   Help and About. The Image menu is open under it and lists Actions, Convert Format, Extract Channel, Fast Geometry,
-  Information, Mask, a greyed Sequence and View, then Show in File Browser below a line. Convert Format is
+  Information, Mask, a grayed Sequence and View, then Show in File Browser below a line. Convert Format is
   highlighted, and its submenu beside it lists seven commands from Convert to 8 bit to Convert to 64 bit float,
-  Convert to unsigned 16 bit the third and Convert to 32 bit float greyed.
+  Convert to unsigned 16 bit the third and Convert to 32 bit float grayed.
 caption: >-
-  Image > Convert Format over the linear Carina master: the master's own type, 32-bit floating point, is greyed, and
+  Image > Convert Format over the linear Carina master: the master's own type, 32-bit floating point, is grayed, and
   Convert to unsigned 16 bit is the command of the worked example.
 ```
 
@@ -67,7 +67,7 @@ caption: >-
 - Click the view you mean just before you choose. Every command acts on the active view at that moment.
 - A command that replaces the image keeps the state before in its history, and **Edit > Undo** returns to it. Choose
   **Duplicate** first when you want the two side by side.
-- A greyed command does not fit the active image: its color, its pixel type, a still image for a sequence command, a
+- A grayed command does not fit the active image: its color, its pixel type, a still image for a sequence command, a
   view without a [mask](../../reference/glossary.md#mask). It is never a preview state.
 - **Fast Geometry** keeps the [plate solution](../../reference/glossary.md#plate-solution), turned with the image, so a
   solved image stays solved.
@@ -82,7 +82,7 @@ caption: >-
    and its pixel type, which decide what is enabled.
 2. **Open the submenu.** Press ++alt++ to show the menu bar and choose **Image** and the submenu, or
    **Process > Adjustments**. A right click on the view, or **More** in its floating toolbar, offers the same submenus.
-   Greyed entries do not fit the image.
+   Grayed entries do not fit the image.
 3. **Choose the command.** It starts at once. A still image shows no progress window. A sequence shows one, and its
    **Cancel** stops the run.
 4. **Find the result.** A new view opens beside the source, named after it with a suffix such as ` - RED` or
@@ -144,7 +144,7 @@ controls:
 ### Image > Convert Format
 
 Each command opens a copy of the image in another pixel type, in a new view beside the source, named after it with
-the suffix its row gives. The entry of the image's own type is greyed. Equations (1) and (2) give each new sample: a
+the suffix its row gives. The entry of the image's own type is grayed. Equations (1) and (2) give each new sample: a
 type with fewer levels rounds the samples, and a wider one only gives later edits room. The copy keeps the size, the
 channels, the [header cards](../../reference/glossary.md#header-card), the plate solution and the
 [processing state](../../reference/glossary.md#processing-state). Its history starts with
@@ -165,7 +165,7 @@ controls:
     kind: action
     default: ""
     effect: Opens a copy in signed 16-bit integers, named `<name> - CONV_16_INT`.
-    enabled: When the image is not signed 16-bit already. Greyed for a SER or video sequence.
+    enabled: When the image is not signed 16-bit already. Grayed for a SER or video sequence.
   - name: Convert to unsigned 16 bit
     kind: action
     default: ""
@@ -178,25 +178,25 @@ controls:
     kind: action
     default: ""
     effect: Opens a copy in signed 32-bit integers, named `<name> - CONV_32_INT`.
-    enabled: When the image is not signed 32-bit already. Greyed for a SER or video sequence.
+    enabled: When the image is not signed 32-bit already. Grayed for a SER or video sequence.
   - name: Convert to unsigned 32 bit
     kind: action
     default: ""
     effect: Opens a copy in unsigned 32-bit integers, named `<name> - CONV_32_UINT`.
-    enabled: When the image is not unsigned 32-bit already. Greyed for a SER or video sequence.
+    enabled: When the image is not unsigned 32-bit already. Grayed for a SER or video sequence.
   - name: Convert to 32 bit float
     kind: action
     default: ""
     effect: >-
       Opens a copy in 32-bit floating point, named `<name> - CONV_32_FLOAT`. An integer image's samples become
       fractions from 0 to 1, and a floating-point image's samples are kept as they are.
-    enabled: When the image is not 32-bit floating point already. Greyed for a SER or video sequence.
+    enabled: When the image is not 32-bit floating point already. Grayed for a SER or video sequence.
     tradeoff: Later edits are not rounded to codes, but no detail lost before is restored.
   - name: Convert to 64 bit float
     kind: action
     default: ""
     effect: Opens a copy in 64-bit floating point, named `<name> - CONV_64_FLOAT`.
-    enabled: When the image is not 64-bit floating point already. Greyed for a SER or video sequence.
+    enabled: When the image is not 64-bit floating point already. Grayed for a SER or video sequence.
     tradeoff: >-
       Twice the memory and disk of 32-bit floating point and four times that of 16-bit integers, with no more detail
       than the source had.
@@ -222,7 +222,7 @@ controls:
     kind: action
     default: ""
     effect: Opens the red channel as a grayscale image named `<name> - RED`.
-    enabled: For an RGB image or sequence. Greyed for a grayscale image and an undebayered mosaic.
+    enabled: For an RGB image or sequence. Grayed for a grayscale image and an undebayered mosaic.
     scope: >-
       The samples are copied as they are stored, in the image's own pixel type and size. The copy keeps the header
       cards, the plate solution and the image's meaning, and the part of an explicit validity mask that covers red.
@@ -521,7 +521,7 @@ controls:
 
 ### Image > Sequence
 
-The whole submenu is greyed for a still image. **Extract Sequence** opens a task and **Export...** a window of its
+The whole submenu is grayed for a still image. **Extract Sequence** opens a task and **Export...** a window of its
 own: [Extract Sequence](extract-sequence.md) and [Saving and Exporting](../../interface/saving-and-exporting.md)
 describe them. [File Formats](../../reference/file-formats.md) says what each container stores.
 
@@ -612,7 +612,7 @@ controls:
     effect: >-
       Replaces a grayscale image with an RGB one whose three channels are copies of the gray. The history step is
       **Convert To RGB**.
-    enabled: For a grayscale image or sequence. Greyed for an RGB one.
+    enabled: For a grayscale image or sequence. Grayed for an RGB one.
     tradeoff: Three times the memory, and no color.
     scope: An explicit validity mask is shared by the three channels.
     persistence: >-
@@ -626,7 +626,7 @@ controls:
     effect: >-
       Replaces an RGB image with one channel, the weighted sum of equation (3), rounded to the nearest code of its own
       pixel type. The history step is **Convert To Grayscale**.
-    enabled: For an RGB image or sequence. Greyed for a grayscale one.
+    enabled: For an RGB image or sequence. Grayed for a grayscale one.
     tradeoff: A third of the memory. The color cannot be brought back from the result.
     scope: >-
       A pixel is valid where all three channels were. An explicit mask's planes are merged into one, and a rule that
@@ -714,7 +714,7 @@ is one old sample, copied bit for bit.
 - A conversion cuts what lies outside its target: a floating-point sample above 1 becomes the largest code and one
   below 0 the smallest. A sample that is not a number becomes 0 in an integer type. Nothing is dithered.
 - A conversion keeps the image's validity rule, except one it would move, such as exact zero as no data next to a
-  signed type: that rule becomes an explicit mask. A conversion to the image's own type, which the menu greys, is an
+  signed type: that rule becomes an explicit mask. A conversion to the image's own type, which the menu grays, is an
   exact copy.
 - A sequence keeps its container. A **Convert Format** command to a type the container cannot hold is refused, and
   an image list holds every type.
@@ -759,12 +759,12 @@ and the coordinates under the pointer are those of the same star as before.
     Save or export a sequence you want to keep. Do not close AfterNight or remove the source's disk while a sequence
     command runs.
 
-**Extract Channel** is greyed
+**Extract Channel** is grayed
 :   **Cause.** The active image is not RGB: it is grayscale, or an undebayered mosaic.
 :   **Fix.** Make an RGB image active, or debayer the mosaic first. A grayscale image is already its one channel:
     **Convert to RGB** would only copy it into three.
 
-A **Convert Format** entry is greyed
+A **Convert Format** entry is grayed
 :   **Cause.** The image already has that type, or a SER or video sequence cannot hold it.
 :   **Fix.** Check the type in the status line. For a sequence, choose **Convert to Image List** first.
 
@@ -803,7 +803,7 @@ The negative changed the wrong part of the image, or none of it
     again.
 
 A sequence command ended with no new sequence and no message
-:   **Cause.** The run was cancelled. A failure always gives a message, titled as its progress window.
+:   **Cause.** The run was canceled. A failure always gives a message, titled as its progress window.
 :   **Fix.** Read the Session Console for the stop, check the free disk space, and try on a short part made with
     **Extract Sequence**.
 

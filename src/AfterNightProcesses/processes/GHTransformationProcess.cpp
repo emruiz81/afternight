@@ -89,7 +89,7 @@ constexpr std::array<ChannelChoice, 7u> kChannels{{
     {GhtChannel::Blue, "Blue", "blue_circle"},
     {GhtChannel::Lightness, "Lightness", "cielab"},
     {GhtChannel::Saturation, "Saturation", "hsv"},
-    {GhtChannel::Colour, "Colour", "cielab"},
+    {GhtChannel::Colour, "Color", "cielab"},
 }};
 
 /// Whether a channel choice stretches a colour component rather than the stored channels.
@@ -145,7 +145,7 @@ constexpr std::array<ChannelChoice, 7u> kChannels{{
     case GhtChannel::Lightness:
         return "Lightness";
     case GhtChannel::Colour:
-        return "Colour";
+        return "Color";
     case GhtChannel::Red:
         return "Red";
     case GhtChannel::Green:

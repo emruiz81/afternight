@@ -998,7 +998,7 @@ TEST(FloatingTaskSize, IsTheProcessWindowsKeptSizeWithinTheScreenAndNeverUnderTh
     const std::optional<QSize> screen = QSize(1920, 1040);
     EXPECT_EQ(an::ui::shell::floatingTaskSize(&settings, QStringLiteral("Curves"), centre, least, screen),
               QSize(1200, 750))
-        << "never given a size: three quarters of the centre";
+        << "never given a size: three quarters of the center";
     EXPECT_EQ(an::ui::shell::floatingTaskSize(nullptr, QStringLiteral("Curves"), centre, least, screen),
               QSize(1200, 750));
 

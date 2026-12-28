@@ -34,7 +34,7 @@ calibrated, registered and stacked image at the size it is written, from the lig
   into color by the [Bayer pattern](../reference/glossary.md#bayer-pattern) their headers state. A wrong pattern
   gives wrong colors: set it in the registration settings. The steps follow this case, on the guide's data.
 - **A mono camera.** Add the lights of every filter with their flats in one run. Each filter makes a master of its own,
-  and the lights of one object share one registration reference, so the masters land on one grid. Tick **Combine RGB
+  and the lights of one object share one registration reference, so the masters land on one grid. Check **Combine RGB
   images** on the **Stacking** stage before step 4 to get the color master too: the filter names must hold "red",
   "green" and "blue", and `R` does not count. Or compose the three masters with
   [Channel Composition](../processes/color-composition/channel-composition.md), **Linear Match** off. Take the
@@ -52,7 +52,7 @@ alt: >-
   the Import, Export, Recent, Presets and Reset Settings buttons. Beside it, the Lights page: the Add Files, Add
   Folder, Remove Selected and Remove All buttons and a search field over a list that holds one closed row, Resolution
   5544x3684, with Display set to Hierarchical under it. At the right an empty frame preview, the Group By box with
-  Filter, Object and Session ticked, and Frame Statistics counting 35 frames in 2 groups.
+  Filter, Object and Session checked, and Frame Statistics counting 35 frames in 2 groups.
 caption: >-
   Image Integration with a night on NGC 253 added, on the Lights page in its Hierarchical display: the stage list
   counts the two groups of lights that the headers make.
@@ -67,7 +67,7 @@ pins:
 
 Choose **Integration** in the [rail](../reference/glossary.md#rail), then **New integration**, or choose
 [**Process > Preprocess > Image Integration**](../processes/stacking-integration/image-integration.md). It opens as a
-[task](../reference/glossary.md#task) whose page fills the centre, with the last
+[task](../reference/glossary.md#task) whose page fills the center, with the last
 [integration job](../reference/glossary.md#integration-job) you left: choose **Frames > Remove All Frames...**, under
 the button of the task header, to start a new one. Select **Bias**, **Darks**, **Flats** and **Lights** in turn in the
 stage list at the page's left, and on each choose **Add Folder** and pick the folder that holds the frames of that
@@ -130,7 +130,7 @@ the run ends. **Cancel** stops at the next safe point, and the groups finished b
 !!! see "You should see"
     The run's view takes the place of the stage's page, marks each stage from **Bias** to **Stacking**, and reads
     "Workflow Completed Successfully" at the end. The master `stacked_5544x3684_NGC253.fit` opens in its own view in a
-    [workspace](../reference/glossary.md#workspace), and the message at the foot of the centre says where, with
+    [workspace](../reference/glossary.md#workspace), and the message at the foot of the center says where, with
     **Show**. It is a [linear image](../reference/glossary.md#linear-image),
     nearly black: choose [Autostretch](../reference/glossary.md#autostretch) in the floating toolbar of its view,
     which changes the display only.
@@ -179,8 +179,8 @@ background, whose median the Statistics card of the [readout](../reference/gloss
 
 Then choose
 [**Process > Color Calibration > Color Calibration**](../processes/color-calibration/color-calibration.md).
-Under **White Reference**, tick **Region of interest** and type a rectangle around the galaxy, or around a field of
-stars without nebula. Under **Background Reference**, tick it too and type a rectangle of sky beside it. Choose
+Under **White Reference**, check **Region of interest** and type a rectangle around the galaxy, or around a field of
+stars without nebula. Under **Background Reference**, check it too and type a rectangle of sky beside it. Choose
 **Apply**. With a [plate solution](../reference/glossary.md#plate-solution) and the catalog data installed,
 [Spectrophotometric Color Calibration](../processes/color-calibration/spectrophotometric-cc.md) balances the color by
 the stars' spectra instead.
@@ -200,7 +200,7 @@ the stars' spectra instead.
 Choose [**Process > Noise Reduction > Non-Local Bayes Filter**](../processes/noise-reduction/nl-bayes.md).
 The task's canvas shows the result inside a framed
 [preview area](../reference/glossary.md#preview-area): move it over the galaxy's faint arms and the sky beside them.
-Keep **Automatic Sigma Estimation** ticked, and lower **Amount** when small stars turn soft. Choose **Apply**.
+Keep **Automatic Sigma Estimation** checked, and lower **Amount** when small stars turn soft. Choose **Apply**.
 
 To make the stars smaller in step 11, make their [mask](../reference/glossary.md#mask) now, while the image is still
 linear: [Star Mask](../processes/star-operations/star-mask.md) opens it as a new image named after the master.

@@ -226,11 +226,11 @@ TEST_F(FocusRing, KeyboardOnly)
         QCoreApplication::processEvents();
         for (QWidget* control : m_controls)
         {
-            EXPECT_EQ(focusPixels(*control, 1.0), 0) << nameOf(control) << " draws the focus colour unfocused";
+            EXPECT_EQ(focusPixels(*control, 1.0), 0) << nameOf(control) << " draws the focus color unfocused";
         }
         for (QWidget* field : m_fields)
         {
-            EXPECT_EQ(focusPixels(*field, 1.0), 0) << nameOf(field) << " draws the focus colour unfocused";
+            EXPECT_EQ(focusPixels(*field, 1.0), 0) << nameOf(field) << " draws the focus color unfocused";
         }
     }
 }

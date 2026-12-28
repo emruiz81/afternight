@@ -747,7 +747,7 @@ TEST_F(FullWorkflowFixture, ColourFilterLightsCalibratedInMemoryAreAlignedAndSta
     ASSERT_TRUE(QFileInfo::exists(master)) << master.toStdString();
     const std::optional<an::tests::fixtures::FixtureFitsFile> written = readWrittenImage(master);
     ASSERT_TRUE(written.has_value());
-    EXPECT_EQ(written->card("NAXIS3").value_or(""), "3") << "the master is the lights demosaiced into colour";
+    EXPECT_EQ(written->card("NAXIS3").value_or(""), "3") << "the master is the lights demosaiced into color";
     EXPECT_EQ(written->cfa, an::tests::fixtures::FixtureCfa::None);
 }
 

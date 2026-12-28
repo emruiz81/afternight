@@ -43,7 +43,7 @@ image: ../../assets/images/processes/color-calibration/linear-match.webp
 alt: >-
   The Linear Match task's column. At its top the compact readout of the preview: the plate solution's scale, a
   grayscale histogram of one narrow peak at its left edge, the clipped fractions, and Min, Max, Mean, Median and StdDev
-  with their change from the image, the median at 0.0277. Under the header, Preview is ticked, Preview area not, beside
+  with their change from the image, the median at 0.0277. Under the header, Preview is checked, Preview area not, beside
   the Processed button. Below stand Target Image at stacked_8288x5644_Green_Carina_Nebula, Reference Image at
   stacked_8288x5644_Red_Carina_Nebula, Reject low at 0.000 with its slider at the left and Reject high at 0.920 with
   its slider near the right. The rest of the column is empty down to Reset, Close and Apply in its footer.
@@ -65,7 +65,7 @@ caption: >-
 - Both images need the same number of channels, up to four. Their sizes and pixel types may differ: each sample is
   measured as a [fraction of full scale](../../reference/glossary.md#fraction-of-full-scale) of its own pixel type.
 - **Apply** replaces the target, and its history keeps the step before. Save a copy to keep the original outside the
-  session. A [mask](../../reference/glossary.md#mask) on the view blends the result with the original afterwards; the
+  session. A [mask](../../reference/glossary.md#mask) on the view blends the result with the original afterward; the
   match is measured over the whole image either way.
 
 ## Steps
@@ -148,7 +148,7 @@ controls:
     effect: Measures the target against the reference and changes the whole image, or every frame of the sequence, and then returns the limits to their defaults. The task stays open.
     enabled: While **Reference Image** names an image. While the run works, the controls and **Close** are disabled, and **Cancel** stands in the place of Apply.
     tradeoff: The run holds floating-point working copies of both images, and a bit a sample for those it measures. A sequence measures every frame against the reference again, and needs the disk space of a second copy.
-    scope: Every channel, with the mask on the view blended afterwards. Every frame of a sequence, whatever frames its player has selected, debayered first, by the method the sequence states, when the view debayers them.
+    scope: Every channel, with the mask on the view blended afterward. Every frame of a sequence, whatever frames its player has selected, debayered first, by the method the sequence states, when the view debayers them.
     persistence: "The image and its history keep the result, as the step **Linear Match** with the text `Target image '<target>', Reference image '<reference>', Reject Low: 0, Reject High: 0.92` for the default limits. Over a sequence it begins `Target sequence`."
     note: "A failure shows \"Error executing the process: An error occurred when running the process:\" and the reason in the column's message strip, writes them to the log, and leaves the image, its history and the task as they were. When the history cannot keep the image, it says so once in a message titled \"Image History\"."
 ```
@@ -171,7 +171,7 @@ controls:
 
 ## How it works
 
-1. A preview or **Apply** reads both limits and the image the reference's view shows. A change made afterwards does not
+1. A preview or **Apply** reads both limits and the image the reference's view shows. A change made afterward does not
    reach the run. A [preview area](../../reference/glossary.md#preview-area) or a frame over part of the image is matched
    by the match of the whole image.
 2. Both images are read as fractions of full scale, in single precision, or double for a 64-bit floating-point or
@@ -246,7 +246,7 @@ images:
     label: After
 caption: >-
   The green master before and after Apply with the red master as its reference. Both are the whole frame stretched
-  afterwards by Histogram Transformation with Shadows and Midtones at 0.02, and shown in the Linear display mode.
+  afterward by Histogram Transformation with Shadows and Midtones at 0.02, and shown in the Linear display mode.
 ```
 
 ## Starting points
@@ -261,7 +261,7 @@ caption: >-
 ## When it goes wrong
 
 !!! warning "Apply changes the target, and the result can leave 0 to 1"
-    The match is not clamped, so a floating-point image can hold samples below 0 and above 1 afterwards. Use the
+    The match is not clamped, so a floating-point image can hold samples below 0 and above 1 afterward. Use the
     image's history to return to the image before the step.
 
 Apply is disabled

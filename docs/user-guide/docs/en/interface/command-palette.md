@@ -38,7 +38,7 @@ pins:
 2. **The query.** Where you type, under **Type a command, process or file...**. The key at its right is ++esc++, which
    closes the palette.
 3. **The list.** What you typed finds, in groups: **Processes**, **Images**, **Views** and **Settings**. With nothing
-   typed, your favourite processes and the commands you ran last; "No command matches" when there is nothing to list.
+   typed, your favorite processes and the commands you ran last; "No command matches" when there is nothing to list.
 4. **The keys.** ++up++ and ++down++ move through the list, ++enter++ runs the row selected, ++esc++ closes.
 5. **The prefixes.** `>` before what you type searches the processes only, `@` the images, `:` the settings.
 6. **All menus.** Opens every menu of the menu bar, under the top bar's field.
@@ -79,11 +79,11 @@ Each group shows six rows, and its header counts the rest, as "4 more": click it
 or `:` to search one group, shown whole; the sign alone lists that whole group. ++tab++ and ++shift+tab++ jump to the
 first row of the next or the previous group.
 
-### Keep favourites at hand
+### Keep favorites at hand
 
 A star shows at the right of a process's row while it is selected or under the pointer. Click it to make the process a
-favourite, or a favourite no longer. With nothing typed, the palette lists your favourites first, by name, then the
-last eight commands you ran. The favourites are those of **Process > Favorite Processes**, and the palette remembers
+favorite, or a favorite no longer. With nothing typed, the palette lists your favorites first, by name, then the
+last eight commands you ran. The favorites are those of **Process > Favorite Processes**, and the palette remembers
 the last twenty commands between sessions.
 
 ## Controls
@@ -103,11 +103,11 @@ controls:
     effect: Runs the command, closing the palette first. The command joins the ones run last.
     range: Its name, its tag for an extension's process, where it is and its shortcut. A row that cannot run now is dimmed, with the reason where its menu path would be, and does not run.
     note: The list is read again each time the palette opens, so it holds the images open and the processes available then.
-  - name: Favourite
+  - name: Favorite
     kind: toolbutton
     default: "Off"
-    effect: The star of a process's row. On, the process is a favourite, listed first when nothing is typed and in **Process > Favorite Processes**.
-    enabled: On a process's row, shown while the row is selected or under the pointer, and always on a favourite.
+    effect: The star of a process's row. On, the process is a favorite, listed first when nothing is typed and in **Process > Favorite Processes**.
+    enabled: On a process's row, shown while the row is selected or under the pointer, and always on a favorite.
     persistence: The same list as **Process > Favorite Processes**, kept between sessions.
   - name: Group header
     kind: button
@@ -121,18 +121,18 @@ controls:
   - name: No command matches
     kind: readout
     default: ""
-    effect: Stands in the list when nothing matches what you typed, and when nothing is typed while you have no favourite and have run no command yet.
+    effect: Stands in the list when nothing matches what you typed, and when nothing is typed while you have no favorite and have run no command yet.
 ```
 
 ## When it goes wrong
 
 The palette says "No command matches" before you type
-:   **Cause.** With nothing typed it lists your favourites and the commands you ran, and you have none yet.
+:   **Cause.** With nothing typed it lists your favorites and the commands you ran, and you have none yet.
 :   **Fix.** Type part of a name.
 
 A row is dimmed and ++enter++ does nothing
 :   **Cause.** The command cannot run now: the active image is of the wrong kind, a task already holds it, or the
-    command is greyed in its menu too. The row says why.
+    command is grayed in its menu too. The row says why.
 :   **Fix.** Make the right image the active one, or close the task that holds it, and run the command again.
 
 A process you know is not found

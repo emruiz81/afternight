@@ -196,7 +196,7 @@ bool hasValidAstrometricWcs(const an::WcsSolution& solution, QString* error)
     }
     if (!solution.fieldCenter().hasValue())
     {
-        return fail(QStringLiteral("The astrometric solution does not place the frame's centre on the sky."));
+        return fail(QStringLiteral("The astrometric solution does not place the frame's center on the sky."));
     }
     if (error != nullptr)
     {
@@ -705,7 +705,7 @@ FinalMasterWcsOutcome solveFinalMasterWcs(an::ui::PlateSolveService& service, co
             outcome.cancelled = true;
             return outcome;
         }
-        outcome.warning = QStringLiteral("Final-master plate solving was cancelled; keeping the propagated WCS as-is.");
+        outcome.warning = QStringLiteral("Final-master plate solving was canceled; keeping the propagated WCS as-is.");
         return outcome;
     }
     QString validationError;

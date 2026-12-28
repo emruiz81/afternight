@@ -59,7 +59,7 @@ A message titled after a command, "Could not" and what it did, then a reason
 
 A run you stopped
 :   A stop you asked for shows no message and publishes nothing. The Session Console records it, as
-    `Process '<process>' cancelled by the user` for a task and `Stopped:` and the command for a command that runs at
+    `Process '<process>' canceled by the user` for a task and `Stopped:` and the command for a command that runs at
     once.
 
 No message at all
@@ -193,7 +193,7 @@ each start, the threads and the memory budget in force, and **Settings > Process
 "the request does not fit the memory budget this engine is configured with"
 :   **Cause.** **Memory Limit:** in **Settings > Processing** is set, and the work needs more than the limit has left.
 :   **Fix.** Close views you no longer need, and work on a smaller image or a smaller group of frames. Or raise the
-    limit, or tick **Auto**, and restart AfterNight: a new limit applies from the next start. A limit above the free
+    limit, or check **Auto**, and restart AfterNight: a new limit applies from the next start. A limit above the free
     memory lets the system page again.
 
 The computer slows down and its disk works without pause during a run
@@ -241,11 +241,11 @@ A file listed in the Open File dialog does not open, with "File open error"
 :   **Fix.** Convert the file, in the program that made it, to 8, 16 or 32-bit integers or to 32 or 64-bit floating
     point. The conversion can change its precision.
 
-"the product writes FITS, XISF, TIFF, PNG and JPEG files only", "a colour filter array mosaic cannot be written as PNG or JPEG" or "no sequence container the product writes is named by"
+"the product writes FITS, XISF, TIFF, PNG and JPEG files only", "a color filter array mosaic cannot be written as PNG or JPEG" or "no sequence container the product writes is named by"
 :   **Cause.** The extension of the name you typed chooses a format AfterNight does not write for that image or
     sequence. Nothing is written.
 :   **Fix.** See [Saving and Exporting](../interface/saving-and-exporting.md#when-it-goes-wrong). Renaming a file
-    afterwards does not convert it.
+    afterward does not convert it.
 
 The saved file has fewer bits, lacks the [stretch](glossary.md#stretch) or an overlay, or no camera raw format is offered
 :   **Cause.** A save writes the image rather than its display, into a format that holds only some pixel types, and
@@ -275,7 +275,7 @@ An AfterNight sequence opens here and not after it moved
 
 ## Views, menus and shortcuts
 
-The image commands, or a process, are greyed
+The image commands, or a process, are grayed
 :   **Cause.** No view is active, the image is not of the kind the command needs, or a [task](glossary.md#task) open
     on the image holds it.
 :   **Fix.** See [The Main Window](../interface/overview.md#when-it-goes-wrong) and
@@ -305,7 +305,7 @@ A [linear image](glossary.md#linear-image) looks almost black, or **Show Astrome
 
 ## Tasks
 
-A process says why it cannot open, or is greyed in the menu
+A process says why it cannot open, or is grayed in the menu
 :   **Cause.** No image is active, the image has the wrong channels, or another task already holds the image.
 :   **Fix.** See [When a task opens](../interface/tasks-reference.md#when-a-task-opens) and the
     [troubleshooting of Tasks Reference](../interface/tasks-reference.md#troubleshooting).
@@ -356,7 +356,7 @@ The image is still protected after the mask was hidden
 :   **Fix.** See [Masks](../interface/masks.md#when-it-goes-wrong).
 
 Undo brought back the pixels but not the display, or a preview left no step
-:   **Cause.** A step keeps the image, not the view's display, zoom or mask. A preview, a reset and a cancelled run add
+:   **Cause.** A step keeps the image, not the view's display, zoom or mask. A preview, a reset and a canceled run add
     no step.
 :   **Fix.** See [Image History](../interface/image-history.md#when-it-goes-wrong) and
     [What a run leaves](../interface/tasks-reference.md#what-a-run-leaves).
@@ -368,7 +368,7 @@ A new sequence is refused, or a frame stops the player
 :   **Fix.** See [Sequences](../interface/sequences.md#when-it-goes-wrong).
 
 A command on a sequence ends with no new sequence and no message
-:   **Cause.** The run was cancelled.
+:   **Cause.** The run was canceled.
 :   **Fix.** See [Non-Interactive Processes](../processes/utility/non-interactive-processes.md#when-it-goes-wrong).
 
 ## Image Integration
@@ -393,7 +393,7 @@ Lights stay unregistered, or their stars do not match
     [Image Registration](../processes/registration-alignment/image-registration.md#when-it-goes-wrong). Looser match
     settings can pair the wrong stars: look at the aligned frames.
 
-A run failed or was cancelled
+A run failed or was canceled
 :   **Cause.** A stage stopped for the reason its log gives. Groups finished before it are kept.
 :   **Fix.** Keep the output folder as it is, and read the log in the run's view of its task. A run that kept a
     finished group also leaves `workflow_report.html` and `workflow_log.txt` in its `history` folder, and the report
@@ -449,7 +449,7 @@ StarNet2 or DeepSNR stays unavailable
 :   **Fix.** See [Set up StarNet2 and DeepSNR](../interface/settings-dialog.md#external-tools) and the
     [messages of External Tools](../interface/settings-dialog-reference.md#external-tools).
 
-StarNet or DeepSNR refuses the image, with "not a colour filter array mosaic", "supports grayscale and RGB images only." or "requires input images at least"
+StarNet or DeepSNR refuses the image, with "not a color filter array mosaic", "supports grayscale and RGB images only." or "requires input images at least"
 :   **Cause.** The image is a mosaic not yet debayered, has neither one channel nor three, or is smaller than the tool
     takes. Nothing is handed to the tool.
 :   **Fix.** See [Starnet++](../processes/star-operations/starnet.md#when-it-goes-wrong) and

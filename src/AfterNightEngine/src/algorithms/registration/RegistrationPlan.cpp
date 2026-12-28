@@ -819,7 +819,7 @@ Result<RegistrationWarpPlan> planRegistrationWarp(const ImageDescriptor& source,
     if (source.cfa().pattern() != CfaPattern::None)
     {
         return planFailure(ErrorCode::IncompatibleArguments,
-                           "resampling an unresolved colour filter array would average different filters",
+                           "resampling an unresolved color filter array would average different filters",
                            kPlanOperation);
     }
 

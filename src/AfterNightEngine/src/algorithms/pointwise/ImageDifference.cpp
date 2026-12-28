@@ -89,7 +89,7 @@ constexpr std::uint32_t kRunPixels = 256u;
     {
         return differenceFailure(ErrorCode::IncompatibleArguments,
                                  "a difference compares channels that mean the same thing, so both images state one "
-                                 "schema and one colour basis",
+                                 "schema and one color basis",
                                  operation, "right");
     }
     if (left.numericDomain() != right.numericDomain())
@@ -102,7 +102,7 @@ constexpr std::uint32_t kRunPixels = 256u;
     if (request.measure == ImageDifferenceMeasure::Luminance && !luminanceSchema(left.channelSchema()))
     {
         return differenceFailure(ErrorCode::IncompatibleArguments,
-                                 "a luminance is a weighted sum of grey or of red, green and blue; convert another "
+                                 "a luminance is a weighted sum of gray or of red, green and blue; convert another "
                                  "schema first",
                                  operation, "left");
     }
@@ -480,7 +480,7 @@ Result<ImageLayoutRequest> imageDifferenceLayout(const ImageDifferencePlan& plan
     if (request.measure == ImageDifferenceMeasure::Luminance && !luminanceSchema(left.channelSchema()))
     {
         return differenceFailure(ErrorCode::IncompatibleArguments,
-                                 "a luminance is a weighted sum of grey or of red, green and blue; convert another "
+                                 "a luminance is a weighted sum of gray or of red, green and blue; convert another "
                                  "schema first",
                                  kLayoutOperation, "left");
     }

@@ -1099,7 +1099,7 @@ an::Status NarrowbandPaletteComposerProcess::executeTypedProcessImpl(
         return run.isForPreview()
                    ? an::Status::success()
                    : refusal(an::ErrorCode::InvalidArgument,
-                             "select OIII plus Ha or SII, or one-shot-colour sources that synthesize them");
+                             "select OIII plus Ha or SII, or one-shot-color sources that synthesize them");
     }
     an::Result<PreparedChannels> prepared = prepareChannels(scope, params);
     if (!prepared.hasValue())

@@ -146,7 +146,7 @@ TEST_F(TopBar, GeometryByDensity)
         EXPECT_EQ(bar.height(), barTop);
         const QRect field = bar.paletteField()->geometry();
         EXPECT_EQ(field.height(), barTop - 14);
-        EXPECT_LE(std::abs(field.center().x() - bar.rect().center().x()), 1) << "the field is not centred";
+        EXPECT_LE(std::abs(field.center().x() - bar.rect().center().x()), 1) << "the field is not centered";
     }
     an::ui::setThemeDensity(before);
     window().refreshTheme();
@@ -421,7 +421,7 @@ TEST_F(Palette, FindsTheSettingsTheWindowsSettingsShow)
     an::ui::shell::CommandIndex& index = core().commands();
     index.refresh();
     const QString page = QStringLiteral("Interface");
-    EXPECT_NE(index.entry(SettingsCommands::rowCommandId(page, QStringLiteral("Colours and Size"),
+    EXPECT_NE(index.entry(SettingsCommands::rowCommandId(page, QStringLiteral("Colors and Size"),
                                                          QStringLiteral("Always show the menu bar"))),
               nullptr)
         << "the palette misses the menu bar row the window's Settings show";
@@ -656,7 +656,7 @@ TEST_F(NewShortcuts, TheWindowAnswersEveryShortcutOf1_1)
         SCOPED_TRACE(entry.toStdString());
         const QKeySequence key = QKeySequence::fromString(fields[0], QKeySequence::PortableText);
         QAction* const action = core().actions().action(fields[3].toStdString());
-        ASSERT_NE(action, nullptr) << fields[3].toStdString() << " is not in the catalogue";
+        ASSERT_NE(action, nullptr) << fields[3].toStdString() << " is not in the catalog";
         EXPECT_TRUE(own.contains(action)) << "the window does not hold the action, so its key is not the window's";
         EXPECT_TRUE(action->shortcuts().contains(key)) << "the action does not carry " << fields[0].toStdString();
         const Qt::ShortcutContext context =

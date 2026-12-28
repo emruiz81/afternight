@@ -649,7 +649,7 @@ TEST_F(PixelMathWindowTest, AsTargetTakesTheTargetsOwnChannels)
     setComboText(*window, "colorSpaceSelector", QStringLiteral("As target"));
     auto* single = widgetOf<QCheckBox>(*window, "useSingleRGBKExpression");
     ASSERT_NE(single, nullptr);
-    EXPECT_TRUE(single->isEnabled()) << "a colour target's own channels offer an expression per channel";
+    EXPECT_TRUE(single->isEnabled()) << "a color target's own channels offer an expression per channel";
     EXPECT_EQ(window->settings().colorSpace, an::ui::processes::PixelMathColorSpace::AsTarget);
     window.reset();
     dropView(context(), colour);

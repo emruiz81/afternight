@@ -428,7 +428,7 @@ TEST_F(AnnotateImageWindowTest, ASwitchOfThemeDrawsThePalettesSwatchesAgainInThe
     const QColor underLight = rim();
     switchTo(an::ui::ThemePreference::Dark);
     const QColor dark = an::ui::tokens().colors.borderSubtle;
-    ASSERT_NE(light.rgba(), dark.rgba()) << "the two themes draw a rim in two colours";
+    ASSERT_NE(light.rgba(), dark.rgba()) << "the two themes draw a rim in two colors";
     const QColor underDark = rim();
     EXPECT_NE(underDark.rgba(), underLight.rgba()) << "the swatch still has the rim of the theme before";
     switchTo(an::ui::ThemePreference::Light);
@@ -530,7 +530,7 @@ TEST_F(AnnotateImageWindowTest, ATransparentPictureIsPreviewedOverACheckerboard)
     const std::int64_t half = static_cast<std::int64_t>(overBoard.width()) * overBoard.height() / 2;
     EXPECT_GT(changed, half);
     EXPECT_GT(counts[0] + counts[1], half);
-    EXPECT_GT(counts[1], counts[0] / 4) << "the board's two colours each cover a share of it";
+    EXPECT_GT(counts[1], counts[0] / 4) << "the board's two colors each cover a share of it";
 }
 
 TEST_F(AnnotateImageWindowTest, AnotherLevelOfDetailLaysThePreviewOutAgain)
@@ -549,7 +549,7 @@ TEST_F(AnnotateImageWindowTest, AnotherLevelOfDetailLaysThePreviewOutAgain)
     EXPECT_EQ(designations(),
               (std::vector<QString>{QStringLiteral("HIP 2"), QStringLiteral("NGC 1001"), QStringLiteral("NGC 1002"),
                                     QStringLiteral("NGC 1005"), QStringLiteral("alf Fld")}))
-        << "the complete level names every star, by its catalogue number when it has no name";
+        << "the complete level names every star, by its catalog number when it has no name";
 }
 
 // The custom palette is the person's own colours: chosen before any is set it starts from the palette shown and opens
@@ -575,7 +575,7 @@ TEST_F(AnnotateImageWindowTest, TheCustomPaletteKeepsThePersonsOwnColours)
     EXPECT_EQ(shown(), an::ui::AnnotationPalette::Custom) << "the custom palette stays chosen";
     EXPECT_EQ(window.settings().style.colors, an::ui::annotationPaletteColors(an::ui::AnnotationPalette::Glacier))
         << "the first time, it starts from the palette shown";
-    EXPECT_TRUE(colours->isExpanded()) << "and opens the colours to be set";
+    EXPECT_TRUE(colours->isExpanded()) << "and opens the colors to be set";
 
     // A colour set through its button, as a person sets it.
     auto* galaxies = window.findChild<QToolButton*>(QStringLiteral("annotateColor1"));
@@ -591,7 +591,7 @@ TEST_F(AnnotateImageWindowTest, TheCustomPaletteKeepsThePersonsOwnColours)
     choose(an::ui::AnnotationPalette::Amber);
     EXPECT_EQ(window.settings().style.colors, an::ui::annotationPaletteColors(an::ui::AnnotationPalette::Amber));
     choose(an::ui::AnnotationPalette::Custom);
-    EXPECT_EQ(window.settings().style.colors.galaxy, QColor(10, 200, 30)) << "the person's own colours come back";
+    EXPECT_EQ(window.settings().style.colors.galaxy, QColor(10, 200, 30)) << "the person's own colors come back";
     EXPECT_EQ(window.settings().style.colors.nebula,
               an::ui::annotationPaletteColors(an::ui::AnnotationPalette::Glacier).nebula);
 }

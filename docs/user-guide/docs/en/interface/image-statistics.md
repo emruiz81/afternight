@@ -57,7 +57,7 @@ pins:
    Statistics**, or press ++ctrl+shift+t++ over the view. The window opens over the main window at once, and the
    table fills when the measurement is done.
 3. Read **Median** and **MAD** for the background, which a few stars hardly move. **Min**, **Max** and the two counts
-   show clipping, and **BG Noise** the noise between neighbouring pixels.
+   show clipping, and **BG Noise** the noise between neighboring pixels.
 
 On the linear Carina [master](../reference/glossary.md#master), every channel's **Median** reads 0.02766 and its
 **MAD** 0.00175.
@@ -201,14 +201,14 @@ controls:
   - name: BG Noise
     kind: readout
     default: ""
-    effect: The noise between neighbouring pixels. In each row, every counted sample is subtracted from the one before it. The standard deviation of those differences is taken after up to three passes that drop a difference five deviations or more from the row's mean. The median over the rows, divided by the square root of 2, is the figure.
+    effect: The noise between neighboring pixels. In each row, every counted sample is subtracted from the one before it. The standard deviation of those differences is taken after up to three passes that drop a difference five deviations or more from the row's mean. The median over the rows, divided by the square root of 2, is the figure.
     range: 0 when no row holds two differences. A sample left out is skipped, and the next counted sample is compared with the one before it.
     tradeoff: It follows the rows only. Structure, gradients, stars and noise that runs along the rows all raise it, so it is no full noise model and no sensor's figure. Compare it between images of the same kind.
 ```
 
 ## When it goes wrong
 
-**Statistics** is greyed in the menu, and ++ctrl+shift+t++ does nothing
+**Statistics** is grayed in the menu, and ++ctrl+shift+t++ does nothing
 :   **Cause.** A Statistics window of this view is already open, or the active view has no image.
 :   **Fix.** Choose **Open Image Statistics** in the readout, which brings the open window forward, or close that
     window.
@@ -231,7 +231,7 @@ The table stays empty
 
 **BG Noise** is higher than the camera's noise
 :   **Cause.** Gradients, stars, structure and noise that runs along the rows all add to the differences between
-    neighbouring pixels.
+    neighboring pixels.
 :   **Fix.** Compare it only between images of the same kind, such as two frames of one night.
 
 The figures change while a sequence plays

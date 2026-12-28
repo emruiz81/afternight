@@ -352,7 +352,7 @@ PlateSolveControl::PlateSolveControl(ImageViewControl* viewControl, QWidget* par
     m_hintFocalLengthSpin->setRange(0.0, 50000.0);
     m_hintFocalLengthSpin->setDecimals(2);
     m_hintFocalLengthSpin->setSuffix(tr(" mm"));
-    m_hintFocalLengthSpin->setToolTip(tr("Telescope/lens focal length in millimetres."));
+    m_hintFocalLengthSpin->setToolTip(tr("Telescope/lens focal length in millimeters."));
     hintsLayout->addRow(tr("Focal length"), m_hintFocalLengthSpin);
 
     m_hintPixelSizeSpin = new QDoubleSpinBox(m_hintsSection->contentWidget());
@@ -361,7 +361,7 @@ PlateSolveControl::PlateSolveControl(ImageViewControl* viewControl, QWidget* par
     m_hintPixelSizeSpin->setRange(0.0, 100.0);
     m_hintPixelSizeSpin->setDecimals(2);
     m_hintPixelSizeSpin->setSuffix(tr(" µm"));
-    m_hintPixelSizeSpin->setToolTip(tr("Camera pixel size in micrometres."));
+    m_hintPixelSizeSpin->setToolTip(tr("Camera pixel size in micrometers."));
     hintsLayout->addRow(tr("Pixel size"), m_hintPixelSizeSpin);
 
     m_hintWarningLabel = new QLabel(m_hintsSection->contentWidget());
@@ -1162,7 +1162,7 @@ void PlateSolveControl::cancelOrClose()
         {
             m_service->cancel();
         }
-        setStatusMessage(tr("Cancelling plate solve..."));
+        setStatusMessage(tr("Canceling plate solve..."));
         return;
     }
 
@@ -1179,9 +1179,9 @@ void PlateSolveControl::onSolveFinished(an::ui::PlateSolveResult result)
     {
         clearSolvedDisplay();
         m_hasDisplayedSolve = false;
-        LOG_WARNING("Plate solve cancelled");
-        setStatusMessage(tr("Plate solve cancelled."), QStringLiteral("warning"));
-        showBanner(result.errorMessage.isEmpty() ? tr("Plate solve cancelled.") : result.errorMessage,
+        LOG_WARNING("Plate solve canceled");
+        setStatusMessage(tr("Plate solve canceled."), QStringLiteral("warning"));
+        showBanner(result.errorMessage.isEmpty() ? tr("Plate solve canceled.") : result.errorMessage,
                    an::ui::AnInfoBanner::Tone::Warning);
         if (m_closeOnCancelFinish)
         {

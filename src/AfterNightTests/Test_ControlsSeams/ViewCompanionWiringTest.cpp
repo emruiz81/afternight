@@ -112,8 +112,8 @@ TEST_F(ViewCompanionWiringTest, ToolsOverlaysAndTheHistoryAreTheCompanionsOwn)
     EXPECT_EQ(companionRecord().historyWindows, 1);
     EXPECT_EQ(companionRecord().initialSteps, std::vector<std::string>{"Image read from a file"});
     EXPECT_EQ(companionRecord().overlaysMade.size(), 4u) << "a standard view makes its four astrometry overlays";
-    EXPECT_EQ(companionRecord().overlayChoices.size(), 2u) << "the grid and the catalogue overlay are told the choices";
-    EXPECT_EQ(companionRecord().overlayLayers.size(), 1u) << "the catalogue overlay is told which layers it draws";
+    EXPECT_EQ(companionRecord().overlayChoices.size(), 2u) << "the grid and the catalog overlay are told the choices";
+    EXPECT_EQ(companionRecord().overlayLayers.size(), 1u) << "the catalog overlay is told which layers it draws";
 
     // An image with no solution has no stars to detect, and the overlay is told so.
     view->runPostPlateSolveStarDetection();

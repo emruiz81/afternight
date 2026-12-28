@@ -1089,7 +1089,7 @@ void CatalogSearchService::handleReplyFinished()
     {
         if (network_error == QNetworkReply::OperationCanceledError && suppress_abort_error)
         {
-            LOG_INFO("Catalog search cancelled for '{}'", m_impl->activeObjectName.toStdString());
+            LOG_INFO("Catalog search canceled for '{}'", m_impl->activeObjectName.toStdString());
             reply->deleteLater();
             return;
         }

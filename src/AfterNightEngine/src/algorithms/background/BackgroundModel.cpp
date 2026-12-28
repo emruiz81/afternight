@@ -271,7 +271,7 @@ struct Surface
     if (model.fit.kind == BackgroundModelKind::RadialBasis && model.sites.empty())
     {
         return backgroundFailure(ErrorCode::EmptySelection, operation,
-                                 "a thin-plate spline is centred on its sites and needs at least one");
+                                 "a thin-plate spline is centered on its sites and needs at least one");
     }
     return Status::success();
 }
@@ -560,7 +560,7 @@ Result<BackgroundFitResult> fitBackgroundModel(const ExecutionContext& execution
     if (width == 0u || height == 0u)
     {
         return backgroundFailure(ErrorCode::InvalidArgument, kFitOperation,
-                                 "the coordinate normalisation needs a picture of some size");
+                                 "the coordinate normalization needs a picture of some size");
     }
     if (sites.empty())
     {

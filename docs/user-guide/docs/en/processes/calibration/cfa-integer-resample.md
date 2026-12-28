@@ -230,7 +230,7 @@ in double precision, rounded to the nearest code, ties to even, for an integer m
 site, or the mean of the two middle ones of an even count, and **Maximum** and **Minimum** the largest and the
 smallest. **Average** keeps the lattice's mean level, not the total of its sites. **Upsample** sets
 \(L'(fx + i,\ fy + j) = L(x, y)\) for \(0 \le i, j < f\): each cell becomes a block of \(2f\) by \(2f\) pixels whose
-four lattices repeat its four sites, which is not a nearest-neighbour enlargement of the whole mosaic.
+four lattices repeat its four sites, which is not a nearest-neighbor enlargement of the whole mosaic.
 
 `XPIXSZ` and `YPIXSZ` are multiplied by the exact factor for **Downsample** and divided by it for **Upsample**,
 whatever edges are dropped, so the plate scale the optics imply is still the result's.
@@ -260,7 +260,7 @@ by 1842, which equation (1) gives too, since both sides are multiples of 4. **Cu
 
 After **OK** the mosaic is 2772 by 1842 pixels, still RGGB. By equation (2), its first red site is the mean of the
 light's red sites at (0, 0), (2, 0), (0, 2) and (2, 2): \((1920 + 1856 + 2064 + 2080)/4 = 1980\) codes. Measured
-between neighbouring red sites, the noise falls from about 168 codes in the light to about 96, close to the half that
+between neighboring red sites, the noise falls from about 168 codes in the light to about 96, close to the half that
 independent noise would give. `XPIXSZ` reads 4.8, and the history reads
 `Binning factor: 2X - New size: 2772x1842 - Binning method: Average`.
 
@@ -283,7 +283,7 @@ independent noise would give. `XPIXSZ` reads 4.8, and the history reads
     debayers its frames.
 :   **Fix.** Open the raw file or the sequence again, and answer **No** when AfterNight asks whether to debayer it.
 
-"the image states no colour filter array"
+"the image states no color filter array"
 :   **Cause.** The target states no Bayer pattern, or the task opened on an image that is no mosaic.
 :   **Fix.** Open the mosaic from a file that states its pattern, make its view active, and open the task again.
 

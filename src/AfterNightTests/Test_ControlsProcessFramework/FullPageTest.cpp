@@ -212,7 +212,7 @@ TEST(FullPage, ALargerPageScrollsAndASmallerOneDoesNot)
     ASSERT_NE(page, nullptr);
     QScrollArea* const area = page->fullArea();
     ASSERT_NE(area, nullptr);
-    EXPECT_FALSE(scrolls(*area->horizontalScrollBar())) << "the centre holds the process whole";
+    EXPECT_FALSE(scrolls(*area->horizontalScrollBar())) << "the center holds the process whole";
     EXPECT_FALSE(scrolls(*area->verticalScrollBar()));
     EXPECT_GE(process.body->width(), kLeast.width());
 
@@ -220,7 +220,7 @@ TEST(FullPage, ALargerPageScrollsAndASmallerOneDoesNot)
     ASSERT_NE(host, nullptr);
     host->resize(kLeast.width() / 2, kLeast.height() / 2);
     pumpQuietly();
-    EXPECT_TRUE(scrolls(*area->horizontalScrollBar())) << "a smaller centre scrolls sideways";
+    EXPECT_TRUE(scrolls(*area->horizontalScrollBar())) << "a smaller center scrolls sideways";
     EXPECT_TRUE(scrolls(*area->verticalScrollBar())) << "and up and down";
     EXPECT_EQ(process.body->width(), kLeast.width()) << "the process keeps its least size";
 }

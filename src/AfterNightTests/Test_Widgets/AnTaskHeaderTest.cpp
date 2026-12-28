@@ -147,7 +147,7 @@ TEST(TaskHeader, WithNoPictureItShowsTheProcesssGlyphOnATile)
             }
         }
         EXPECT_GT(drawn, 4) << "the process's glyph is drawn on the tile";
-        EXPECT_LT(drawn, static_cast<int>(glyph * glyph) / 2) << "the glyph's shape, not a square of its colour";
+        EXPECT_LT(drawn, static_cast<int>(glyph * glyph) / 2) << "the glyph's shape, not a square of its color";
     });
 }
 
@@ -209,7 +209,7 @@ TEST(TaskHeader, NightShowsTheThumbnailInItsNightForm)
     const QColor centre = image.pixelColor(middle);
     EXPECT_EQ(centre.green(), 0);
     EXPECT_EQ(centre.blue(), 0);
-    EXPECT_NEAR(centre.red(), 150, 2) << "the thumbnail's Night form, not the well's colour";
+    EXPECT_NEAR(centre.red(), 150, 2) << "the thumbnail's Night form, not the well's color";
     scope.setNight(false);
 }
 

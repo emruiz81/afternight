@@ -1037,7 +1037,7 @@ TEST(WorkflowExecutor, CancellationWithCompletedGroupTimesPerformedCompletionWor
     executor.addStage(
         std::make_unique<TestStage>(QStringLiteral("Completed"), WorkflowStage::LightsStacking,
                                     completedIntegrationGroupResult(manifest, StageResult::Status::Success)));
-    executor.addStage(std::make_unique<TestStage>(QStringLiteral("Cancelled"), WorkflowStage::LightsNormalization,
+    executor.addStage(std::make_unique<TestStage>(QStringLiteral("Canceled"), WorkflowStage::LightsNormalization,
                                                   StageResult::cancelled()));
 
     const WorkflowExecutor::Result result = executor.execute(manifest);

@@ -31,7 +31,7 @@ derived: false
 ---
 # Gaussian Blur
 
-This process blurs the image with a Gaussian: each pixel becomes a weighted mean of its neighbours, the weights
+This process blurs the image with a Gaussian: each pixel becomes a weighted mean of its neighbors, the weights
 falling off with distance as **Sigma** sets. Noise, stars, edges and fine texture soften alike, since nothing in the
 blur tells an edge from noise. Use it on purpose: to soften a [mask](../../reference/glossary.md#mask), to make a
 support layer, to separate one scale of the image, or to smooth a little. For noise reduction that keeps the detail,
@@ -46,7 +46,7 @@ image: ../../assets/images/processes/noise-reduction/gaussian-blur.webp
 alt: >-
   The Gaussian Blur task's column. At its top the compact readout of the preview: a small histogram with three
   colored peaks, the clipped fractions, and Min, Max, Mean, Median and StdDev. Below it the column's header, the
-  Preview box ticked, Preview area unticked and the Processed button, Target Image and Channel at RGB, and Sigma at
+  Preview box checked, Preview area unchecked and the Processed button, Target Image and Channel at RGB, and Sigma at
   2.00 with its slider. Reset, Close and Apply stand in its footer.
 caption: >-
   Gaussian Blur on the stretched master with Sigma at 2.00. The readout at the top is counted from the preview.
@@ -57,11 +57,11 @@ caption: >-
 - Decide whether you want plain smoothing. When edges or impulses must be kept, compare Bilateral Filter, Median
   Filter or a denoiser first.
 - **Apply** replaces the image. Duplicate it first, or use its history, which keeps the step before.
-- Replace any sample that is not a finite number. The blur does not repair it, and spreads it into its neighbours.
+- Replace any sample that is not a finite number. The blur does not repair it, and spreads it into its neighbors.
 - [Debayer](../../reference/glossary.md#debayer) a [CFA](../../reference/glossary.md#cfa) mosaic first, unless you
   mean to blur the mosaic itself. A raw mosaic is blurred as one grayscale plane, which mixes the colors of its filter.
   The frames of a sequence are read with the automatic debayer setting of its view.
-- A mask on the view blends the result with the original afterwards, and the [task](../../reference/glossary.md#task) has no **Amount**. When you blur
+- A mask on the view blends the result with the original afterward, and the [task](../../reference/glossary.md#task) has no **Amount**. When you blur
   a mask image, check that its own view carries no mask you did not mean.
 - On a sequence, every frame gets the same **Sigma**, **Channel** and mask.
 
@@ -135,7 +135,7 @@ controls:
     effect: Blurs the whole image, or every frame of the sequence, with **Sigma** and **Channel** as they are when you press it, and then returns them to their defaults.
     enabled: When **Sigma** is above 0, so it is disabled when the task opens. While a run works, **Cancel** takes its place, and **Sigma**, **Target Image**, **Channel**, **Reset** and **Close** are disabled.
     tradeoff: The column shows the run of a single image too. On a sequence, **Cancel** is noticed between two rows, and the run's row also reports each pass of a blur made of several. An integer image and a blur of several passes each take a working copy, and a color component, a mask and a sequence add work and memory.
-    scope: The whole image or sequence, with the mask and its inversion as they are when you press it, blended afterwards.
+    scope: The whole image or sequence, with the mask and its inversion as they are when you press it, blended afterward.
     persistence: "The history step is **Gaussian Blur** and reads, for example, `Adjust sigma to 2 in channel: RGB`. For a grayscale image it ends after the value. The header cards, the other metadata and the recorded processing state are kept."
 ```
 
@@ -157,8 +157,8 @@ controls:
 
 ### Model
 
-With \(\sigma\) the value of **Sigma** and \(x\) the distance to a neighbour in pixels, the Gaussian weighs that
-neighbour by
+With \(\sigma\) the value of **Sigma** and \(x\) the distance to a neighbor in pixels, the Gaussian weighs that
+neighbor by
 
 \[ G(x) = \frac{1}{\sqrt{2\pi}\,\sigma}\,\exp\Bigl(-\frac{x^2}{2\sigma^2}\Bigr) \tag{1} \]
 
@@ -178,7 +178,7 @@ divides the deviation of the noise by about
 
 - The mirror at the edges avoids a black border, but a wide blur draws mirrored structure into the border. A preview
   of the part shown reads the blur's reach around it, so its edges are those of the whole image.
-- A sample that is not a finite number is not repaired. The blur spreads it into its neighbours, as far as four times
+- A sample that is not a finite number is not repaired. The blur spreads it into its neighbors, as far as four times
   **Sigma**.
 - A 32-bit floating-point image is blurred in single precision, and a 64-bit one with every tap summed in double
   precision. An integer image is blurred on a single-precision copy of its
@@ -255,7 +255,7 @@ The border of the image differs from the middle
 The applied image differs from the preview
 :   **Cause.** A [preview area](../../reference/glossary.md#preview-area), the mask, the target, the channel or the
     display mode differed from what Apply used.
-:   **Fix.** Untick **Preview area**, match the mask, target and channel, and compare under one display mode.
+:   **Fix.** Uncheck **Preview area**, match the mask, target and channel, and compare under one display mode.
 
 Apply is slow at a large **Sigma**
 :   **Cause.** The kernel widens with **Sigma**, and above 32 a small image takes several passes.
@@ -277,5 +277,5 @@ Apply is slow at a large **Sigma**
 
 - [Peter Kovesi, "Fast Almost-Gaussian Filtering", DICTA 2010](https://www.peterkovesi.com/papers/FastGaussianSmoothing.pdf),
   for the widths of the repeated boxes that stand in for the Gaussian in a dragged preview.
-- [Basile Fraboni, FastGaussianBlur](https://github.com/bfraboni/FastGaussianBlur), under the MIT licence, whose three
+- [Basile Fraboni, FastGaussianBlur](https://github.com/bfraboni/FastGaussianBlur), under the MIT license, whose three
   passes and mirror at the edges the box approximation keeps.

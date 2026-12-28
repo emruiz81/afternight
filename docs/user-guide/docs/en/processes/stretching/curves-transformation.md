@@ -42,7 +42,7 @@ image: ../../assets/images/processes/stretching/curves-transformation.webp
 alt: >-
   The Curves Transformation task's column. At its top the compact readout of the preview: a small histogram, the
   clipped fractions, and Min, Max, Mean, Median and StdDev with their change from the image. Below it the column's
-  header, the Preview box ticked, Preview area unticked and the Processed button, Target Image at RGB, and the curve
+  header, the Preview box checked, Preview area unchecked and the Processed button, Target Image at RGB, and the curve
   editor: a white curve that sags below a dotted diagonal through one point, over the three colored lines of a
   histogram peaking near the left edge, with two clipping percentages in its top left corner. Under it a toolbar,
   Interpolation at Cubic and Channel at RGB. Reset, Close and Apply stand in its footer.
@@ -54,7 +54,7 @@ caption: >-
 ## Before you start
 
 - Finish background correction and color calibration while the image is still linear. A curve makes faint
-  gradients and color casts harder to correct afterwards.
+  gradients and color casts harder to correct afterward.
 - Make the main stretch first. Curves derives no [black point](../../reference/glossary.md#black-point), median or
   highlight protection from the image.
 - **Apply** replaces the image. Its history keeps the step before, and the step names the points of the curve.
@@ -205,7 +205,7 @@ controls:
     default: ""
     effect: Returns the curve to the straight line, **Channel** to **RGB** and the editor's zoom to fit.
     range: It leaves **Interpolation**, the target, **Preview** and the toolbar's buttons as they are, and builds the straight line with the interpolation shown.
-    scope: The task only. The image is not changed, and Apply is disabled afterwards.
+    scope: The task only. The image is not changed, and Apply is disabled afterward.
   - name: Apply
     kind: button
     default: ""
@@ -213,7 +213,7 @@ controls:
     enabled: When the curve is anything but the straight line between its two end points. It is disabled when the task opens.
     range: An unsigned 8- or 16-bit image gets one table entry for each of its codes, held in single precision.
     tradeoff: The work grows with the number of samples and runs on several threads. A component choice adds two conversions, and a sequence is written again in a temporary place.
-    scope: The whole image or sequence, on the choice in **Channel**, with the mask blended afterwards.
+    scope: The whole image or sequence, on the choice in **Channel**, with the mask blended afterward.
     persistence: "The image and its history keep the result. The history and the image's lineage record **Channel**, **Interpolation** and the points, input then output, as `Channel: RGB, Interpolation: Cubic, Points: (0.0000, 0.0000), (0.3000, 0.5000), (1.0000, 1.0000)`, and not the toolbar's buttons or the mask."
     note: While it runs, **Cancel** takes its place, and the editor, **Interpolation**, **Channel**, **Reset** and **Close** are disabled. Closing the task instead discards the curve. Nothing of the task is saved between sessions.
 ```

@@ -118,8 +118,8 @@ protected:
         auto made = std::make_unique<ProcessMenuModel>(dependencies());
         ProcessMenuModel::Hooks hooks;
         hooks.clearRecentProcesses = [this]() { m_asked.emplace_back("clear recent"); };
-        hooks.manageFavoriteProcesses = [this]() { m_asked.emplace_back("manage favourites"); };
-        hooks.clearFavoriteProcesses = [this]() { m_asked.emplace_back("clear favourites"); };
+        hooks.manageFavoriteProcesses = [this]() { m_asked.emplace_back("manage favorites"); };
+        hooks.clearFavoriteProcesses = [this]() { m_asked.emplace_back("clear favorites"); };
         made->setHooks(std::move(hooks));
         return made;
     }
@@ -228,7 +228,7 @@ TEST_F(ProcessMenuModelTest, ListsTheFavouritesByNameThenManageAndClear)
     EXPECT_EQ(m_launched, std::vector<std::string>{"color.actionSCNR"});
     menu.actions().at(3)->trigger();
     menu.actions().at(4)->trigger();
-    EXPECT_EQ(m_asked, (std::vector<std::string>{"manage favourites", "clear favourites"}));
+    EXPECT_EQ(m_asked, (std::vector<std::string>{"manage favorites", "clear favorites"}));
 
     // Built again, the menu holds the list once.
     model->buildFavoriteProcessesMenu(menu);
@@ -329,7 +329,7 @@ TEST_F(ProcessMenuModelTest, AnExtensionsProcessCarriesTheExtensionTag)
     QAction* const histogram = m_catalogue.action("actionHistogram_Transformation");
     ASSERT_NE(histogram, nullptr);
     EXPECT_EQ(histogram->property(ProcessMenuModel::kMenuTagProperty).toString(), QStringLiteral("extension"))
-        << "a catalogue action an extension's process is bound to carries the tag";
+        << "a catalog action an extension's process is bound to carries the tag";
 
     QAction* const open = m_catalogue.action("actionOpen");
     ASSERT_NE(open, nullptr);
@@ -337,7 +337,7 @@ TEST_F(ProcessMenuModelTest, AnExtensionsProcessCarriesTheExtensionTag)
 
     model->setExtensions({});
     EXPECT_FALSE(histogram->property(ProcessMenuModel::kMenuTagProperty).isValid())
-        << "the extension went, and the catalogue's action is the application's again";
+        << "the extension went, and the catalog's action is the application's again";
 }
 
 // A manifest's process takes a catalogue action only where the action is a process's, an entry of the Process menu:

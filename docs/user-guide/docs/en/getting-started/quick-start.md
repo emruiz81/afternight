@@ -13,7 +13,7 @@ You start with the frames of one night on one target: your [light frames](../ref
 when you have them, darks, flats and [bias frames](../reference/glossary.md#bias-frame). You end with one stacked,
 linear [master](../reference/glossary.md#master) open in AfterNight, and a report of what was done to get it.
 **Image Integration Lite** does the calibration, the registration and the stacking in one run, with settings chosen
-for a first result. It opens as a [task](../reference/glossary.md#task): a page that fills the centre of the main
+for a first result. It opens as a [task](../reference/glossary.md#task): a page that fills the center of the main
 window.
 
 ## What you need
@@ -67,7 +67,7 @@ so does the [command palette](../interface/command-palette.md): press ++ctrl+k++
 open image. Home's **Image integration** opens the full Image Integration instead, which is another task.
 
 !!! see "You should see"
-    The task's page in the centre and its item in the rail, with a red banner: "No light frames available." On a
+    The task's page in the center and its item in the rail, with a red banner: "No light frames available." On a
     first run it also says "Output directory is required." Later, the task restores the last folder you used, even
     one that is gone.
 
@@ -158,7 +158,7 @@ Choose **Run Integration**, or press ++ctrl+enter++. Keep the frames and the out
 runs. The run's view takes the place of the task's lists until you close it, so a change cannot reach the run.
 
 You can leave the page while the run works: a ring turns around the task's item in the rail, and a message at the foot
-of the centre says when the run has ended. **Cancel** in the run's view stops the run at the next point where it can
+of the center says when the run has ended. **Cancel** in the run's view stops the run at the next point where it can
 stop. What was finished by then is kept and reported.
 
 !!! see "You should see"
@@ -170,13 +170,13 @@ stop. What was finished by then is kept and reported.
     Keep the output folder and read the log in the run's view. A warning that lists frames before the run starts
     names the ones whose size or format does not fit: remove or correct them and run again. A "Registration Records"
     warning means the folder holds records written by a newer AfterNight: use a new folder. A run that fails later
-    ends with "Workflow Failed" and the reason in its log, and a cancelled one with "Workflow Cancelled".
+    ends with "Workflow Failed" and the reason in its log, and a canceled one with "Workflow Canceled".
 
 ### Look at the result
 
 With **Open results when complete** on, the master opens in a view of its own in a
 [workspace](../reference/glossary.md#workspace) while the task's page stays on the run. The message at the foot of
-the centre says where it opened: choose **Show** in it. It is
+the center says where it opened: choose **Show** in it. It is
 [linear](../reference/glossary.md#linear-image), so it looks nearly black: choose
 [**Autostretch**](../reference/glossary.md#autostretch) in the floating toolbar near the foot of the view. That changes
 the display only, not the image.

@@ -81,7 +81,7 @@ namespace
     if (status == QStringLiteral("failed"))
         return WorkflowHistoryModel::tr("Failed");
     if (status == QStringLiteral("cancelled"))
-        return WorkflowHistoryModel::tr("Cancelled");
+        return WorkflowHistoryModel::tr("Canceled");
     return status;
 }
 

@@ -31,7 +31,7 @@
 
 AfterNight is a desktop application for processing astronomical images. It calibrates, registers and stacks a
 night's frames into a master, and then carries the master through the processes that finish it: background
-extraction, colour calibration, stretching, noise reduction, sharpening, star operations and the rest. Most steps
+extraction, color calibration, stretching, noise reduction, sharpening, star operations and the rest. Most steps
 are previewed on the image before they are applied, and every applied step is kept in the image's history. Its window
 is a rail of places - Home, the workspaces of open images, the Integration hub - with every process opening as a page
 beside the image it works on, a readout of that image and a command palette that finds any command by name. It is
@@ -47,7 +47,7 @@ written in C++20 and Qt 6, on an image engine of its own.
 filter, object and night, matches the lights to their calibration frames and runs the whole chain: calibration
 masters, calibration, star detection, registration, alignment, normalization and stacking, with rejection, weighting
 and drizzle. A stage whose inputs and settings have not changed is reused rather than run again, and the run ends in
-a report. The integration above holds one night of NGC 253 from a colour camera: 35 lights and their bias, dark and
+a report. The integration above holds one night of NGC 253 from a color camera: 35 lights and their bias, dark and
 flat frames, an hour and 45 minutes of exposure. **Image Integration Lite** is the same workflow behind a simpler
 page, and the Integration hub lists every integration run with where it stands.
 
@@ -55,7 +55,7 @@ page, and the Integration hub lists every integration run with where it stands.
 
 ![The Carina master as stacked, almost black, beside the live preview of its stretch](docs/readme/stretch-before-after.jpg)
 
-What a stack holds is linear: hours of light that still look like an empty frame. On the left, the colour master of
+What a stack holds is linear: hours of light that still look like an empty frame. On the left, the color master of
 the Carina Nebula, combined from its stacks, as its file holds it. On the right, the same pixels in the live preview of
 **Statistical Stretch** at its default settings. Nothing has been applied yet - the left is the image, and the right
 is what **Apply** would make of it.
@@ -79,14 +79,14 @@ curve being drawn; outside it, the image as it is. **Apply** then runs on the wh
 
 Plate solving against Gaia catalogs gives an image its place in the sky - a WCS solution with SIP distortion terms -
 and the view can draw it: the equatorial grid, catalog stars and deep-sky objects by name, the distortion map, the
-stars that were detected. Photometric and spectrophotometric colour calibration start from the same solution, and
+stars that were detected. Photometric and spectrophotometric color calibration start from the same solution, and
 measure the image's stars against Gaia DR3.
 
 ### And then there is a picture
 
 ![The Carina Nebula, NGC 3372](docs/readme/carina-nebula.jpg)
 
-The Carina Nebula, NGC 3372, from 718 frames through four filters over three nights: stacked, combined into colour,
+The Carina Nebula, NGC 3372, from 718 frames through four filters over three nights: stacked, combined into color,
 stretched and finished in AfterNight. The stretch, the curve and the history shown above are this picture being made.
 
 ## What is in it
@@ -110,8 +110,8 @@ stretched and finished in AfterNight. The stretch, the curve and the history sho
 | --- | --- |
 | Stretching | Histogram Transformation, Generalized Hyperbolic Transformation, ArcSinh Stretch, Statistical Stretch, Curves Transformation |
 | Background | Background Extraction, Auto Gradient Removal |
-| Colour calibration | Photometric Color Calibration, Spectrophotometric Color Calibration, Background Neutralization, SCNR, Linear Match |
-| Colour and composition | LRGB Combination, NBRGB Combination, Channel Composition, Narrowband Palette Composer, NB Color Mapper, Color Saturation, Pixel Math |
+| Color calibration | Photometric Color Calibration, Spectrophotometric Color Calibration, Background Neutralization, SCNR, Linear Match |
+| Color and composition | LRGB Combination, NBRGB Combination, Channel Composition, Narrowband Palette Composer, NB Color Mapper, Color Saturation, Pixel Math |
 | Noise reduction | Non-Local Bayes, Patch PCA Denoise, Total Variation Denoise, Wavelet Denoise, GRAYCstoration, DeepSNR, Bilateral Filter, Median Filter |
 | Detail | Multiscale Linear Transform, Unsharp Mask, Local Contrast Enhancement, CLA Histogram Equalization, High Pass, Dark Structure Enhance |
 | Stars | Starnet++, Star Mask, Star Reduction, Starmask Recombination, Star Profiler |
@@ -148,7 +148,7 @@ AfterNight is extended in Python. An extension is a package that adds processes 
 host process of its own, which the application supervises. **Extensions > Manage Extensions** browses and installs
 the packages of the [official repository](https://github.com/emruiz81/afternight-extensions), and
 [docs/extension-examples/](docs/extension-examples/README.md) has templates to start one from. An extension that
-uses only the protocol half of the SDK is not bound by the GPL - see [Licence](#licence).
+uses only the protocol half of the SDK is not bound by the GPL - see [License](#license).
 
 ## Building
 
@@ -213,20 +213,20 @@ installer/                   the Windows installer and the Linux AppImage packag
 ## Contributing
 
 Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how: the Developer Certificate of Origin
-sign-off, the test-first rule, the formatting and licence-header checks, and what a pull request carries. Everyone
+sign-off, the test-first rule, the formatting and license-header checks, and what a pull request carries. Everyone
 taking part is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## Security
 
 Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes, not in a public issue.
 
-## Licence
+## License
 
 AfterNight is distributed under the GNU General Public License, version 3 or (at your option) any later version; see
 [LICENSE](LICENSE). The extension protocol boundary - the protocol library, the Lite extension host and the protocol
 half of the Python SDK - is distributed under the Apache License 2.0
 ([LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt)), so an extension that uses only the protocol is not bound by the
-GPL. Every source file states its licence in an SPDX line.
+GPL. Every source file states its license in an SPDX line.
 [docs/dev/EXTENSION_HOST_MODES_AND_LICENSING.md](docs/dev/EXTENSION_HOST_MODES_AND_LICENSING.md) describes the
 boundary in full.
 
@@ -235,20 +235,20 @@ boundary in full.
 AfterNight builds on Qt, KDDockWidgets, oneTBB, Highway, FFTW, GSL, LibRaw, RawSpeed, OpenFITS, OpenXISF, FFmpeg,
 Exiv2, Crashpad, Google Test and the wider open-source astronomy and imaging community.
 
-Code derived from other projects carries their credit and licence in the files that hold it, in a provenance note
+Code derived from other projects carries their credit and license in the files that hold it, in a provenance note
 under [docs/dev/](docs/dev/README.md) and in the About dialog:
 
 - the demosaic methods and the median networks are ported from RawTherapee, as librtprocess carries them;
 - the star finder and its profile fit, and the background sampling and model, are adapted from Siril;
 - Auto Gradient Removal is derived from Siril's AutoGradientRemoval script, by Cyril Richard;
 - the drizzle's corner interpolation is derived from Siril's routine of the same name, itself derived from STScI's
-  drizzle under its BSD 3-Clause licence;
+  drizzle under its BSD 3-Clause license;
 - the narrowband palettes are derived from Seti Astro Suite Pro, by Franklin Marek;
 - the NBColorMapper layer mapping is derived from Cosmic Photons' NBColorMapper, by Mike Cranfield;
 - Star Reduction is derived from Cosmic Photons' StarReduction, by Mike Cranfield;
 - the stretch family is derived from Siril's generalized hyperbolic transforms and automatic stretch, and from the
   GeneralisedHyperbolicStretch script, by Mike Cranfield;
-- SCNR, and the background reference of the colour calibrations with the offsets Background Neutralization applies,
+- SCNR, and the background reference of the color calibrations with the offsets Background Neutralization applies,
   are derived from Siril;
 - Dark Structure Enhance is derived from the DarkStructureEnhance script, by Carlos Sonnenstein and Oriol Lehmkuhl;
 - Local Contrast Enhancement is derived from the filter of that name of the G'MIC community filters, by Arto Huotari and
@@ -256,5 +256,5 @@ under [docs/dev/](docs/dev/README.md) and in the About dialog:
 - Statistical Stretch is derived from the Statistical Stretch of Seti Astro Suite Pro, by Franklin Marek;
 - the patch denoiser's estimator is derived from the IPOL implementation of Non-Local Bayes;
 - the auto-adaptive weighted mean and the star mask's shapes are derived from DeepSkyStacker, under its BSD 3-Clause
-  licence;
-- the busy indicator is QtWaitingSpinner, under its MIT licence.
+  license;
+- the busy indicator is QtWaitingSpinner, under its MIT license.

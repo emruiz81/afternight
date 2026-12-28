@@ -45,9 +45,9 @@ image: ../../assets/images/processes/color-composition/colorize.webp
 alt: >-
   The Colorize task's column. At its top the compact readout of the preview: a small histogram, the clipped fractions,
   and Min, Max, Mean, Median and StdDev with their change from the image, the median down 0.0579 to 0.2205. Below it
-  the column's header, the Preview box ticked, Preview area unticked and the Processed button, Target Image at RGB, a
+  the column's header, the Preview box checked, Preview area unchecked and the Processed button, Target Image at RGB, a
   histogram with a red, a green and a blue peak apart from each other and its toolbar, the Method list at HSV, Hue at
-  200.00 and Saturation at 0.60 with their sliders, and Use lightness ticked. Reset, Close and Apply stand in its
+  200.00 and Saturation at 0.60 with their sliders, and Use lightness checked. Reset, Close and Apply stand in its
   footer.
 caption: >-
   Colorize on a stretched master with Hue at 200, Saturation at 0.60 and Use lightness on. The histogram and the
@@ -64,7 +64,7 @@ caption: >-
   [display stretch](../../reference/glossary.md#display-stretch). A
   [linear image](../../reference/glossary.md#linear-image) looks nearly black in it: read the histogram, or
   [stretch](../../reference/glossary.md#stretch) the image first.
-- A mask on the view blends the colorized image with the original afterwards. A grayscale original is blended into
+- A mask on the view blends the colorized image with the original afterward. A grayscale original is blended into
   each of the three channels.
 
 ## Steps
@@ -73,14 +73,14 @@ caption: >-
    **Process > Color Spaces > Colorize**, or find it in the [command palette](../../interface/command-palette.md) with
    ++ctrl+k++. The [task](../../reference/glossary.md#task) opens as a page: the canvas at the left shows the image in red at the defaults, the column at
    the right holds its controls, and **Apply** is already enabled.
-2. **Choose the intensity.** For an RGB image, tick **Use lightness** to color its lightness. Leave it off only when
+2. **Choose the intensity.** For an RGB image, check **Use lightness** to color its lightness. Leave it off only when
    you want each channel mapped on its own.
 3. **Choose the model.** Leave **Method** at **HSV** to keep each intensity as the brightest channel, or choose
    **HSI** to keep it as the mean of the three.
 4. **Set the hue.** Move **Hue** to the color you want, in degrees: 0 is red, 120 green and 240 blue.
 5. **Set the saturation.** Lower **Saturation** from 1 toward 0 for a paler color. At 0 the result is gray.
 6. **Check the preview.** Hold ++space++ over the canvas to compare with the original, read the histogram, and look
-   at the channels with **View Channel** in the canvas's floating toolbar. Untick **Preview area**, if you ticked it,
+   at the channels with **View Channel** in the canvas's floating toolbar. Uncheck **Preview area**, if you checked it,
    for the last look.
 7. **Apply.** Choose **Apply** in the column's footer, or press ++ctrl+enter++. The image in its view is RGB in the
    color you set, and its history lists **Colorize** with the hue and the saturation.
@@ -144,7 +144,7 @@ controls:
     effect: Shows the colorized image in the canvas, with the mask blended in. The histogram counts it.
     enabled: It stands in the column's toggles row, and is disabled while Apply runs.
     tradeoff: The preview holds an RGB result as large as the image, three times a grayscale one.
-    scope: "The task only. The canvas shows the samples as they are, in its Linear mode, and its floating toolbar offers no **Display Mode** or **Autostretch Settings**. **Preview area** is off when the task opens, and ticked it starts at 600 by 600 pixels in the middle of the image. A snapshot is an RGB image named `<target> - Colorize - SNAPSHOT`, not recorded as nonlinear."
+    scope: "The task only. The canvas shows the samples as they are, in its Linear mode, and its floating toolbar offers no **Display Mode** or **Autostretch Settings**. **Preview area** is off when the task opens, and checked it starts at 600 by 600 pixels in the middle of the image. A snapshot is an RGB image named `<target> - Colorize - SNAPSHOT`, not recorded as nonlinear."
     persistence: Until the task closes. **Reset** leaves it.
   - name: Reset
     kind: button
@@ -157,7 +157,7 @@ controls:
     effect: Colorizes the whole image, or every frame of the sequence, with the values it finds when you press it, and then returns **Method**, **Hue** and **Saturation** to their defaults.
     enabled: From the moment the task opens. While the run works **Cancel** takes its place in the footer, and the column's controls, the toggles, **Reset**, **Close** and **Take snapshot** are disabled.
     tradeoff: The result is three channels in the image's pixel type, and an integer image also needs a three-channel floating-point working copy. A sequence of grayscale frames is written again as RGB, which can take up to three times its disk space.
-    scope: The whole image, never limited by a preview area, with the mask on the view blended afterwards.
+    scope: The whole image, never limited by a preview area, with the mask on the view blended afterward.
     persistence: "The history step is **Colorize** and reads, for example, `Colorize hue to 200 and saturation to 0.6 in HSV`, with **Method** at the end and `, from the CIE lightness` after it while **Use lightness** is on."
 ```
 
@@ -184,7 +184,7 @@ With \(H\) the hue as a share of a full turn, \(S\) the saturation and \(V\) the
 
 The 60-degree sector the hue falls in, from red, chooses \((C, X, 0)\), \((X, C, 0)\), \((0, C, X)\), \((0, X, C)\),
 \((X, 0, C)\) or \((C, 0, X)\), and \(m\) is added to each channel. For \(V\) between 0 and 1 the brightest channel is
-\(V\) and none leaves the range. Nothing is clamped afterwards.
+\(V\) and none leaves the range. Nothing is clamped afterward.
 
 With \(I\) the intensity and \(h\) the hue in degrees, HSI computes in its first 120-degree sector
 
@@ -204,7 +204,7 @@ while it replaces its hue.
 
 ### Boundaries
 
-- An image with an alpha channel, or with channels other than one or three, is refused: "the colorization needs a grey
+- An image with an alpha channel, or with channels other than one or three, is refused: "the colorization needs a gray
   image or an image of red, green and blue". Nothing is written.
 - A pixel holding not-a-number or an infinity, or one the image marks as invalid, is not colorized. Without **Use
   lightness** an RGB pixel stays as it was. A grayscale pixel, or one read through its lightness, keeps its intensity
@@ -258,14 +258,14 @@ whose own hue is 90 degrees, not 60.
 | --- | --- | --- |
 | A mono plane, or an RGB image with **Use lightness**, under HSV | **Saturation** from 0.40 to 0.80, at the hue you want | Lower **Saturation** if one channel dominates or an integer image shows bands. Check at 100 %. |
 | A bright plane under HSI | **Saturation** below 0.50 | If bright parts clip in one or two channels and lose detail, lower **Saturation** or return to **HSV**. |
-| An RGB image without **Use lightness** | Only when you want each channel mapped on its own | At **Saturation** 0 it is the original. If the hue is not the one you set, tick **Use lightness**. |
+| An RGB image without **Use lightness** | Only when you want each channel mapped on its own | At **Saturation** 0 it is the original. If the hue is not the one you set, check **Use lightness**. |
 | Colorize through a mask | A soft mask, with its inversion checked | A hard edge gives a colored seam: soften or repair the mask before you apply. |
 
 ## When it goes wrong
 
 !!! warning "Without Use lightness, the hue is not the one you set"
     An RGB image without **Use lightness** is mapped channel by channel, by equation (3). Only on neutral pixels does
-    the result have the hue you set. Tick **Use lightness**, or colorize one plane of the image.
+    the result have the hue you set. Check **Use lightness**, or colorize one plane of the image.
 
 !!! warning "The history does not record Method or Use lightness"
     The step names the hue and the saturation only, so its text cannot repeat the result. The lineage of the result
@@ -295,13 +295,13 @@ Two images with the same samples give different results with Use lightness
 :   **Cause.** One is described as linear RGB and is read as linear, the other is read as sRGB-encoded.
 :   **Fix.** Check how each image's color space is described.
 
-"the colorization needs a grey image or an image of red, green and blue"
+"the colorization needs a gray image or an image of red, green and blue"
 :   **Cause.** The target, or a frame of the sequence, has an alpha channel or another number of channels.
 :   **Fix.** Remove the alpha channel, or extract one plane and colorize it. The target was not changed.
 
 Reset did not turn Use lightness off
 :   **Cause.** **Reset** leaves **Use lightness** as it is.
-:   **Fix.** Untick it yourself before the next run.
+:   **Fix.** Uncheck it yourself before the next run.
 
 ## Related
 

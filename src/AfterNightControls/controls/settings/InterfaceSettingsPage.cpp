@@ -188,7 +188,7 @@ QStringList InterfaceSettingsPage::searchKeywords() const
         tr("Control"),       tr("File Browser"),  tr("Native"),       tr("System"),       tr("Layout"),
         tr("Lock"),          tr("Window"),        tr("Size"),         tr("Preset"),       tr("Night"),
         tr("Red"),           tr("Density"),       tr("Compact"),      tr("Comfortable"),  tr("Tint Strength"),
-        tr("Colour")};
+        tr("Color")};
     if (m_KeepMenuBarShown)
     {
         keywords << tr("Menu Bar") << tr("Alt");
@@ -358,7 +358,7 @@ void InterfaceSettingsPage::setupUi()
 void InterfaceSettingsPage::setupObservatoryRows(QWidget* parent)
 {
     const an::ui::SpacingTokens& spacing = an::ui::tokens().spacing;
-    m_ObservatoryGroup = new QGroupBox(tr("Colours and Size"), parent);
+    m_ObservatoryGroup = new QGroupBox(tr("Colors and Size"), parent);
     m_ObservatoryGroup->setObjectName(QStringLiteral("anInterfaceSettingsObservatoryGroup"));
     m_ObservatoryForm = new QFormLayout(m_ObservatoryGroup);
     QFormLayout* const form = m_ObservatoryForm;
@@ -385,7 +385,7 @@ void InterfaceSettingsPage::setupObservatoryRows(QWidget* parent)
         m_PresetTiles[index] = tile;
     }
     m_PresetTiles[static_cast<std::size_t>(an::ui::ThemePreset::Custom)]->setVisible(false);
-    form->addRow(tr("Colour preset:"), tiles);
+    form->addRow(tr("Color preset:"), tiles);
 
     // The theme, as tiles: the system's choice, light, dark.
     QWidget* const themes = flowRow();

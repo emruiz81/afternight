@@ -564,7 +564,7 @@ void ExtensionHostedSession::withdrawOnGuiThread()
         }
         else
         {
-            LOG_DEBUG("A hosted panel's request could not be cancelled at its host: {}", error);
+            LOG_DEBUG("A hosted panel's request could not be canceled at its host: {}", error);
         }
     }
 }

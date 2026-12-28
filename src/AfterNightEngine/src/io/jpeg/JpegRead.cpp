@@ -403,7 +403,7 @@ bool jpegRowStep(void* user, std::uint32_t rows)
     {
         if (const auto added =
                 appendContinuedCard(cards, CodecNamespace::Jpeg, std::string(kIccKeyword), std::to_string(profileBytes),
-                                    "bytes of embedded colour profile, preserved as a fact");
+                                    "bytes of embedded color profile, preserved as a fact");
             added.failed())
         {
             return added;

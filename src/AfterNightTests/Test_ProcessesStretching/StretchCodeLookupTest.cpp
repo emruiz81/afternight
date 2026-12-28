@@ -75,7 +75,7 @@ constexpr an::MidtonesTransferParameters kCommon{.midtones = 0.12, .shadows = 0.
     an::StretchImageRequest asinh;
     asinh.stretch.function = an::StretchFunction::Asinh;
     asinh.stretch.amount = 20.0;
-    stretches.push_back({.name = "an asinh curve over a grey image", .request = asinh, .channels = Channels::Grey});
+    stretches.push_back({.name = "an asinh curve over a gray image", .request = asinh, .channels = Channels::Grey});
     return stretches;
 }
 
@@ -244,9 +244,9 @@ TEST(StretchCodeLookupTest, WhatALookupCouldNotAnswerExactlyIsLeftToTheWorkingCo
     an::StretchImageRequest luminance = transfer;
     luminance.colorMode = an::StretchColorMode::HumanLuminance;
     EXPECT_FALSE(looksUp(imageOf<std::uint16_t>(engine, kWidth, kHeight, Channels::Rgb, planar), luminance, everyValid))
-        << "a stretch that couples the colour channels";
+        << "a stretch that couples the color channels";
     EXPECT_TRUE(looksUp(imageOf<std::uint16_t>(engine, kWidth, kHeight, Channels::Grey, planar), luminance, everyValid))
-        << "a grey image has no channels to couple";
+        << "a gray image has no channels to couple";
     an::StretchImageRequest linearLuminance = luminance;
     linearLuminance.stretch.function = an::StretchFunction::Linear;
     EXPECT_TRUE(

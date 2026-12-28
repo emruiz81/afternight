@@ -121,7 +121,7 @@ TEST_F(ViewerNight, PresentedFrameIsRed)
             coloured = coloured || day->pixel(x, y)[0] != 0u || day->pixel(x, y)[1] != 0u;
         }
     }
-    ASSERT_TRUE(coloured) << "the image is not shown in colour to begin with";
+    ASSERT_TRUE(coloured) << "the image is not shown in color to begin with";
 
     {
         const an::ui::testing::ScopedNightMode night(true);
@@ -148,7 +148,7 @@ TEST_F(ViewerNight, PresentedFrameIsRed)
         const an::ui::testing::NightPasses after = an::ui::testing::nightPasses();
         EXPECT_EQ(after.onTheGuiThread, before.onTheGuiThread) << "the GUI thread mapped the presentation";
         EXPECT_GT(after.elsewhere, before.elsewhere);
-        EXPECT_TRUE(redAlone(view->getViewWidget()->grab().toImage())) << "the view paints a colour under Night";
+        EXPECT_TRUE(redAlone(view->getViewWidget()->grab().toImage())) << "the view paints a color under Night";
 
         view->show();
         const std::optional<an::ui::ViewPresentationSettings> frame =
@@ -192,7 +192,7 @@ TEST_F(ViewerNight, TheMaskLayerIsRedAndMappedOnce)
     target->setCurrentMask(mask.get());
     ASSERT_TRUE(settle(*target));
     ASSERT_NE(target->getViewWidget()->maskLayer(), nullptr);
-    EXPECT_TRUE(redAlone(target->getViewWidget()->grab().toImage())) << "the tint is painted in its colour";
+    EXPECT_TRUE(redAlone(target->getViewWidget()->grab().toImage())) << "the tint is painted in its color";
 
     // A mask of ones multiplies what the view shows: the layer is the mapped presentation as it is.
     std::optional<an::ui::ImageDocument> ones = makeDocument<float>(
@@ -218,7 +218,7 @@ TEST_F(ViewerNight, TheMaskLayerIsRedAndMappedOnce)
     }
     EXPECT_TRUE(lit);
     const QImage painted = target->getViewWidget()->grab().toImage().convertToFormat(QImage::Format_ARGB32);
-    EXPECT_TRUE(redAlone(painted)) << "the multiply is painted in colour";
+    EXPECT_TRUE(redAlone(painted)) << "the multiply is painted in color";
 
     // What is painted at the centre of each image pixel is the layer, magnified as blocks: the mapped presentation's
     // red, not mapped a second time.

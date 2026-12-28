@@ -124,8 +124,8 @@ controls:
       catalog chunks first." Blocked, it repeats the banner.
     range: >-
       During a run it reads "Preparing SPCC workflow..." and then "Running spectrophotometric color calibration...".
-      Afterwards it reads "SPCC completed. Samples: <count>. Gains R=<red> G=<green> B=<blue>", "SPCC failed." with the
-      reason, "SPCC cancelled." or "SPCC completed, but the target image was closed or changed before the result could
+      Afterward it reads "SPCC completed. Samples: <count>. Gains R=<red> G=<green> B=<blue>", "SPCC failed." with the
+      reason, "SPCC canceled." or "SPCC completed, but the target image was closed or changed before the result could
       be applied." Over an image that is not RGB it reads "Select an RGB target image to evaluate SPCC readiness."
     enabled: During a download it counts the files and bytes, as `Downloading SPCC catalog chunks in parallel... 3/12`.
     persistence: The result of a run stays while the view shows the image the run calibrated. An edit of the image or another target replaces it.
@@ -298,7 +298,7 @@ controls:
       against its checksums and installs it. The sensor and filter boxes then appear, and the status line reads "SPCC
       response profiles downloaded. Choose the sensor and filter response data."
     enabled: Shown when no response data, or only part of it, is installed and an approved download exists.
-    tradeoff: It needs the network once. A failed or cancelled download installs nothing and keeps what was there.
+    tradeoff: It needs the network once. A failed or canceled download installs nothing and keeps what was there.
     persistence: The data's folder is kept in the settings for every later task. The choices made in this task are cleared.
   - name: Assign Image State
     kind: button
@@ -322,7 +322,7 @@ controls:
       **Magnitude cap**. Off, it is read to **Magnitude cap** at once.
     range: An image that gave no source at all aims at 512 catalog stars.
     enabled: While no run or download works. On disables **Magnitude cap**, which still caps the search.
-    tradeoff: A deeper read brings more stars to match and more work, and in a crowded field more wrong neighbours.
+    tradeoff: A deeper read brings more stars to match and more work, and in a crowded field more wrong neighbors.
     scope: Apply, the catalog stars that are read.
     persistence: Until the task closes. **Reset** turns it on, and Apply keeps it.
     note: >-
@@ -346,12 +346,12 @@ controls:
     widget: {min: 0.5, max: 30, step: 0.5, decimals: 1}
     effect: >-
       Sets how far apart on the sky a detected star and a Gaia star may lie and still be paired. Larger forgives a
-      coarser plate solution, smaller keeps wrong neighbours out. It also widens the circle of catalog stars read.
+      coarser plate solution, smaller keeps wrong neighbors out. It also widens the circle of catalog stars read.
     range: >-
       The pairs are taken closest first, ties by the order of the detected stars and then by Gaia number, one Gaia star
       for each detected star. A field with more than 4,000,000 candidate pairs inside the radius is refused.
     enabled: While no run or download works. A change decides the banner again, since a wider circle can need other catalog chunks.
-    tradeoff: Too small loses true pairs. Too large pairs stars with the wrong neighbour in a crowded field.
+    tradeoff: Too small loses true pairs. Too large pairs stars with the wrong neighbor in a crowded field.
     scope: Apply, the match.
     persistence: Until the task closes. **Reset** returns it to its default.
   - name: Max detected stars
@@ -416,12 +416,12 @@ controls:
     widget: {min: 0.5, max: 5, step: 0.1, decimals: 1}
     effect: >-
       Sets the radius of the aperture each star is measured in, as a multiple of its width. Higher takes in more of its
-      light and more sky and neighbours, lower less.
+      light and more sky and neighbors, lower less.
     range: >-
       The radius is held between 2 and 10 pixels. The ring the sky is measured in starts at 3 times the star's width, 7
       pixels at least, and is 10 pixels wide, out to 64 pixels at most.
     enabled: While no run or download works.
-    tradeoff: Too small misses the light of the wings. Too large adds sky and neighbours, and a ring that reaches the image's edge leaves the star out.
+    tradeoff: Too small misses the light of the wings. Too large adds sky and neighbors, and a ring that reaches the image's edge leaves the star out.
     scope: Apply, the measurement of each star in all three channels.
     persistence: Until the task closes. **Reset** returns it to its default.
   - name: Annulus sigma clip
@@ -540,7 +540,7 @@ controls:
       whole catalog, and then reads only the chunks of the field. It holds a floating-point working copy of the image
       beside the result, and the history keeps a copy of the step. A run shows its progress in the column, with
       **Cancel** in the footer. Try new settings on a cropped copy first, since Crop keeps the plate solution.
-    scope: The whole image, all three channels, with the mask blended afterwards. On a sequence, every frame.
+    scope: The whole image, all three channels, with the mask blended afterward. On a sequence, every frame.
     persistence: >-
       The history records **Spectrophotometric Color Calibration** as `Response profile: <id>, White reference: <id>,
       Background neutralization: on`, followed by the catalog match, the photometry and the fit, as `Magnitude limit:
@@ -666,11 +666,11 @@ controls:
     effect: >-
       Reads "applying" in the column's run row, with a bar that advances one eighth at each stage of the run: detecting
       stars in the green channel, selecting preflight sources, re-matching the sources against the catalog, predicting
-      the matched stars' catalog colours, measuring the matched stars, fitting the channel gains, measuring the sky and
+      the matched stars' catalog colors, measuring the matched stars, fitting the channel gains, measuring the sky and
       writing the calibrated frame, and assembling the calibration report. Over a sequence it shows **Overall** and
       **Processing**.
     enabled: For every run, on a single image too. No progress window opens.
-    note: "**Cancel**, in the place of **Apply**, stops the run at the next stage or inside one, and the task stays open with \"SPCC cancelled.\" in its status line."
+    note: "**Cancel**, in the place of **Apply**, stops the run at the next stage or inside one, and the task stays open with \"SPCC canceled.\" in its status line."
 ```
 
 ```controls
@@ -704,7 +704,7 @@ controls:
       A failed download gives its reason, under **SPCC Response Profiles** for response data, as "No approved managed
       SPCC response profile repository is available for download.", and under **Spectrophotometric Color Calibration**
       for catalog chunks, as "SPCC catalog chunk download failed.". "Another SPCC data download is already in
-      progress." asks you to wait. A cancelled download shows nothing.
+      progress." asks you to wait. A canceled download shows nothing.
 ```
 
 ## How it works
@@ -752,7 +752,7 @@ range. The integral is Akima's piecewise cubic one. The white reference gives it
 the factor \(\lambda\) when its spectrum already counts photons.
 
 The image measures each matched star in an aperture of radius \(\min(10, \max(2, k\,\phi))\) pixels, with \(k\) the
-value of **FWHM aperture scale** and \(\phi\) the star's [FWHM](../../reference/glossary.md#fwhm), centred where the
+value of **FWHM aperture scale** and \(\phi\) the star's [FWHM](../../reference/glossary.md#fwhm), centered where the
 star was found, with the first pixel's center at 0.5. With \(I_c(p)\) the samples of channel \(c\), \(a_p\) the share
 of pixel \(p\) inside the circle and \(L_c\) the sky of the ring around the star, its flux is the aperture's sum, not a
 fitted profile:
@@ -849,7 +849,7 @@ caption: >-
 | A plate-solved linear master from a mono camera | Your sensor, one filter set in the three boxes, the rest at the defaults | Read **Diagnostics**, then compare under one stretch. |
 | A one-shot color camera or a DSLR | Its sensor, **OSC filter** for a filter in the light path, **DSLR LPF** for the body's low-pass filter | **White reference** only to choose another balance on purpose. |
 | Sparse-field guidance, or too few samples | **Magnitude cap** deeper, with **Choose magnitude limit automatically** off | **Max detected stars** up for a dense field. Leave **Minimum samples** as it is. |
-| Nebula or a galaxy across the frame | **Apply background neutralization** off | Make the sky neutral afterwards over a clean area, with Background Neutralization. |
+| Nebula or a galaxy across the frame | **Apply background neutralization** off | Make the sky neutral afterward over a clean area, with Background Neutralization. |
 
 ## When it goes wrong
 
@@ -930,7 +930,7 @@ caption: >-
 The background takes a cast, or the nebula's color shifts
 :   **Cause.** The sky measured over the whole image held nebula, a galaxy, a gradient or a stacking border.
 :   **Fix.** Undo, remove gradients and crop the borders, or turn **Apply background neutralization** off and make the
-    sky neutral afterwards.
+    sky neutral afterward.
 
 ## Related
 
@@ -957,7 +957,7 @@ The background takes a cast, or the nebula's color shifts
   [Gaia Data Release 3: Summary of the content and survey properties](https://doi.org/10.1051/0004-6361/202243940),
   Astronomy & Astrophysics 674, A1 (2023).
 - Gaia Collaboration, P. Montegriffo et al.,
-  [Gaia Data Release 3: The Galaxy in your preferred colours: Synthetic photometry from Gaia low-resolution spectra](https://doi.org/10.1051/0004-6361/202243709),
+  [Gaia Data Release 3, on synthetic photometry from its low-resolution spectra](https://doi.org/10.1051/0004-6361/202243709),
   Astronomy & Astrophysics 674, A33 (2023), whose photon-counting synthetic photometry equation (2) follows.
 - F. De Angeli et al., [Gaia Data Release 3, on the processing of the BP/RP low-resolution spectra](https://doi.org/10.1051/0004-6361/202243680),
   Astronomy & Astrophysics 674, A2 (2023), and P. Montegriffo et al.,
@@ -966,12 +966,12 @@ The background takes a cast, or the nebula's color shifts
 - The [Siril SPCC Database](https://gitlab.com/free-astro/siril-spcc-database), by the Siril SPCC Database
   contributors of the Free-Astro/Siril [project](../../reference/glossary.md#project), under the GNU General Public License version 3: the sensor, filter and
   low-pass filter curves and the white-reference spectra of the AfterNight SPCC Response Baseline 2026a are derived
-  from it, converted to AfterNight's format and distributed under the same licence. The sky level the calibration
+  from it, converted to AfterNight's format and distributed under the same license. The sky level the calibration
   neutralizes and the offsets that bring every channel's sky to the mean of the three are derived from the
   [photometric color calibration of Siril](https://gitlab.com/free-astro/siril/-/blob/07d942814b1fc1052765cf18fa9c524b4e8a269c/src/algos/photometric_cc.c),
   by Francois Meyer and team free-astro, its background reference by Adrian Knagg-Baugh, Copyright (C) 2005-2011
   Francois Meyer and Copyright (C) 2012-2026 team free-astro, under the GNU General Public
-  License, version 3 or later, and are distributed under that licence; **About > About AfterNight** credits it.
+  License, version 3 or later, and are distributed under that license; **About > About AfterNight** credits it.
 - H. Akima,
   [A New Method of Interpolation and Smooth Curve Fitting Based on Local Procedures](https://doi.org/10.1145/321607.321609),
   Journal of the ACM 17, 589 (1970), the interpolation and integral of equation (2), computed to the same numbers as

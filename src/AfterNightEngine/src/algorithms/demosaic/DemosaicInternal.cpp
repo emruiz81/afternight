@@ -394,7 +394,7 @@ Status checkImagePair(const ExecutionContext& execution, SampleType sampleType, 
     if (rangesOverlap(source, sourceLayout.totalBytes(), destination, destinationLayout.totalBytes()))
     {
         return demosaicFailure(ErrorCode::Aliasing, operation,
-                               "the destination shares memory with the source, so a neighbourhood read after a "
+                               "the destination shares memory with the source, so a neighborhood read after a "
                                "partial write would depend on the order the tiles were scheduled in");
     }
     return Status::success();

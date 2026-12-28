@@ -1652,10 +1652,15 @@ class SpellingRuleTests(ShortPageCase):
     def test_a_page_is_written_in_american_english(self):
         self.cases('R9', tuple(
             (word, 'interface/viewer.md', 'Turn the wheel.', 'The %s of it.' % word, 'says "%s"' % word)
-            for word in ('colour', 'centre', 'grey', 'behaviour', 'catalogue', 'normalised')))
+            for word in ('colour', 'centre', 'grey', 'behaviour', 'catalogue', 'normalised', 'cancelled', 'unlabelled',
+                         'micrometres', 'analysed', 'afterwards', 'unticked')))
 
-    def test_an_older_page_keeps_its_spelling(self):
+    def test_an_older_page_is_written_in_american_english_too(self):
         self.change('reference/formats.md', '# File Formats\n', '# File Formats\n\nThe colour of it.\n')
+        self.assertFails('R9', 'says "colour"')
+
+    def test_an_american_word_that_holds_a_refused_one_passes(self):
+        self.change('interface/viewer.md', 'Turn the wheel.', 'Cancellation, analysis, the parameter and the ticker.')
         self.assertPasses()
 
 

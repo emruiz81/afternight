@@ -198,7 +198,7 @@ TEST(PhotometricColorCalibrationTest, AStarWithoutACatalogColorIsLeftOutOfTheFit
     EXPECT_EQ(fit->suppliedCount, 25u);
     EXPECT_EQ(fit->usableCount, 25u);
     EXPECT_EQ(fit->coloredCount, 12u);
-    EXPECT_FALSE(fit->usedCatalogColorModel) << "most of the stars had no colour";
+    EXPECT_FALSE(fit->usedCatalogColorModel) << "most of the stars had no color";
     ASSERT_EQ(fit->usedSampleIndices.size(), 12u);
     EXPECT_EQ(fit->usedSampleIndices.front(), 1u);
     EXPECT_NEAR(fit->rmsLogResidual, 0.0, 1.0e-9) << "the residual is of the stars fitted";
@@ -743,7 +743,7 @@ TEST(PhotometricColorCalibrationTest, WholeCalibrationRecoversPlantedChannelFact
     EXPECT_GE(calibrated->detectedStars[1], 30u);
     EXPECT_GE(calibrated->crossMatchedStars, 30u);
     EXPECT_GE(calibrated->fit.usableCount, 30u);
-    EXPECT_LT(calibrated->fit.coloredCount, calibrated->fit.usableCount) << "every third star has no colour";
+    EXPECT_LT(calibrated->fit.coloredCount, calibrated->fit.usableCount) << "every third star has no color";
     EXPECT_EQ(calibrated->fit.usedSampleIndices.size(), calibrated->fit.coloredCount);
     EXPECT_TRUE(calibrated->fit.usedCatalogColorModel);
     EXPECT_NEAR(calibrated->fit.gains[0], 1.0 / fieldRequest.redFactor, 0.03);

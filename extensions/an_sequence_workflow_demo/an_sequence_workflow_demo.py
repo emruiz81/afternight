@@ -101,7 +101,7 @@ class SequenceWorkflowDemoExtension(ui.WorkflowProcess):
 
         for index in range(2):
             if progress.is_cancelled():
-                raise afternight.WorkflowError("Workflow cancelled")
+                raise afternight.WorkflowError("Workflow canceled")
             bias = np.full((height, width), 0.01 + index * 0.001, dtype=np.float32)
             add_frame(
                 "bias",
@@ -117,7 +117,7 @@ class SequenceWorkflowDemoExtension(ui.WorkflowProcess):
 
         for index in range(2):
             if progress.is_cancelled():
-                raise afternight.WorkflowError("Workflow cancelled")
+                raise afternight.WorkflowError("Workflow canceled")
             dark = np.full((height, width), 0.025 + index * 0.001, dtype=np.float32)
             add_frame(
                 "dark",
@@ -133,7 +133,7 @@ class SequenceWorkflowDemoExtension(ui.WorkflowProcess):
 
         for index in range(2):
             if progress.is_cancelled():
-                raise afternight.WorkflowError("Workflow cancelled")
+                raise afternight.WorkflowError("Workflow canceled")
             flat = flat_pattern + 0.002 * index
             add_frame(
                 "flat",
@@ -149,7 +149,7 @@ class SequenceWorkflowDemoExtension(ui.WorkflowProcess):
 
         for index in range(frame_count):
             if progress.is_cancelled():
-                raise afternight.WorkflowError("Workflow cancelled")
+                raise afternight.WorkflowError("Workflow canceled")
             dx = [0.0, 2.0, -1.5, 1.2][index % 4]
             dy = [0.0, -1.25, 1.4, 0.9][index % 4]
             light_signal = base_signal + star_field(dx, dy) + index * 0.006
@@ -187,7 +187,7 @@ class SequenceWorkflowDemoExtension(ui.WorkflowProcess):
         )
         calibration_stage.set_value(1.0)
         if calibration_stage.is_cancelled():
-            raise afternight.WorkflowError("Workflow cancelled")
+            raise afternight.WorkflowError("Workflow canceled")
 
         registration_stage = progress.set_stage("Registering", weight=1.0)
         registration_stage.set_text("Detecting stars and aligning lights")
@@ -202,7 +202,7 @@ class SequenceWorkflowDemoExtension(ui.WorkflowProcess):
         )
         registration_stage.set_value(1.0)
         if registration_stage.is_cancelled():
-            raise afternight.WorkflowError("Workflow cancelled")
+            raise afternight.WorkflowError("Workflow canceled")
 
         stacking_stage = progress.set_stage("Stacking", weight=1.0)
         stacking_stage.set_text("Native average stacking registered lights")
@@ -214,7 +214,7 @@ class SequenceWorkflowDemoExtension(ui.WorkflowProcess):
         )
         stacking_stage.set_value(1.0)
         if stacking_stage.is_cancelled():
-            raise afternight.WorkflowError("Workflow cancelled")
+            raise afternight.WorkflowError("Workflow canceled")
 
         report_path = workflow.output_path(output_name)
         with open(report_path, "w", encoding="utf-8") as report:

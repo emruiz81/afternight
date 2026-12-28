@@ -281,7 +281,7 @@ TEST(CommitTicketTest, TheVerdictOrderIsStated)
     document->close();
     EXPECT_EQ(ticket.verdict(), CommitVerdict::DocumentClosed) << "closed comes before changed";
     tracker.cancel();
-    EXPECT_EQ(ticket.verdict(), CommitVerdict::Cancelled) << "cancelled comes before everything";
+    EXPECT_EQ(ticket.verdict(), CommitVerdict::Cancelled) << "canceled comes before everything";
 }
 
 // A request that reads no document - a file read that will make one - has no revision to compare: it commits while it

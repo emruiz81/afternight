@@ -130,7 +130,7 @@ const std::vector<AcceptedDifference>& acceptedDifferences()
     static const std::vector<AcceptedDifference> differences{
         {.records = "image-blend.hue",
          .bound = 5.0e-5,
-         .reason = "the hue, saturation, colour and lightness modes work in CIE L*a*b* in double, where the record "
+         .reason = "the hue, saturation, color and lightness modes work in CIE L*a*b* in double, where the record "
                    "works in single precision",
          .judge = {}},
         {.records = "image-blend.saturation", .bound = 5.0e-5, .reason = "as the hue mode", .judge = {}},
@@ -157,7 +157,7 @@ const std::vector<AcceptedDifference>& acceptedDifferences()
          .judge = affineInEachMatchedPlane()},
         {.records = "channel-composition.cie-",
          .bound = 5.0e-5,
-         .reason = "the colour conversion is the engine's, in double, where the record's is single precision",
+         .reason = "the color conversion is the engine's, in double, where the record's is single precision",
          .judge = {}},
         {.records = "channel-composition.hs", .bound = 5.0e-5, .reason = "as the CIE spaces", .judge = {}},
         {.records = "channel-composition.ycbcr",

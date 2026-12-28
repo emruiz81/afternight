@@ -76,7 +76,7 @@ an::Result<an::ImageDescriptor> derivedImageDescriptor(const an::ImageDescriptor
 {
     if (channels != 1u && channels != 3u)
     {
-        return refusal(an::ErrorCode::InvalidArgument, "a derived image is grey or colour");
+        return refusal(an::ErrorCode::InvalidArgument, "a derived image is gray or color");
     }
     const std::optional<an::ImageExtent> extent =
         an::ImageExtent::create(source.extent().width(), source.extent().height(), channels, limits);
@@ -162,7 +162,7 @@ an::Result<an::consumer::ImageAsset> extractLightness(const an::ui::ExecutionSco
     }
     if (!describesColourImage(*described))
     {
-        return refusal(an::ErrorCode::IncompatibleArguments, "only a colour image has a CIE lightness of its own");
+        return refusal(an::ErrorCode::IncompatibleArguments, "only a color image has a CIE lightness of its own");
     }
     // An integer source is read as the fractions of full scale its codes stand for - unsigned a fraction of the
     // largest code, signed counted from the smallest - and its lightness is a floating image. A floating source

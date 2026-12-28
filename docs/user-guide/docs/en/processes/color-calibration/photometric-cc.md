@@ -48,10 +48,10 @@ alt: >-
   The Photometric Color Calibration task's column, with no readout at its top. Under the column's header it holds
   Target image at RGB, a line saying the process calibrates the RGB channel balance from Gaia DR3 star colors on a
   plate-solved image, the Magnitude limit box at 14.0, the Match radius (arcsec) box at 5.0, the Apply background
-  neutralization check box ticked, and the unticked Background ROI Override box, whose Left, Top, Width and Height
-  boxes read 0, 0, 7246 and 5429 beside a From Selection button, all greyed. Under the group the status line reads
+  neutralization check box checked, and the unchecked Background ROI Override box, whose Left, Top, Width and Height
+  boxes read 0, 0, 7246 and 5429 beside a From Selection button, all grayed. Under the group the status line reads
   "Ready to calibrate photometric gains from Gaia-matched stars.", and under it the Show matched stars check box,
-  unticked. The rest of the column is empty down to Reset, Close and Apply in its footer.
+  unchecked. The rest of the column is empty down to Reset, Close and Apply in its footer.
 caption: >-
   Photometric Color Calibration on the plate-solved Carina master with a Gaia catalog installed, at its defaults and
   with Show matched stars off: the status line says the task is ready to calibrate.
@@ -90,17 +90,17 @@ caption: >-
    clears when that is done.
 5. **Set the catalog depth.** Leave **Magnitude limit** and **Match radius (arcsec)** at their defaults for a first
    run. Change them when a run says it found too few stars.
-6. **Choose where the sky is measured.** Leave **Apply background neutralization** ticked. When nebula or a galaxy
-   fills most of the frame, tick **Background ROI Override**, press **From Selection** and draw a rectangle over the
+6. **Choose where the sky is measured.** Leave **Apply background neutralization** checked. When nebula or a galaxy
+   fills most of the frame, check **Background ROI Override**, press **From Selection** and draw a rectangle over the
    emptiest sky on the canvas.
 7. **Check the target.** **Target image** names the image that **Apply** replaces. Disable the view's
    [mask](../../reference/glossary.md#mask) unless you mean to calibrate part of the image.
 8. **Apply.** Press **Apply** in the column's footer, or press ++ctrl+enter++. The controls are disabled and the
    status line names each stage. The column's message strip then gives the number of stars the fit used and the red
    and blue gains, and the canvas shows the calibrated image.
-9. **Check the matched stars.** With **Show matched stars** ticked, circles on the canvas mark the stars the fit used.
+9. **Check the matched stars.** With **Show matched stars** checked, circles on the canvas mark the stars the fit used.
    They should sit on stars. A star Gaia gives no color has no circle, since the fit leaves it out. Note the count of
-   stars, which only the status line and the message strip give, and untick the box to judge the image.
+   stars, which only the status line and the message strip give, and uncheck the box to judge the image.
 10. **Compare.** Look at the star colors, the background and the brightest stars at 100 %, in the view's
     [Autostretch](../../reference/glossary.md#autostretch) display with **Linked channels** on, so that one stretch
     serves the three channels, and compare the channels' statistics. The history lists **Photometric Color
@@ -137,7 +137,7 @@ controls:
       catalog for an image that passes every other check. Disabled while a run works.
     tradeoff: >-
       A plate solve needs its own catalog and time, and writes the plate solution into the target's header. A pack is
-      downloaded once and read from disk afterwards.
+      downloaded once and read from disk afterward.
     persistence: The plate solution stays with the image and is saved with it. The settings are kept for every session.
     note: The banner is checked again when the plate solve writes its solution and when the settings close.
   - name: Magnitude limit
@@ -159,10 +159,10 @@ controls:
     kind: spinbox
     default: "5.0"
     widget: {min: 0.5, max: 20, step: 0.5, decimals: 1}
-    effect: Sets how far apart on the sky a green star and a Gaia star may lie and still be paired. Larger forgives a coarser plate solution, smaller keeps wrong neighbours out. It also widens the circle of catalog stars read by the same amount.
+    effect: Sets how far apart on the sky a green star and a Gaia star may lie and still be paired. Larger forgives a coarser plate solution, smaller keeps wrong neighbors out. It also widens the circle of catalog stars read by the same amount.
     range: Stars and Gaia stars are paired one to one, the closest pairs first. A red or blue star joins its green star within 3 pixels, a distance no control changes.
     enabled: While the banner is hidden and no run works.
-    tradeoff: Too small loses true pairs where the solution is slightly off. Too large pairs stars with the wrong neighbour in a crowded field.
+    tradeoff: Too small loses true pairs where the solution is slightly off. Too large pairs stars with the wrong neighbor in a crowded field.
     scope: Apply, through the match of the green stars to the catalog.
     persistence: Until the task closes. **Reset** returns it to its default, and Apply keeps it.
     note: Change it only when the image's pixel scale or the accuracy of its plate solution asks for it.
@@ -259,7 +259,7 @@ controls:
     enabled: While the banner is hidden and no run works.
     tradeoff: Many circles can hide the image. They change no pixel and no file.
     scope: The canvas only.
-    persistence: Until the task closes. **Reset** ticks it and removes the circles.
+    persistence: Until the task closes. **Reset** checks it and removes the circles.
   - name: Close
     kind: button
     default: ""
@@ -292,7 +292,7 @@ controls:
       card and shows no progress window: the column's run row shows the run. **Cancel**, in the place of Apply while the
       run works, stops it at the next check of the calibration, with nothing written, no step added and no message. Try
       new settings on a cropped copy first, since Crop keeps the plate solution.
-    scope: The whole image, all three channels, with the mask blended afterwards. On a sequence view, the frame it shows.
+    scope: The whole image, all three channels, with the mask blended afterward. On a sequence view, the frame it shows.
     persistence: >-
       The history records **Photometric Color Calibration** with `Magnitude limit: 14.0, Match radius: 5.0 arcsec,
       Background neutralization: on` for the defaults, without the gains or the count of stars. The header cards
@@ -313,7 +313,7 @@ controls:
     default: ""
     effect: The target has three channels in the RGB layout.
     range: Otherwise the banner reads "Photometric color calibration only supports RGB images.", as an error, and offers no button.
-    note: A grayscale image greys the menu command, and **Target image** lists only RGB images.
+    note: A grayscale image grays the menu command, and **Target image** lists only RGB images.
   - name: Broadband filter
     kind: readout
     default: ""
@@ -357,7 +357,7 @@ controls:
     default: ""
     effect: Draws a circle 8 screen pixels in radius on the canvas where each star the fit used was measured in green.
     range: Every star with three usable fluxes and a Gaia BP - RP color has one, also a star whose proposed gain the fit then left out.
-    enabled: After a run that finished, with **Show matched stars** ticked. The circles keep their size at every zoom.
+    enabled: After a run that finished, with **Show matched stars** checked. The circles keep their size at every zoom.
     tradeoff: >-
       They are drawn over the canvas only: not into the image, its header or a file. They should sit on
       stars. Circles on empty sky, or beside the stars, point to a wrong plate solution.
@@ -481,7 +481,7 @@ neutralization off, the result is \(g_c\,x\), held between 0 and 1.
 The master in the picture above is a linear 32-bit floating-point RGB image of the Carina Nebula, 7246 by 5429 pixels,
 whose three channels have their median at 0.0277. Its header carries a plate solution at 1.095 arcseconds per pixel,
 its [pixel scale](../../reference/glossary.md#pixel-scale), but no filter name and no exposure start. The task takes
-it for broadband and keeps the catalog's epoch. With the G<=14 pack installed, leave the defaults, untick **Show
+it for broadband and keeps the catalog's epoch. With the G<=14 pack installed, leave the defaults, uncheck **Show
 matched stars** so that no circle covers the picture, and press **Apply**.
 
 The field is 132.2 by 99.2 arcminutes, so equation (1) reads the Gaia stars within 82.7 arcminutes of its center.
@@ -557,7 +557,7 @@ The banner stays after you installed the catalog
     the field's stars.
 :   **Fix.** Solve the image again, then raise **Magnitude limit** by 0.5 at a time.
 
-"fewer usable colour samples than the fit needs"
+"fewer usable color samples than the fit needs"
 :   **Cause.** Fewer than 10 matched stars have a Gaia color and found a red and a blue star within 3 pixels with fluxes
     above zero.
 :   **Fix.** Check the plate solution and that the channels are registered, then raise **Magnitude limit**. Widen
@@ -625,4 +625,4 @@ Stars or shadows clip after Apply
   the [photometric color calibration of Siril](https://gitlab.com/free-astro/siril/-/blob/07d942814b1fc1052765cf18fa9c524b4e8a269c/src/algos/photometric_cc.c),
   by Francois Meyer and team free-astro, its background reference by Adrian Knagg-Baugh, Copyright (C) 2005-2011
   Francois Meyer and Copyright (C) 2012-2026 team free-astro, under the GNU General Public
-  License, version 3 or later, and are distributed under that licence. **About > About AfterNight** credits it.
+  License, version 3 or later, and are distributed under that license. **About > About AfterNight** credits it.

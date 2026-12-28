@@ -42,7 +42,7 @@ are described once, as recipes, so that the whole guide can be taken again when 
 
 ## The window the pictures show
 
-The script starts the application with a storage root of its own, which it removes afterwards: the dark theme, the
+The script starts the application with a storage root of its own, which it removes afterward: the dark theme, the
 default preset and the Compact density a new profile starts with, the menu bar hidden until Alt, in the `en_US` locale.
 It gives the main window a place and a size before anything else - 1440 x 900 at 100 % unless a recipe says otherwise -
 and draws it at 150 % (`-Scale 1.5`, the toolkit's own factor, whatever the monitor is set to): the window lays out as
@@ -56,7 +56,7 @@ What a picture shows decides how it is taken, so that a page never shrinks a win
   the screen holds at 150 %, so the column shows as much of itself as it can. The canvas is the worked example's pair.
 - **A full page** - Image Integration and Image Integration Lite, Image Calibration, Image Registration, Image Stacking,
   Image List Analyzer - has no column: its picture is the task (`-Crop task`).
-- **A window at its size** - the main window, its centre, a full page, a menu over the window - is taken in a window
+- **A window at its size** - the main window, its center, a full page, a menu over the window - is taken in a window
   1280 x 900 at 100 % (`-Width 1280`). Wider than a figure stands among the text, it is a wide figure: it takes the width of
   its page's text, and a tutorial shows it above its steps rather than beside them.
 - **A dialog** is its own window, at the size it opens at.
@@ -73,7 +73,7 @@ The rail and the top bar are in a picture only on a page about them. What a pict
 | `canvas` | A task's canvas alone |
 | `view` | The image of the image view the main window shows, without the margins beside it |
 | `window` | The whole main window, frame and title bar included |
-| an object name | Any part of the main window: `observatoryRightColumn` (the readout), `observatoryRail`, `observatoryTopBar`, `observatoryCentre` (the centre), `observatoryStatusLine` |
+| an object name | Any part of the main window: `observatoryRightColumn` (the readout), `observatoryRail`, `observatoryTopBar`, `observatoryCentre` (the center), `observatoryStatusLine` |
 
 A dialog is taken as its own window; a task floated in a window of its own (`-Float`) is taken as that window.
 
@@ -284,7 +284,7 @@ Each of these cost time once. They are in the script; they are here for whoever 
   window whose object name is `observatoryMainWindow`.
 - **The menu bar shows on Alt.** The script posts Alt to the window before it walks a menu path, as a person shows the
   bar; once an entry is chosen the bar hides again.
-- **A process opens as a task, not as a window.** Its page is the centre's current page, an element whose object name
+- **A process opens as a task, not as a window.** Its page is the center's current page, an element whose object name
   begins with `observatoryTaskPage.`; the script looks for a task's controls in that page alone, and closes it by its
   header's **Close**.
 - **A modal dialog holds the choice that opened it.** The invocation of a menu item through UI Automation whose action

@@ -292,7 +292,7 @@ Result<DeliveryPlan> planDelivery(const AVCodecParameters& parameters, const Ffm
         const int step = floating ? 4 : grey.depth <= 8 ? 1 : 2;
         if (descriptor->nb_components == 2 || grey.plane != 0 || grey.offset != 0 || grey.shift != 0 ||
             grey.step != step || (floating && grey.depth != 32) || (!floating && grey.depth > 16))
-            return unsupported("the grey layout has no description", "pixelFormat", path);
+            return unsupported("the gray layout has no description", "pixelFormat", path);
         elementBytes = static_cast<std::uint32_t>(step);
         sampleClass = floating ? RawSampleClass::FloatingPoint : RawSampleClass::UnsignedInteger;
         order = storedOrder(elementBytes);
@@ -405,7 +405,7 @@ Result<DeliveryPlan> planDelivery(const AVCodecParameters& parameters, const Ffm
         break;
     case DescriptorError::ColorSpaceMismatch:
         return videoFailure(ErrorCode::IncompatibleArguments, SequenceFailure::DescriptorMismatch,
-                            "the stated colour space cannot describe the stream's channels", "colorSpace", path);
+                            "the stated color space cannot describe the stream's channels", "colorSpace", path);
     case DescriptorError::NumericDomainMismatch:
     case DescriptorError::NumericDomainNotRepresentable:
         return videoFailure(ErrorCode::IncompatibleArguments, SequenceFailure::DescriptorMismatch,
@@ -593,7 +593,7 @@ Result<RawFrame> FrameDelivery::convert(const EngineContext& engine, const Execu
                                      sws_getCoefficients(SWS_CS_DEFAULT), 1, 0, 1 << 16, 1 << 16) < 0)
         {
             m_scale.reset();
-            return unsupported("the scaler refused the colour matrix", "matrixCoefficients", path);
+            return unsupported("the scaler refused the color matrix", "matrixCoefficients", path);
         }
     }
     const ImageLayout& layout = *m_plan.layout;

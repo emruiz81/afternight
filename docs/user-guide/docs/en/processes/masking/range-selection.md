@@ -43,9 +43,9 @@ image: ../../assets/images/processes/masking/range-selection.webp
 alt: >-
   The Range Selection task's column. At its top the compact readout of the mask: a small grayscale histogram, Clip
   Low at 9.437 %, and Min, Max, Mean, Median and StdDev with their change from the image. Below it the column's
-  header, the Preview box ticked, Preview area unticked and the Processed button, Target Image at RGB, Lower limit at
-  0.45 and Upper limit at 1.00 with their sliders, the Link Range Limits box unticked, Fuzziness at 0.00 and
-  Smoothness at 4.00 with their sliders, and the Screening, Lightness and Invert boxes with Lightness ticked. Reset,
+  header, the Preview box checked, Preview area unchecked and the Processed button, Target Image at RGB, Lower limit at
+  0.45 and Upper limit at 1.00 with their sliders, the Link Range Limits box unchecked, Fuzziness at 0.00 and
+  Smoothness at 4.00 with their sliders, and the Screening, Lightness and Invert boxes with Lightness checked. Reset,
   Cancel and OK stand in its footer.
 caption: >-
   Range Selection on the stretched Carina master with Lower limit at 0.45 and Smoothness at 4, on the lightness. The
@@ -71,17 +71,17 @@ caption: >-
    **Process > Mask Generation > Range Selection**, or find it in the
    [command palette](../../interface/command-palette.md) with ++ctrl+k++. The task opens as a page: the canvas at the
    left shows the mask, white wherever a sample lies between 0 and 1, the column at the right holds the controls.
-2. **Choose what is selected.** Leave **Lightness** ticked for one grayscale mask of a color image. Untick it to
+2. **Choose what is selected.** Leave **Lightness** checked for one grayscale mask of a color image. Uncheck it to
    select each channel on its own.
 3. **Set the range.** Raise **Lower limit** until the background turns black, and lower **Upper limit** to leave out
    what is too bright. Samples at either limit are selected.
-4. **Slide the range, if you want.** Once a limit has moved, tick **Link Range Limits** to move both limits together
+4. **Slide the range, if you want.** Once a limit has moved, check **Link Range Limits** to move both limits together
    at the width they have.
 5. **Soften the edges.** Raise **Fuzziness** to turn the hard edges into ramps, then **Smoothness** to blur the mask.
-6. **Choose the kind of mask.** Tick **Screening** to keep the brightness of the samples selected, and **Invert** to
+6. **Choose the kind of mask.** Check **Screening** to keep the brightness of the samples selected, and **Invert** to
    protect the range instead of selecting it.
 7. **Check the whole mask.** Choose **Linear** in **Display Mode** in the canvas's toolbar, look at the edges at
-   100 %, and untick **Preview area** if you used one.
+   100 %, and uncheck **Preview area** if you used one.
 8. **Choose OK.** Choose **OK** in the column's footer, or press ++ctrl+enter++. The mask opens beside the image as
    `<target> - MASK`, and the task closes.
 
@@ -117,10 +117,10 @@ controls:
     kind: check
     default: "Off"
     effect: Keeps the distance between the two limits while you move either, so the range slides at a fixed width.
-    range: The width is the one the limits have when you tick it. A limit that would pass 0 or 1 stops the range there.
+    range: The width is the one the limits have when you check it. A limit that would pass 0 or 1 stops the range there.
     enabled: Disabled while the limits are exactly 0 and 1, so move one of them first. Disabled while OK runs.
     scope: The two limits only. The mask does not depend on it.
-    persistence: Until the task closes. **Reset** unticks it.
+    persistence: Until the task closes. **Reset** unchecks it.
   - name: Fuzziness
     kind: spinbox
     default: "0.00"
@@ -149,7 +149,7 @@ controls:
     enabled: Disabled while OK runs.
     tradeoff: A dim region in the range makes a weak mask there. It multiplies the samples, and is not the Screen blend mode.
     scope: Every channel or the lightness, before **Smoothness** and **Invert**.
-    persistence: Until the task closes. **Reset** unticks it.
+    persistence: Until the task closes. **Reset** unchecks it.
   - name: Lightness
     kind: check
     default: "On"
@@ -157,7 +157,7 @@ controls:
     enabled: A grayscale image is selected on its one channel either way. Disabled while OK runs.
     tradeoff: The lightness is computed into a plane of its own, in 32-bit floating point, or 64-bit for a 64-bit floating-point or 32-bit integer image, whatever the image's pixel type.
     scope: The preview, a snapshot and OK, and each frame of a sequence.
-    persistence: Until the task closes. **Reset** ticks it again.
+    persistence: Until the task closes. **Reset** checks it again.
     note: The lightness runs from 0 to 1. The red, green and blue are read as linear when the image is described as linear RGB, and as sRGB-encoded otherwise. A preview area on a color image shows the grayscale mask of the area over the image in gray.
   - name: Invert
     kind: check
@@ -166,7 +166,7 @@ controls:
     enabled: Disabled while OK runs.
     tradeoff: A sample that held no number is not selected, so after **Invert** it is white, or nearly so after **Smoothness**.
     scope: The whole mask, after **Smoothness**.
-    persistence: Until the task closes. **Reset** unticks it.
+    persistence: Until the task closes. **Reset** unchecks it.
   - name: Target Image
     kind: combo
     default: The active image
@@ -181,7 +181,7 @@ controls:
     enabled: It stands in the column's toggles row.
     tradeoff: While you drag a slider, the preview is computed on what the canvas shows, the image reduced to the canvas or the part shown at 100 % and closer with the blur's reach around it. When you let go, it is computed on the whole image, as OK computes it.
     persistence: Until the task closes. **Reset** leaves it as it is.
-    note: Over a reduced image the limits and ramps are close but not exact, so a thin structure can be selected more or less than at full scale. A lightness mask of a color image in **Autostretch** is computed on the whole image at every step, unless the canvas shows the image reduced to half its size or less. Ticked, **Preview area** is 600 by 600 pixels in the middle of the image, or the image's size when that is smaller. A snapshot is the mask the preview shows, with the area, and is not recorded as nonlinear or as a range selection.
+    note: Over a reduced image the limits and ramps are close but not exact, so a thin structure can be selected more or less than at full scale. A lightness mask of a color image in **Autostretch** is computed on the whole image at every step, unless the canvas shows the image reduced to half its size or less. Checked, **Preview area** is 600 by 600 pixels in the middle of the image, or the image's size when that is smaller. A snapshot is the mask the preview shows, with the area, and is not recorded as nonlinear or as a range selection.
   - name: OK
     kind: button
     default: ""
@@ -193,7 +193,7 @@ controls:
   - name: Reset
     kind: button
     default: ""
-    effect: Returns the limits to 0 and 1 and **Fuzziness** and **Smoothness** to 0, ticks **Lightness**, and unticks **Screening**, **Invert** and **Link Range Limits**.
+    effect: Returns the limits to 0 and 1 and **Fuzziness** and **Smoothness** to 0, checks **Lightness**, and unchecks **Screening**, **Invert** and **Link Range Limits**.
     range: It leaves **Target Image**, **Preview** and the preview area as they are.
 ```
 
@@ -249,7 +249,7 @@ white.
   **Fuzziness** has no effect.
 - A sample outside 0 to 1 gets 0. On a linear [master](../../reference/glossary.md#master) the brightest stars,
   above 1, are black in the mask. A sample that holds no number gets 0 too, and **Smoothness** can spread that into
-  its neighbours.
+  its neighbors.
 - A [preview area](../../reference/glossary.md#preview-area) is computed as an image of its own, so near its edges
   **Smoothness** reads the area mirrored, where OK reads the pixels beyond it.
 - A [CFA](../../reference/glossary.md#cfa) mosaic is selected as one grayscale plane and is not debayered.
@@ -288,17 +288,17 @@ caption: >-
 | A mask of the bright nebula | **Lightness**, **Lower limit** just above the background, **Upper limit** at 1, **Smoothness** from 2 to 5 | Raise **Lower limit** until the background stays black at 100 %. |
 | A soft interval of brightness | The hard interval first, then **Fuzziness** at 0.10 | **Smoothness** last, and only as much as the edges need. |
 | A mask that follows the image's brightness | The interval with **Screening** off, then on, to compare | Keep **Screening** if the dimmer parts should be weaker in the mask. |
-| A mask that protects the range | The mask without **Invert**, finished | Tick **Invert** once, at the end, and check which side is white. |
+| A mask that protects the range | The mask without **Invert**, finished | Check **Invert** once, at the end, and check which side is white. |
 
 ## When it goes wrong
 
 !!! warning "Check the mask's polarity before you use it"
     White is where a later process acts. A mask the wrong way round applies the work to the part you meant to
-    protect. Look at the mask in **Linear**, and tick **Invert** only when you mean to.
+    protect. Look at the mask in **Linear**, and check **Invert** only when you mean to.
 
 Link Range Limits is dimmed
 :   **Cause.** The limits are exactly 0 and 1.
-:   **Fix.** Move one limit inward first, then tick it.
+:   **Fix.** Move one limit inward first, then check it.
 
 The mask is white almost everywhere
 :   **Cause.** **Lower limit** is below the background, or the limits are still 0 and 1.
@@ -315,7 +315,7 @@ Fuzziness changes nothing
 
 The mask is dim inside the range
 :   **Cause.** **Screening** is on, which keeps the brightness of the samples.
-:   **Fix.** Untick **Screening** for a white mask.
+:   **Fix.** Uncheck **Screening** for a white mask.
 
 A single white pixel in an inverted mask
 :   **Cause.** That sample of the image held no number, so it was not selected, and **Invert** made it white.
@@ -323,7 +323,7 @@ A single white pixel in an inverted mask
 
 The image around a preview area is gray
 :   **Cause.** With **Lightness** on a color image, the area shows the grayscale mask over the image in gray.
-:   **Fix.** Nothing to fix: untick **Preview area** to see the whole mask.
+:   **Fix.** Nothing to fix: uncheck **Preview area** to see the whole mask.
 
 ## Related
 

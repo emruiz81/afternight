@@ -77,7 +77,7 @@ caption: >-
 1. **Open the task.** Choose **Process > Utilities > Image List Analyzer**, find it in the
    [command palette](../../interface/command-palette.md) with ++ctrl+k++, or choose **Image List Analyzer** under
    **Single steps** in the [Integration hub](../../interface/integration-hub.md). The task opens as a page that fills
-   the centre. The summary reads "The image list is empty" and the status under **Optimize For Fast Play** reads "No
+   the center. The summary reads "The image list is empty" and the status under **Optimize For Fast Play** reads "No
    Optimization Needed".
 2. **Add the files.** Choose **Add Files** and select them, or choose **Add Folder**, pick a folder and set
    **Add Folder Options**. The table fills as the headers are read, in **Date** order, and the first row is selected.
@@ -225,7 +225,7 @@ controls:
       file deleted.
     range: >-
       Every file gets one, FITS files too. Each file read is also measured for the histogram and the statistics card,
-      unless it was measured already. A file added afterwards has no proxy until you press it again.
+      unless it was measured already. A file added afterward has no proxy until you press it again.
     enabled: >-
       When a listed file has no proxy for the present settings and no optimization works. While it works, the table,
       **Add Files**, **Add Folder**, **Remove Selected**, **Clear All**, **Export Sequence** and the player are
@@ -313,7 +313,7 @@ controls:
     default: ""
     effect: >-
       Empties the list at once, without asking: the table, the preview, the measurements and every proxy. An import
-      under way stops, and none of its files is added afterwards.
+      under way stops, and none of its files is added afterward.
     range: The files stay on disk. The table's order returns to **Date**, from the earliest.
     enabled: With a file in the list, while no optimization works.
     tradeoff: There is no undo.
@@ -741,7 +741,7 @@ debayered and stretched. The histogram shows three narrow peaks near 0.05, the g
 Choose **Optimize For Fast Play**. It writes 35 proxies of about 61 MB each, 2.1 GB of temporary disk, and the status
 then reads "Images Already Optimized". Type 5 in the player's **FPS** box and play the list.
 
-To keep the night as a short film, choose **Export Sequence**. Choose **MP4** and **h264**, tick **Autostretch**,
+To keep the night as a short film, choose **Export Sequence**. Choose **MP4** and **h264**, check **Autostretch**,
 **Debayer CFA** and **Resize**, choose **Full HD** and **Fit**, and leave **FPS** at 5. Each frame is debayered,
 stretched and scaled to 1625 x 1080 pixels between black bars of 147 and 148 pixels, and the video lasts 7 seconds.
 

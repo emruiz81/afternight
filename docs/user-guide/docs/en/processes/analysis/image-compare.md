@@ -43,7 +43,7 @@ image: ../../assets/images/processes/analysis/image-compare.webp
 alt: >-
   The Image Compare task's column, scrolled down. At its top the compact readout: a small histogram, the clipped
   fractions, the astrometry line Solved 1.095″/px · SIP 4/4, and Min, Max, Mean, Median and StdDev, each with a change
-  of ±0. Below it the column's header, Preview area unticked and the Image 1 toggle, then the histogram captioned Image
+  of ±0. Below it the column's header, Preview area unchecked and the Image 1 toggle, then the histogram captioned Image
   2: RGB-linear, a spike at its left edge with its clipping in its corner, the histogram toolbar, and the Mode row of
   five buttons with the second one, the horizontal split, pressed. Gain at 1.0 and Blink Interval at 500 ms are
   grayed. The Difference box reads "The images differ: the largest difference is 0.8526." over rows R, G and B of
@@ -73,7 +73,7 @@ caption: >-
 
 1. **Open the task.** Make the first image the [active image](../../reference/glossary.md#active-image) and choose
    **Process > Utilities > Image Compare**, or find it in the [command palette](../../interface/command-palette.md)
-   with ++ctrl+k++. The canvas shows the image labelled IMAGE 1. **Image 2** reads `<--NO IMAGE-->`.
+   with ++ctrl+k++. The canvas shows the image labeled IMAGE 1. **Image 2** reads `<--NO IMAGE-->`.
 2. **Choose the second image.** Pick it in **Image 2**, which lists only the open images of exactly Image 1's width
    and height. The **Difference** box measures the two at once.
 3. **Switch between the two.** With **Toggle mode (click to switch between images)** pressed, choose the **Image 1**
@@ -83,7 +83,7 @@ caption: >-
    (top/bottom with draggable divider)**. Drag the divider across stars, background and nebula, double-click it to
    center it again, and right-click the canvas to swap the sides.
 5. **Look at the difference.** Press **Difference (how far apart the two images are, times Gain)**. Once it is made,
-   the canvas shows it labelled DIFFERENCE, black where the two images agree. Raise **Gain** until a small difference
+   the canvas shows it labeled DIFFERENCE, black where the two images agree. Raise **Gain** until a small difference
    shows. ++space++ shows Image 1 again.
 6. **Blink the two.** Press **Blink (the two images in turn, at Blink Interval)**. The canvas shows Image 1 and Image
    2 in turn, each for **Blink Interval**. A star that jumps is a registration error.
@@ -261,7 +261,7 @@ controls:
     default: "Off"
     effect: Changes nothing you see here. The canvas shows a copy of Image 1, and an area of it is still Image 1.
     enabled: It stands in the column's toggles row.
-    range: Ticked, it is 600 by 600 pixels in the middle of the image, or the image's size when that is smaller.
+    range: Checked, it is 600 by 600 pixels in the middle of the image, or the image's size when that is smaller.
     scope: The canvas only. The split, the difference, the figures and the histograms keep showing the whole images.
   - name: Take snapshot
     kind: toolbutton

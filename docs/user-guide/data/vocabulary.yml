@@ -45,15 +45,19 @@ forbidden:
       - 'does not (promise|establish|prove)'
   spelling:
     why: >-
-      the guide is written in American English; a label the application spells otherwise is allowed below
+      the guide is written in American English, as the application is
     patterns:
-      - '\w*(colour|behaviour|favour|neighbour)\w*'
-      - '\bgrey\w*'
-      - '\bcentre\w*'
+      - '\w*(colour|behaviour|favour|neighbour|honour|labour)\w*'
+      - '\bgrey(s|ed|ing|scale)?\b'
+      - '\b\w*cent(re|res|red|ring)\b'
+      - '\b(kilo|centi|milli|micro|nano)?metres?\b'
       - '\bcatalogue\w*'
-      - '\blicence\w*'
-      - '\b(normal|organ|recogn|optim|initial|summar|synchron|minim|maxim|custom|equal|local)is(e|es|ed|er|ing|ation)\b'
-      - '\bspelt\b'
+      - '\b(licence|defence|offence)\w*'
+      - '\b\w*(cancell|labell|modell|travell|signall|levell|channell)(ed|ing)\b'
+      - '\b\w*(normal|organ|recogn|optim|initial|summar|synchron|minim|maxim|custom|equal|local|general|special|stabil|visual|emphas|character|parameter|linear|random|regular|neutral)is(e|es|ed|er|ing|ation)\b'
+      - '\b\w*analys(e|ed|ing)\b'
+      - '\b(artefact|judgement|programme|whilst|amongst|learnt|spelt|burnt|towards|afterwards|anticlockwise)s?\b'
+      - '\b(un)?tick(s|ed|ing)?\b'
 
 # What a page may say all the same, each with its reason: a label the application shows that holds one of the
 # words, written as the page writes it. `text` allows the forbidden words inside it, on `page` only.

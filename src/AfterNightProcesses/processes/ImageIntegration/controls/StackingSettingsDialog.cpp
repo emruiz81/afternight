@@ -616,7 +616,7 @@ void StackingSettingsDialog::applyTooltips()
                   tr("Number of stars: frames with more detected stars get higher weight."),
                   tr("Weighted FWHM: frames with tighter stars (smaller FWHM) get higher weight. A frame's width "
                      "is first penalized for the stars it lacks against the reference frame, so a hazy frame whose "
-                     "few stars measure narrow is not favoured."),
+                     "few stars measure narrow is not favored."),
                   tr("Noise: frames with lower background noise get higher weight. This is the mode that responds "
                      "to transparency; it needs the per-frame noise recorded during registration."),
                   tr("Number of images: weight by the number of sub-exposures in each frame \u2014 useful when "

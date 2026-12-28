@@ -119,7 +119,7 @@ object, the session and the tag. A fact the header lacks is left out, and a grou
 compared: with 3 s, an exposure of 179 s and one of 181 s both read 180.
 
 An override of session, object or tag changes the groups and never the files. A change of grouping changes the
-groups' keys, so the settings and masters chosen for a group may be reset: check them afterwards. A frame you exclude
+groups' keys, so the settings and masters chosen for a group may be reset: check them afterward. A frame you exclude
 is in no group of the run.
 
 ## How masters are matched to lights
@@ -293,7 +293,7 @@ not fit in memory is refused by name, and a stored value it refuses runs at the 
   comet-aligned ones. A registered light changed since stops the group with "A registered light output changed after
   it was persisted. Run alignment again before stacking." A light whose registered file is missing before the stack
   starts is left out and listed. A light the stack cannot read once it has started fails the group, naming it.
-- A setting the stack cannot honour, such as a weighting a median takes no weights from, a rejection a group has too
+- A setting the stack cannot honor, such as a weighting a median takes no weights from, a rejection a group has too
   few frames for or maps of a stack that rejects nothing, is said in the warnings rather than replaced silently. A
   calibration group takes no weighting or local normalization, and a bias or dark group no normalization, each said
   in the warnings too.
@@ -491,7 +491,7 @@ fails the master group that applies it, or only the lights that name it.
 | 100 to 107 | Files | A missing, unreadable or unwritable file, a missing folder, a full disk, a locked file, a format not read | A missing, unreadable or unreadable-format file can be skipped; the others stop the stage |
 | 200 to 206 | The project | Missing frames, sizes that differ, a setting refused, a list too short, an output refused | The stage stops, unless it can go on with a smaller group |
 | 300 to 306 | Processing | The stack, the registration, the calibration, the normalization, the drizzle, memory, an internal fault | The group or stage fails; finished groups stay |
-| 400 to 401 | Stopping | Cancelled, timed out | The run stops and keeps the finished groups |
+| 400 to 401 | Stopping | Canceled, timed out | The run stops and keeps the finished groups |
 
 ## What the task keeps
 
@@ -584,7 +584,7 @@ A run computes again the groups after a change
 :   A master, an assignment, a registration setting or reference, or a stack setting changed, and what reads it
     follows. Read **Reason** and **Dependencies** in the plan, and undo a change you did not mean.
 
-A cancelled run left new masters
+A canceled run left new masters
 :   The groups finished before **Cancel** were kept and archived. Read the run's archive before you run again.
 
 The report is missing after a run

@@ -337,7 +337,7 @@ an::Status ColorizeProcess::executeTypedProcessImpl(const an::ui::ProcessSource&
     if (described->channelSchema() != an::ChannelSchema::Mono && described->channelSchema() != an::ChannelSchema::Rgb)
     {
         return an::Status::failure(an::ErrorCode::IncompatibleArguments,
-                                   "the colorization needs a grey image or an image of red, green and blue");
+                                   "the colorization needs a gray image or an image of red, green and blue");
     }
     const bool colour = described->channelSchema() == an::ChannelSchema::Rgb;
     const bool fromLightness = params.useLightness && colour;

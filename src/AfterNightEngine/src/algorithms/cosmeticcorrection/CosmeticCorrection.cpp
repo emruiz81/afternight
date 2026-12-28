@@ -1034,7 +1034,7 @@ Result<CosmeticScanResult> mapImageLocalDeviantPixels(const ExecutionContext& ex
     if (options.radius == 0u)
     {
         return spatialFailure(ErrorCode::InvalidArgument, kLocalMapOperation,
-                              "a comparison window of radius zero holds no neighbour to rank");
+                              "a comparison window of radius zero holds no neighbor to rank");
     }
     if (!isCosmeticSiteSpacing(options.spacing))
     {
@@ -1202,7 +1202,7 @@ Result<CosmeticCorrectionResult> correctImageDeviantPixels(const ExecutionContex
     if (request.hotRadius == 0u || request.coldRadius == 0u)
     {
         return spatialFailure(ErrorCode::InvalidArgument, kCorrectOperation,
-                              "a replacement window of radius zero holds no neighbour to rank");
+                              "a replacement window of radius zero holds no neighbor to rank");
     }
     const std::uint32_t step = request.spacing == CosmeticSiteSpacing::SameCfaFilter ? 2u : 1u;
     const std::uint32_t widestRadius = (std::max)(request.hotRadius, request.coldRadius);

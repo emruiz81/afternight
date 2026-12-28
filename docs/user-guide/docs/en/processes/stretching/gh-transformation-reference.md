@@ -2,14 +2,14 @@
 kind: reference
 summary: >-
   The equations and tables behind Generalized Hyperbolic Transformation: the inverse curves of Invert, the curve STF
-  Transformation derives, the Colour rule, checkpoints of a curve, what too little and too much look like, and the
+  Transformation derives, the Color rule, checkpoints of a curve, what too little and too much look like, and the
   history text.
 ---
 # Generalized Hyperbolic Transformation Reference
 
 This page holds what [Generalized Hyperbolic Transformation](gh-transformation.md) leaves out to stay readable
 beside its [task](../../reference/glossary.md#task). It gives the curve again with its slopes, the inverse that **Invert** applies, the curve **STF
-Transformation** derives, the factor of **Colour**, a table of checkpoints, what too little and too much of each
+Transformation** derives, the factor of **Color**, a table of checkpoints, what too little and too much of each
 value look like, and the text the [history](../../reference/glossary.md#history) records. Each section can be read on its own, and the equations are
 numbered through the page.
 
@@ -187,7 +187,7 @@ and linked:
   and each frame of a [sequence](../../reference/glossary.md#sequence) with its own.
 - An image without a valid sample is refused, and so is one whose median lies outside 0 to 1: "automatic stretch
   statistics must have normalized medians and nonnegative [MADs](../../reference/glossary.md#mad)".
-- With **Lightness**, **Saturation** or **Colour** in **Channel** and **Linked STF** off, the component is
+- With **Lightness**, **Saturation** or **Color** in **Channel** and **Linked STF** off, the component is
   stretched with the curve derived from the red channel, not with one derived from the component.
 - The derived \(c\), \(w\) and \(m\) are shown nowhere and are not recorded. Both histograms draw the curve: the
   green or the blue channel's when **Channel** names that channel, the red channel's otherwise.
@@ -196,9 +196,9 @@ As an example, the [master](../../reference/glossary.md#master) of the process p
 every channel. The deviation is 0.0026, equation (14) gives \(c = 0.0204\) and \(m = 0.0215\), and equation (12)
 sends the median to 0.25, a sample of 0.10 to 0.80 and one of 0.50 to 0.98.
 
-## The factor of Colour
+## The factor of Color
 
-With **Channel** at **Colour**, the curve stretches a luminance and the three channels follow it. With \(R\),
+With **Channel** at **Color**, the curve stretches a luminance and the three channels follow it. With \(R\),
 \(G\) and \(B\) the channels of a pixel, cut to 0 to 1, and \(w_R\), \(w_G\) and \(w_B\) the three weights divided
 by their sum, the luminance is
 
@@ -217,7 +217,7 @@ channels are multiplied by one factor, \(k\) with **Clip** and \(k'\) with **Res
 - A pixel whose luminance is zero cannot be multiplied. When its three channels are zero too, each of them
   becomes \(F(0)\): black for a stretch, white for **Image Inversion**. When one of them is not zero, which needs a
   weight of zero, the pixel becomes black. Zero means at most \(10^{-12}\) here.
-- **Colour clip** and the weights are not recorded in the history.
+- **Color clip** and the weights are not recorded in the history.
 
 ## Checkpoints of a curve
 
@@ -250,8 +250,8 @@ places to start from, not results measured on an image.
 | Stretch factor and symmetry point | Local intensity 0, LP 0, HP 1, and the symmetry point where the background meets the faint signal | The histogram and the preview stay close to the image | The tones you want crowd toward one end, and noise shows | The symmetry point, the stretch factor, then the protection points |
 | The protection points | LP 0 and HP 1 | The ends look no different from the middle of the curve | Wide ranges of tones become almost straight and lose their separation | The symmetry point, LP, HP, then the stretch factor again |
 | Local intensity | 0, then values near it with the other values unchanged | The contrast stays spread over a wide range | The contrast gathers in a narrow band at the symmetry point | The stretch factor and the symmetry point, the local intensity, then the protection points |
-| **RGB**, **Lightness** or **Colour** | **RGB** | The colors come out as they do with **RGB** | Saturated colors clip, are rescaled or shift in the conversion | The choice of **Channel**, the curve, then a check of every channel at both ends |
-| **Colour clip** | **Rescale** when the ratios between the colors matter | With **Rescale**, bright colors are lifted less | With **Clip**, a channel reaches 1 and the ratios change | The weights, the curve, then **Colour clip** |
+| **RGB**, **Lightness** or **Color** | **RGB** | The colors come out as they do with **RGB** | Saturated colors clip, are rescaled or shift in the conversion | The choice of **Channel**, the curve, then a check of every channel at both ends |
+| **Color clip** | **Rescale** when the ratios between the colors matter | With **Rescale**, bright colors are lifted less | With **Clip**, a channel reaches 1 and the ratios change | The weights, the curve, then **Color clip** |
 | **Linked STF** | On for an image whose colors are balanced | On leaves the channels' backgrounds apart | Off changes the color balance | The choice, then Apply: the derived values cannot be tuned |
 | Black and white point of **Linear Stretch** | 0 and 1 | The range is hardly widened | Shadows become exactly 0 and highlights exactly 1 | The black point, the white point, then a count of the clipped samples |
 
@@ -270,13 +270,13 @@ Transformation
     Transformation`. With **Invert** on, the first three are followed by `(Inverse)`.
 
 Channel
-:   `RGB`, `Red`, `Green`, `Blue`, `Lightness`, `Saturation` or `Colour`. A grayscale image is recorded as `RGB`.
+:   `RGB`, `Red`, `Green`, `Blue`, `Lightness`, `Saturation` or `Color`. A grayscale image is recorded as `RGB`.
 
 Stretch factor
 :   The value of the box, not the strength \(D\).
 
 Not recorded
-:   The [mask](../../reference/glossary.md#mask), **Colour clip**, **Luminance coeffs** and the three weights,
+:   The [mask](../../reference/glossary.md#mask), **Color clip**, **Luminance coeffs** and the three weights,
     **Linked STF**, the curve an STF derived, and the choices of the histogram toolbar.
 
 The image itself keeps its header, its acquisition data and its

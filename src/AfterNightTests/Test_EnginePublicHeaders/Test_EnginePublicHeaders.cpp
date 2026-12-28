@@ -880,7 +880,7 @@ int main()
     if (!colorPlan.hasValue() || colorPlan->isIdentity() ||
         an::colorConversionEffect(*colorPlan).semantics != an::SemanticEffect::Restates)
     {
-        std::fprintf(stderr, "the public surface did not plan a colour transform it publishes\n");
+        std::fprintf(stderr, "the public surface did not plan a color transform it publishes\n");
         return 1;
     }
 

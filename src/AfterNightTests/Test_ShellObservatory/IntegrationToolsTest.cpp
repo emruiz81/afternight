@@ -116,7 +116,7 @@ protected:
     /// rail item: named as the tool, not floating.
     static void expectATaskThatFillsItsPage(TopLevelProcessBaseControl& process, const QString& name)
     {
-        EXPECT_TRUE(process.isPresentedAsPage()) << "the tool is a page of the centre";
+        EXPECT_TRUE(process.isPresentedAsPage()) << "the tool is a page of the center";
         EXPECT_FALSE(process.isWindow());
         const an::ui::ProcessPageLayout* const page = process.pageLayout();
         ASSERT_NE(page, nullptr);

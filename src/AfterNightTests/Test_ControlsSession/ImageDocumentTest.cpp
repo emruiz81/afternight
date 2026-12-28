@@ -444,7 +444,7 @@ TEST(ImageDocumentTest, AReplacementAloneWaitsForNoReaderAndTheReadersKeepTheIma
     EXPECT_EQ(after.asset.assetIdentity, replacementIdentity);
     ASSERT_TRUE(document->descriptor().has_value());
     EXPECT_EQ(document->descriptor()->extent().width(), 16u);
-    EXPECT_EQ(documentSampleAt(*document, 0u, 0u), 3.0f) << "a lease asked for afterwards reads the replacement";
+    EXPECT_EQ(documentSampleAt(*document, 0u, 0u), 3.0f) << "a lease asked for afterward reads the replacement";
     reading->release();
 
     // The replacement is free for the document's own writer, as any image it holds is.
@@ -601,7 +601,7 @@ TEST(ImageDocumentTest, AStoppedWaitIsCancelledAndTakesNothing)
     EXPECT_EQ(reader.get(), an::ErrorCode::Cancelled);
     EXPECT_EQ(secondWriter.get(), an::ErrorCode::Cancelled);
     writer->release();
-    EXPECT_TRUE(document->tryWrite().hasValue()) << "a cancelled wait left something held";
+    EXPECT_TRUE(document->tryWrite().hasValue()) << "a canceled wait left something held";
 }
 
 TEST(ImageDocumentTest, TheWriterMayBeReleasedOnAnotherThread)

@@ -325,7 +325,7 @@ TEST(ReportIssueFacts, AMasterCancelledWhileItWasBeingSavedIsCancelledAndNotFail
                                      [&key](const ReportMaster& candidate) { return candidate.key == key; });
     ASSERT_NE(master, model.masters.end());
     EXPECT_EQ(master->state, ReportMasterState::Cancelled);
-    EXPECT_TRUE(master->failure.contains(QStringLiteral("cancelled"))) << master->failure.toStdString();
+    EXPECT_TRUE(master->failure.contains(QStringLiteral("canceled"))) << master->failure.toStdString();
     EXPECT_TRUE(master->failure.contains(QStringLiteral("Final master save"))) << master->failure.toStdString();
     EXPECT_FALSE(master->failure.contains(QStringLiteral("failed"))) << master->failure.toStdString();
     EXPECT_EQ(model.run.outcome, ReportOutcome::Cancelled);

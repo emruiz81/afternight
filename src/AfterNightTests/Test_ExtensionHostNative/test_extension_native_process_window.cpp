@@ -3106,7 +3106,7 @@ TEST(ExtensionNativeProcessWindowTest, SubAreaPreviewCompositePromotesMonoBaseFo
     EXPECT_EQ(preview_view->imageDescriptor()->extent().height(), 4u);
     ASSERT_EQ(preview_view->imageDescriptor()->extent().channelCount(), 3u);
     ASSERT_TRUE(source_view->imageDescriptor().has_value());
-    EXPECT_EQ(source_view->imageDescriptor()->extent().channelCount(), 1u) << "the source is left grey";
+    EXPECT_EQ(source_view->imageDescriptor()->extent().channelCount(), 1u) << "the source is left gray";
     for (std::uint32_t channel = 0u; channel < 3u; ++channel)
     {
         EXPECT_NEAR(viewSampleAt(*preview_view, 0, 0, channel), 1.0, 1e-6) << channel;

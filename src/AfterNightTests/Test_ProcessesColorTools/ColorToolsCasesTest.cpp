@@ -544,7 +544,7 @@ TEST_F(ColorToolsCase, ALinearMatchOffersTheViewsOfTheTargetsChannelCount)
     ASSERT_NE(references, nullptr);
     EXPECT_EQ(references->currentText(), NO_IMAGE_STR);
     EXPECT_GE(references->findText(QStringLiteral("colour")), 0);
-    EXPECT_EQ(references->findText(QStringLiteral("grey")), -1) << "a grey image is not a colour image's reference";
+    EXPECT_EQ(references->findText(QStringLiteral("grey")), -1) << "a gray image is not a color image's reference";
     EXPECT_EQ(references->findText(QStringLiteral("target")), -1) << "the target is not its own reference";
     QPushButton* ok = applyButtonOf(*window, match);
     ASSERT_NE(ok, nullptr);

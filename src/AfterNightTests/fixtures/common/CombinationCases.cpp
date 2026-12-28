@@ -102,10 +102,10 @@ std::vector<CombinationCase> build()
     hue.filterHue = 200.0;
     hue.filterSaturation = 0.5;
     cases.push_back(blendCase("blend.screen-hue-filter", "scene-rgb-float32", "scene-rgb-float32-second", hue,
-                              "the Screen mode over the second scene's lightness colourized at hue 200 and saturation "
+                              "the Screen mode over the second scene's lightness colorized at hue 200 and saturation "
                               "0.5",
                               kTolerance, 1.0e-6,
-                              "the colourized lightness comes out the same in the record and the engine on this "
+                              "the colorized lightness comes out the same in the record and the engine on this "
                               "scene; the tolerance is the corpus records' own"));
 
     BlendCaseSettings color;
@@ -114,21 +114,21 @@ std::vector<CombinationCase> build()
     color.filterHue = 30.0;
     color.filterSaturation = 0.8;
     cases.push_back(blendCase("blend.lighten-color-filter", "scene-rgb-float32", "scene-rgb-float32-second", color,
-                              "the Lighten mode over the second scene colourized channel by channel at hue 30 and "
+                              "the Lighten mode over the second scene colorized channel by channel at hue 30 and "
                               "saturation 0.8",
                               kTolerance, 1.0e-6,
-                              "the colourize is the same HSV arithmetic in the record and the engine"));
+                              "the colorize is the same HSV arithmetic in the record and the engine"));
 
     BlendCaseSettings greyTarget;
     greyTarget.mode = "Multiply";
     cases.push_back(blendCase("blend.multiply-grey-target", "scene-mono-float32", "scene-rgb-float32-second",
-                              greyTarget, "the Multiply mode of a grey target by a colour scene", kTolerance, 1.0e-6,
-                              "the grey target is three equal channels in the record and the engine"));
+                              greyTarget, "the Multiply mode of a gray target by a color scene", kTolerance, 1.0e-6,
+                              "the gray target is three equal channels in the record and the engine"));
 
     BlendCaseSettings greyLightness;
     greyLightness.mode = "Lightness";
     cases.push_back(blendCase("blend.lightness-grey-blend", "scene-rgb-float32", "scene-mono-float32-second",
-                              greyLightness, "the Lightness mode with a grey blend image as the lightness itself",
+                              greyLightness, "the Lightness mode with a gray blend image as the lightness itself",
                               kTolerance, 5.0e-5,
                               "the lightness round trip goes through an XYZ matrix and its inverse, the record's "
                               "inverse a printed approximation; measured at 3.4e-5"));
@@ -136,8 +136,8 @@ std::vector<CombinationCase> build()
     BlendCaseSettings greyBlend;
     greyBlend.mode = "Screen";
     cases.push_back(blendCase("blend.screen-grey-blend", "scene-rgb-float32", "scene-mono-float32-second", greyBlend,
-                              "the Screen mode over a grey blend image as three equal channels", kTolerance, 1.0e-6,
-                              "the grey blend image is three equal channels in the record and the engine"));
+                              "the Screen mode over a gray blend image as three equal channels", kTolerance, 1.0e-6,
+                              "the gray blend image is three equal channels in the record and the engine"));
 
     BlendCaseSettings sixteen;
     sixteen.mode = "Difference";
@@ -184,16 +184,16 @@ std::vector<CombinationCase> build()
 
     // ---- The recombinations: a mask, an inverted mask, and the edge tightening.
     for (const auto& [operation, text, settings, source] :
-         {std::tuple{"recombination.masked", "the starless background plus the star image through a grey mask",
+         {std::tuple{"recombination.masked", "the starless background plus the star image through a gray mask",
                      RecombinationCaseSettings{.mask = "stars-mono-float32"}, kRecombinationSource},
           std::tuple{"recombination.masked-inverted",
-                     "the starless background plus the star image through an inverted grey mask",
+                     "the starless background plus the star image through an inverted gray mask",
                      RecombinationCaseSettings{.mask = "stars-mono-float32", .invertMask = true}, kRecombinationSource},
           std::tuple{"recombination.tightened",
                      "the starless background plus the star image with its edges tightened by 0.5",
                      RecombinationCaseSettings{.tightenEdges = 0.5}, kRecombinationSource},
           std::tuple{"recombination.tightened-masked",
-                     "the starless background plus the star image with its edges tightened by 0.8, through a grey mask",
+                     "the starless background plus the star image with its edges tightened by 0.8, through a gray mask",
                      RecombinationCaseSettings{.mask = "stars-mono-float32", .tightenEdges = 0.8},
                      kRecombinationSource}})
     {

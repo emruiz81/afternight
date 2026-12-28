@@ -150,7 +150,7 @@ Result<DrizzleModel> DrizzleModel::create(const DrizzleRequest& request, const E
         return refusal(ErrorCode::LimitExceeded, "output.extent", "scaled canvas exceeds the image dimensions");
     if (request.output.extent.has_value() && request.output.extent->channelCount() != channels)
         return refusal(ErrorCode::IncompatibleArguments, "output.extent",
-                       "output channels must match source planes or CFA colour routing");
+                       "output channels must match source planes or CFA color routing");
     const auto extent =
         ImageExtent::create(static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height), channels, limits);
     if (!extent.has_value())

@@ -113,7 +113,7 @@ TEST(NightPictures, ALabelShowsItsPictureInRed)
     an::ui::NightPictureLabel label;
     label.resize(48, 32);
     label.setPicture(colourful());
-    EXPECT_GT(colouredPixels(label.pixmap().toImage()), 0) << "the picture is not shown in its colours by day";
+    EXPECT_GT(colouredPixels(label.pixmap().toImage()), 0) << "the picture is not shown in its colors by day";
 
     const an::ui::testing::NightPasses before = an::ui::testing::nightPasses();
     {
@@ -127,7 +127,7 @@ TEST(NightPictures, ALabelShowsItsPictureInRed)
             << "the GUI thread mapped the picture";
     }
     paletteChanged(label);
-    EXPECT_GT(colouredPixels(label.pixmap().toImage()), 0) << "the colours did not come back by day";
+    EXPECT_GT(colouredPixels(label.pixmap().toImage()), 0) << "the colors did not come back by day";
 }
 
 // The featured card paints its picture, and the softened copy over it, in their Night forms, over a surface the tokens

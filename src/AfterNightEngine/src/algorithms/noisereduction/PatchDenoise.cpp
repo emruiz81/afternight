@@ -847,17 +847,17 @@ Result<PatchDenoisePlan> planPatchDenoise(const PatchDenoiseRequest& request, st
     if (channelCount == 2u)
     {
         return patch_detail::patchFailure(ErrorCode::Unsupported, kPlanOperation,
-                                          "the patch estimator has no colour decorrelation for two channels");
+                                          "the patch estimator has no color decorrelation for two channels");
     }
     if (request.varianceStabilisation && request.iterations > 1u)
     {
         return patch_detail::patchFailure(ErrorCode::IncompatibleArguments, kPlanOperation,
-                                          "a stabilised frame is not the frame the strengthening loop subtracts on");
+                                          "a stabilized frame is not the frame the strengthening loop subtracts on");
     }
     if (request.varianceStabilisation && request.finishing != PatchDenoiseFinishing::None)
     {
         return patch_detail::patchFailure(ErrorCode::IncompatibleArguments, kPlanOperation,
-                                          "a stabilised frame is not the frame the finishing stage is guided on");
+                                          "a stabilized frame is not the frame the finishing stage is guided on");
     }
 
     const double tuningScale = kPatchDenoiseTuningScale / request.whiteLevel;

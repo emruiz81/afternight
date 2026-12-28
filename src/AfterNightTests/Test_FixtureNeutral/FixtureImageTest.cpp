@@ -266,7 +266,7 @@ TEST(FixtureImageTest, ADescriptionBothEnginesCannotHoldIsRefusedWithItsReason)
         image.checkerCell = 0u;
     });
     variant("a physical domain on integers", [](FixtureImage& image) { image.domain = FixtureDomain::PhysicalScaled; });
-    variant("a filter array on colour", [](FixtureImage& image) {
+    variant("a filter array on color", [](FixtureImage& image) {
         image.channels = FixtureChannels::Rgb;
         image.levels = {{}, {}, {}};
         image.cfa = FixtureCfa::Rggb;

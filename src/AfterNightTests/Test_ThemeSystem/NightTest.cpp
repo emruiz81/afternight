@@ -196,7 +196,7 @@ TEST(Night, EveryColourTokenHasNoGreenOrBlue)
         }
     });
     EXPECT_EQ(combinations, 960);
-    EXPECT_TRUE(coloured.isEmpty()) << coloured.size() << " colours keep a hue:\n"
+    EXPECT_TRUE(coloured.isEmpty()) << coloured.size() << " colors keep a hue:\n"
                                     << coloured.mid(0, 40).join(QLatin1Char('\n')).toStdString();
 }
 

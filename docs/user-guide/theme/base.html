@@ -1,7 +1,7 @@
 {#- The frame every layout shares: the head, a skip link, the header, the layout block and the footer,
     then the guide's scripts, the site's extra scripts and the scripts of the runtimes this page uses
     (`gp.scripts`: a page without a diagram or an equation loads neither runtime). The theme is set before the first
-    paint by the inline script, from the reader's stored choice or else the system's colour scheme. The guide's hooks
+    paint by the inline script, from the reader's stored choice or else the system's color scheme. The guide's hooks
     put `guide` (the data every page shares) and `gp` (this page's, none on the 404 page) in the context. -#}
 <!doctype html>
 <html lang="{{ config.theme.locale|default('en') }}" data-theme="dark" data-base="{{ base_url }}"

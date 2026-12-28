@@ -22,9 +22,9 @@ image: ../assets/images/interface/saving-and-exporting.webp
 alt: >-
   The Export Sequence dialog, under the heading SEQUENCE, Export Sequence and a line about writing the sequence's
   frames. In a dark card: Output Format reading MP4 and Codec reading h264 on the first row; an empty Output File Name,
-  a button with three dots and FPS at 60.00 on the second; then the Autostretch check box, ticked, and Resize,
-  unticked, over a greyed box reading Preserve Ratio, two greyed boxes at 448 and a greyed box reading Fit. Reset at
-  the bottom left, Cancel and a greyed OK at the bottom right.
+  a button with three dots and FPS at 60.00 on the second; then the Autostretch check box, checked, and Resize,
+  unchecked, over a grayed box reading Preserve Ratio, two grayed boxes at 448 and a grayed box reading Fit. Reset at
+  the bottom left, Cancel and a grayed OK at the bottom right.
 caption: >-
   Export Sequence for an 8-bit SER video of Jupiter, set to write an MP4 video stretched by its view's Autostretch.
 pins:
@@ -352,7 +352,7 @@ controls:
     window proposes for a video read from one.
 :   **Fix.** Save it as `.ser`, `.anseq`, `.avi`, `.mp4`, `.mkv` or `.webm`, or export it.
 
-"a colour filter array mosaic cannot be written as PNG or JPEG", or "an X-Trans mosaic cannot be written as FITS, PNG or JPEG"
+"a color filter array mosaic cannot be written as PNG or JPEG", or "an X-Trans mosaic cannot be written as FITS, PNG or JPEG"
 :   **Cause.** The image is a mosaic not yet debayered, and the format cannot state its filter pattern.
 :   **Fix.** Save a Bayer mosaic as FITS, XISF or TIFF and an X-Trans mosaic as XISF or TIFF, or debayer it first.
 

@@ -171,7 +171,7 @@ Result<Layout> planLayout(const SequenceDescriptor& descriptor, const AviSinkReq
     if (format.sampleClass != RawSampleClass::UnsignedInteger || format.sizeBytes != 1u)
         return unsupported("an uncompressed AVI stores one unsigned byte per sample", "sampleFormat");
     if (frame.channelSchema() != ChannelSchema::Mono && frame.channelSchema() != ChannelSchema::Rgb)
-        return unsupported("an uncompressed AVI stores grey and RGB frames", "channelSchema");
+        return unsupported("an uncompressed AVI stores gray and RGB frames", "channelSchema");
     if (frame.isMosaiced() && request.mosaicFrames == AviMosaicPolicy::Refuse)
         return unsupported("a device-independent bitmap cannot state a filter array", "cfa");
     if (frame.pixelAspectRatio() != 1.0)

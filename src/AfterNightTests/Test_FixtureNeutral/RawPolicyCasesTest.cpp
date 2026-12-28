@@ -96,12 +96,12 @@ TEST_F(RawPolicyCasesTest, EveryInputIsUniqueMaterializesAndIsACameraFrame)
     {
         const fixtures::FixtureImage& image = input.image;
         EXPECT_TRUE(names.insert(image.name).second) << image.name << " is stated twice";
-        EXPECT_EQ(fixtures::fixtureNamed(image.name), nullptr) << image.name << " is also a catalogue fixture";
+        EXPECT_EQ(fixtures::fixtureNamed(image.name), nullptr) << image.name << " is also a catalog fixture";
         EXPECT_EQ(fixtures::rawPolicyInput(image.name), &input) << image.name;
         EXPECT_EQ(image.sampleType, fixtures::FixtureSampleType::UInt16) << image.name;
         EXPECT_EQ(image.domain, fixtures::FixtureDomain::SensorCode) << image.name;
         EXPECT_EQ(image.channels == fixtures::FixtureChannels::Mono, image.cfa != fixtures::FixtureCfa::None)
-            << image.name << ": a mosaic has a filter array and a full-colour frame has none";
+            << image.name << ": a mosaic has a filter array and a full-color frame has none";
         EXPECT_LT(input.blackLevel, input.whiteLevel) << image.name;
         std::string error;
         const std::optional<fixtures::FixtureSamples> samples = fixtures::materializeFixture(image, error);

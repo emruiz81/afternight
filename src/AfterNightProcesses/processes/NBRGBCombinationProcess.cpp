@@ -385,7 +385,7 @@ an::Status NBRGBCombinationProcess::executeTypedProcessImpl(const an::ui::Proces
         return run.isForPreview()
                    ? an::Status::success()
                    : refusal(an::ErrorCode::InvalidArgument,
-                             "select at least one grey narrowband image of the target's size, with a bandwidth below "
+                             "select at least one gray narrowband image of the target's size, with a bandwidth below "
                              "the RGB bandwidth and a fit interval inside the unit interval");
     }
 

@@ -46,7 +46,7 @@ image: ../../assets/images/processes/star-operations/starmask-recombination.webp
 alt: >-
   The Starmask Recombination task's column. At its top the compact readout of the preview: a small histogram, the
   clipped fractions, and Min, Max, Mean, Median and StdDev with their change from the starless image, the median at
-  0.2763. Below it the column's header, the Preview box ticked, Preview area unticked and the Processed button, then
+  0.2763. Below it the column's header, the Preview box checked, Preview area unchecked and the Processed button, then
   three sections. Images: Starless Image at RGB - starless and Stars Image at RGB - star mask. Recombination: Blend at
   Add, Stars Strength at 1.00 and Tighten Edges at 0.00, each with its slider. Mask: Mask at None beside a dimmed
   Invert check box, a dimmed Mask Image reading NO IMAGE between arrows, and the dimmed heading Stars Profile, cut off
@@ -262,7 +262,7 @@ controls:
     effect: Puts the stars back through the mask and opens the result beside the starless image as `<starless> - <stars> - MERGED`. The task then closes.
     enabled: While a starless image and a stars image are chosen. The run checks that they match. While a run works **Cancel** stands in its place.
     tradeoff: The result is a full new image, and an integer image or mask is copied to floating point first. A profile's mask is painted at the full size.
-    scope: The whole image, with every setting as it is when you press it. A change made afterwards reaches the next run only.
+    scope: The whole image, with every setting as it is when you press it. A change made afterward reaches the next run only.
     persistence: >-
       The new image's history starts with a **Starmask Recombination** step that reads `Starmask Recombination:
       Image created from starless image '<starless>' and starmask image '<stars>' using operation add`, or `screen`,
@@ -382,7 +382,7 @@ caption: >-
 | Situation | Start | Then adjust |
 | --- | --- | --- |
 | Every star back | Floating-point images, **Blend** matching how the stars were taken out, no mask | Look at cores and halos at 100 %, then **Stars Strength**. |
-| Stars back only in places | **Mask** at **Image**, a grayscale mask of the pair's size | Look at the mask's edges at 100 %. Tick **Invert** only for a mask drawn the other way round. |
+| Stars back only in places | **Mask** at **Image**, a grayscale mask of the pair's size | Look at the mask's edges at 100 %. Check **Invert** only for a mask drawn the other way round. |
 | Only the stars of a profile | **Mask** at **Star Profile**, **Binary Areas** at its defaults | Filter the list, then **Scale Factor**, then **Soften Edges**. |
 | Halos come back too wide | **Tighten Edges** at 0 | Raise it in small steps at 100 %. |
 

@@ -157,7 +157,7 @@ constexpr std::uint32_t kColorChannels = 3u;
     if (schema != ChannelSchema::Rgb && schema != ChannelSchema::Rgba)
     {
         return scopeFailure(ErrorCode::IncompatibleArguments,
-                            "a channel or colour component is taken from red, green and blue; any other image's only "
+                            "a channel or color component is taken from red, green and blue; any other image's only "
                             "scope is the whole image",
                             operation, "source");
     }
@@ -170,7 +170,7 @@ constexpr std::uint32_t kColorChannels = 3u;
     if (domain == NumericDomain::RawSensorCode || (floating && domain == NumericDomain::PhysicalScaled))
     {
         return scopeFailure(ErrorCode::IncompatibleArguments,
-                            "a colour component is converted from fractions of full scale; a sensor code or a "
+                            "a color component is converted from fractions of full scale; a sensor code or a "
                             "floating physical quantity has none, so rescale it to a normalized domain first",
                             operation, "source");
     }
@@ -178,7 +178,7 @@ constexpr std::uint32_t kColorChannels = 3u;
     if (descriptor.colorSpace() != ColorSpace::Unspecified && stated.has_value() && descriptor.colorSpace() != *stated)
     {
         return scopeFailure(ErrorCode::IncompatibleArguments,
-                            "the source states a colour basis the request's encoding does not name, so the conversion "
+                            "the source states a color basis the request's encoding does not name, so the conversion "
                             "would read values that mean something else",
                             operation, "source");
     }
@@ -894,7 +894,7 @@ template <typename WorkT>
     const std::optional<ImageLayout> colorLayout = colorPlanesOf(block);
     if (!colorLayout.has_value())
     {
-        return scopeFailure(ErrorCode::Internal, "the working image's colour planes cannot be described", operation,
+        return scopeFailure(ErrorCode::Internal, "the working image's color planes cannot be described", operation,
                             "source");
     }
     const ChannelScopeSource& source = *access.source;
@@ -1298,7 +1298,7 @@ applyPrepared(const ExecutionContext& execution, const ChannelScopePlan& plan, c
     const std::optional<ImageLayout> colorLayout = colorPlanesOf(*block);
     if (!colorLayout.has_value())
     {
-        return scopeFailure(ErrorCode::Internal, "the working image's colour planes cannot be described",
+        return scopeFailure(ErrorCode::Internal, "the working image's color planes cannot be described",
                             kApplyOperation, "source");
     }
     const Status back = color_detail::convertImageColorFromPlanes(execution, *plan.inverse(), kSampleTypeOf<WorkT>,

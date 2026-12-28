@@ -578,7 +578,7 @@ for bridge in (LiteBridge(), FullBridge()):
         before = len(bridge.calls)
         refuses(TypeError, lambda: ui_protocol.overlay_add(["not a shape"]), "a shape is a mapping")
         refuses(ValueError, lambda: ui_protocol.overlay_add([{"points": [(1, 1)], "color": (300, 0, 0)}]),
-                "a colour is")
+                "a color is")
         assert len(bridge.calls) == before, "a shape refused before it is sent reaches no host"
 assert ui_protocol.OVERLAY_SHAPE_LIMIT == 4096 and ui_protocol.OVERLAY_POINT_LIMIT == 262144
 assert ui_protocol.OVERLAY_LABEL_LIMIT == 120

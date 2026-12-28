@@ -42,10 +42,10 @@ image: ../../assets/images/processes/sharpening/dark-structure-enhance.webp
 alt: >-
   The Dark Structure Enhance task's column. At its top the compact readout of the preview: the plate solution's scale,
   a small histogram of three colored curves with spikes, the clipped fractions, and Min, Max, Mean, Median and StdDev,
-  the median at 0.2772. Below it the column's header, the Preview and Preview area boxes ticked and the Processed
+  the median at 0.2772. Below it the column's header, the Preview and Preview area boxes checked and the Processed
   button, then the Target Image and Channel labels over their lists, both at RGB, Layers to
   Remove at 8, Scaling Function at 5x5 B3 Spline, Amount at 0.40 and Iterations at 1, Preview Mode at Processed image,
-  and Create mask image unticked. Reset, Close and Apply stand in its footer.
+  and Create mask image unchecked. Reset, Close and Apply stand in its footer.
 caption: >-
   Dark Structure Enhance on a stretched master at its defaults, the preview area on. The readout at the top is counted
   from the preview.
@@ -57,7 +57,7 @@ caption: >-
   dark structures already show.
 - **Apply** replaces the image. Its history keeps the step before, and this [task](../../reference/glossary.md#task) has no inverse.
 - Correct gradients first. A slope in the background can read as a broad dark structure.
-- A mask on the view blends the result with the original afterwards, as a second mask.
+- A mask on the view blends the result with the original afterward, as a second mask.
 - On a sequence, every frame gets the same settings and a mask built from its own samples, and the mask on the view
   is used for every frame. **Create mask image** opens nothing, and the run needs the disk space of a second copy.
 
@@ -75,9 +75,9 @@ caption: >-
    slopes, star surroundings or noise. Then try the other **Scaling Function**.
 5. **Set the strength.** Return **Preview Mode** to **Processed image** and adjust **Amount**. Change **Iterations**
    only after it.
-6. **Check the whole image.** Untick [**Preview area**](../../reference/glossary.md#preview-area) in the column's
+6. **Check the whole image.** Uncheck [**Preview area**](../../reference/glossary.md#preview-area) in the column's
    toggles row. Zoom the canvas to 100 % on the dark lanes and the stars beside them, and hold ++space++ to compare.
-7. **Apply.** Tick **Create mask image** to keep the mask, then choose **Apply** in the column's footer. The dust lanes are darker, the
+7. **Apply.** Check **Create mask image** to keep the mask, then choose **Apply** in the column's footer. The dust lanes are darker, the
    history lists **Dark Structure Enhance**, and the mask opens beside the image when you asked for it.
 
 ## Controls
@@ -161,7 +161,7 @@ controls:
     effect: Shows the preview in the canvas. Off removes it and disables **Preview Mode**.
     enabled: It stands in the column's toggles row, beside **Preview area**. Disabled while Apply runs.
     tradeoff: Inside a preview area the mask is measured on the area alone. Its smoothings reach the area's reflected edges and its rescalings use the area's own extremes, so the result there can differ a lot from what Apply writes.
-    scope: "The task only. The canvas opens with a preview area of 800 by 800 pixels in the middle of the image, labelled \"Preview: Dark Structure Enhance\", and its floating toolbar offers **Display Mode**."
+    scope: "The task only. The canvas opens with a preview area of 800 by 800 pixels in the middle of the image, labeled \"Preview: Dark Structure Enhance\", and its floating toolbar offers **Display Mode**."
     persistence: Until the task closes. **Reset** leaves it.
   - name: Create mask image
     kind: check
@@ -184,7 +184,7 @@ controls:
     effect: Builds the mask of the whole image, or of each frame of the sequence, darkens through it, and then returns the task's values to their defaults.
     enabled: From the moment the task opens, since the defaults darken. While the run works **Cancel** takes its place, and every control of the task is disabled, **Preview** and **Preview Mode** included, with the snapshot and the preview area.
     tradeoff: The run holds a copy of the target, a floating-point copy of an integer image, the working image the darkening writes, and the mask image when you asked for one. On a single image the column's run row reads "applying", which shows that the run works, not a percentage. No progress window opens.
-    scope: The whole image, never limited by a preview area, with the mask on the view blended afterwards.
+    scope: The whole image, never limited by a preview area, with the mask on the view blended afterward.
     persistence: "The history step is **Dark Structure Enhance** and reads, for example, `Layers: 8, Scaling: 5x5 B3 Spline, Amount: 0.40 (midtones 0.70), Iterations: 1`. On a color image, a run on one channel or component adds ` in channel: ` and its name, as in `in channel: CIE L* (Lightness)`."
 ```
 
@@ -290,7 +290,7 @@ caption: >-
     result.
 
 !!! warning "A preview area is not what Apply computes"
-    The mask is measured on the area alone, with its own extremes and reflected edges. Untick **Preview area** for
+    The mask is measured on the area alone, with its own extremes and reflected edges. Uncheck **Preview area** for
     the last check.
 
 Nothing changes
@@ -346,7 +346,7 @@ No mask image opens
   [DarkStructureEnhance 1.1](https://gitlab.com/pixinsight/PJSR/-/blob/d35060ca29699fc70293f7d56af50a4e48d1ab3f/src/scripts/misc/DarkStructureEnhance.js),
   a PixInsight script by Carlos Sonnenstein (the algorithm) and Oriol Lehmkuhl (the script) of the PixInsight Team,
   Copyright (C) 2009 Carlos Sonnenstein (PTeam) & Oriol Lehmkuhl (PTeam), under the GNU General Public License,
-  version 3, and is distributed under that licence. The two smoothings the mask is the difference of, the mask's
+  version 3, and is distributed under that license. The two smoothings the mask is the difference of, the mask's
   denoise, the midtones transfer applied through it, the mapping of **Amount** onto the midtones, the two
   **Scaling Function** choices and the defaults are the script's. The engine's multiscale transform, the threshold of
   the mask's denoise and the handling of invalid pixels are AfterNight's. **About > About AfterNight** credits it.

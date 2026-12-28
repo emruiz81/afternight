@@ -201,7 +201,7 @@ TEST_F(RangeSelectionFrame, AFrameRunsOverWhatTheViewPaintsUnlessAColourLightnes
     EXPECT_EQ(window->previewScaling(), an::ui::PreviewScaling::Decimated) << "a linear preview";
     preview->setViewMode(ImageViewMode::AUTOSTRETCH_MODE);
     ASSERT_TRUE(settleWindow(*window));
-    EXPECT_EQ(window->previewScaling(), an::ui::PreviewScaling::FullOnly) << "a stretched colour lightness mask";
+    EXPECT_EQ(window->previewScaling(), an::ui::PreviewScaling::FullOnly) << "a stretched color lightness mask";
     setChecked(*window, "lightness", false);
     ASSERT_TRUE(settleWindow(*window));
     EXPECT_EQ(window->previewScaling(), an::ui::PreviewScaling::Decimated) << "a stretched mask of every channel";
@@ -219,7 +219,7 @@ TEST_F(RangeSelectionFrame, AFrameRunsOverWhatTheViewPaintsUnlessAColourLightnes
     ASSERT_NE(greyWindow->previewView(), nullptr);
     greyWindow->previewView()->setViewMode(ImageViewMode::AUTOSTRETCH_MODE);
     ASSERT_TRUE(settleWindow(*greyWindow));
-    EXPECT_EQ(greyWindow->previewScaling(), an::ui::PreviewScaling::Decimated) << "a stretched grey image's mask";
+    EXPECT_EQ(greyWindow->previewScaling(), an::ui::PreviewScaling::Decimated) << "a stretched gray image's mask";
     setChecked(*greyWindow, "preview", false);
     ASSERT_TRUE(settleWindow(*greyWindow));
     greyWindow.reset();

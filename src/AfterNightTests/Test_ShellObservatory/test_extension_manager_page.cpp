@@ -1750,7 +1750,7 @@ TEST_F(ExtensionManagerPageTest, CancelCurrentOperationCanCancelQueuedOperations
             saw_cancellation.store(true);
             ExtensionManagerPageInstallResult result;
             result.cancelled = true;
-            result.diagnostic = QStringLiteral("Extension package installation cancelled.");
+            result.diagnostic = QStringLiteral("Extension package installation canceled.");
             return result;
         }
 
@@ -1831,7 +1831,7 @@ TEST_F(ExtensionManagerPageTest, DestroyingPageCancelsActiveOperation)
 
         ExtensionManagerPageInstallResult result;
         result.cancelled = true;
-        result.diagnostic = QStringLiteral("Extension package installation cancelled.");
+        result.diagnostic = QStringLiteral("Extension package installation canceled.");
         return result;
     });
 
@@ -1878,7 +1878,7 @@ TEST_F(ExtensionManagerPageTest, CancelCurrentOperationCanKeepQueuedOperations)
             }
             ExtensionManagerPageInstallResult result;
             result.cancelled = true;
-            result.diagnostic = QStringLiteral("Extension package installation cancelled.");
+            result.diagnostic = QStringLiteral("Extension package installation canceled.");
             return result;
         }
 
@@ -2981,7 +2981,7 @@ TEST_F(ExtensionManagerPageTest, CancelButtonRequestsInstallCancellation)
         {
             saw_cancellation.store(true);
             result.cancelled = true;
-            result.diagnostic = QStringLiteral("Extension package installation cancelled.");
+            result.diagnostic = QStringLiteral("Extension package installation canceled.");
         }
         return result;
     });
@@ -3005,7 +3005,7 @@ TEST_F(ExtensionManagerPageTest, CancelButtonRequestsInstallCancellation)
     auto* summary_banner = dynamic_cast<an::ui::AnInfoBanner*>(
         page.findChild<QWidget*>(QStringLiteral("anExtensionManagerSummaryBanner")));
     ASSERT_NE(summary_banner, nullptr);
-    ASSERT_TRUE(waitFor([&]() { return summary_banner->message().contains(QStringLiteral("cancelled")); }));
+    ASSERT_TRUE(waitFor([&]() { return summary_banner->message().contains(QStringLiteral("canceled")); }));
 }
 
 TEST_F(ExtensionManagerPageTest, BrowseUninstallActionRequiresConfirmation)
@@ -3431,7 +3431,7 @@ TEST_F(ExtensionManagerPageTest, CleanUnusedEnvironmentsCanBeCancelledWithSpecif
         {
             saw_cancellation.store(true);
             result.cancelled = true;
-            result.diagnostic = QStringLiteral("Unused extension environment cleanup cancelled.");
+            result.diagnostic = QStringLiteral("Unused extension environment cleanup canceled.");
         }
         return result;
     });
@@ -3454,7 +3454,7 @@ TEST_F(ExtensionManagerPageTest, CleanUnusedEnvironmentsCanBeCancelledWithSpecif
     auto* summary_banner = dynamic_cast<an::ui::AnInfoBanner*>(
         page.findChild<QWidget*>(QStringLiteral("anExtensionManagerSummaryBanner")));
     ASSERT_NE(summary_banner, nullptr);
-    ASSERT_TRUE(waitFor([&]() { return summary_banner->message().contains(QStringLiteral("cancelled")); }));
+    ASSERT_TRUE(waitFor([&]() { return summary_banner->message().contains(QStringLiteral("canceled")); }));
 }
 
 TEST_F(ExtensionManagerPageTest, DefaultEnvironmentCleanupReportsPerEnvironmentProgressAndLogs)

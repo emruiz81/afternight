@@ -79,7 +79,7 @@ struct RunPlan
     case ReportStageState::Failed:
         return documentText("Failed");
     case ReportStageState::Cancelled:
-        return documentText("Cancelled");
+        return documentText("Canceled");
     case ReportStageState::NotReached:
         return documentText("Not reached");
     case ReportStageState::Skipped:
@@ -101,7 +101,7 @@ struct RunPlan
     case ReportStageState::Failed:
         return documentText("The stage failed.");
     case ReportStageState::Cancelled:
-        return documentText("The run was cancelled inside the stage.");
+        return documentText("The run was canceled inside the stage.");
     case ReportStageState::NotReached:
         return documentText("The run stopped before the stage.");
     case ReportStageState::Skipped:
@@ -207,7 +207,7 @@ void writeTimeline(ReportMarkup& out, const ReportDocumentContext& context)
               model.run.processingMs > 0
                   ? documentText("%1 in the executor").arg(formatDurationMs(model.run.processingMs))
                   : QString(),
-              documentText("The application's own work before and after the stages is drawn in grey."));
+              documentText("The application's own work before and after the stages is drawn in gray."));
     out.open("div", {{"class", QStringLiteral("card")}});
     writeScrollingChart(out, timelineChart(chart), chart.description.label);
 

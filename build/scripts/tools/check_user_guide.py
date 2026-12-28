@@ -32,13 +32,13 @@ Rules, each reported with its id:
 
 R7-R14 hold the pages to docs/dev/USER_GUIDE_STYLE.md, with the budgets of data/limits.yml, the vocabulary of
 data/vocabulary.yml and the inventory of the process windows under data/ui/. A page that still states a `summary` is an
-older page, which that guide has not reached: of these rules it is held to R9, but for its spelling, to R11, and to R14
-as its `controls` blocks were written for it.
+older page, which that guide has not reached: of these rules it is held to R9, to R11, and to R14 as its
+`controls` blocks were written for it.
 
   R7  Shape. A page opens with a sentence that says what it is for. A process page then has its steps, an ordered list
       before its first `##`, and at most two sections, `## Settings` and `## Good to know`, in that order, the second
       of at most five bullets; only its settings have `###` headings. No section of any page is empty, no heading is
-      deeper than `###`, no page has an equation, and no list has a box to tick: nothing keeps it. The home page and
+      deeper than `###`, no page has an equation, and no list has a box to check: nothing keeps it. The home page and
       the catalog have nothing below their H1.
   R8  Budget. The words a page shows - its text, tables and captions - are within its budget in data/limits.yml.
   R9  Vocabulary. The page says none of the forbidden words of data/vocabulary.yml - what cites its proof, names
@@ -159,8 +159,6 @@ DATA_DRAWN_KINDS = ('home', 'catalog')
 TASK_ITEM = re.compile(r'^\[[ xX]\][ \t]')
 # What a process page states for the website, beside the keys its schema asks for (R12).
 PROCESS_KEYS = ('preview', 'sequences', 'masks', 'external', 'glance', 'derived')
-# The group of data/vocabulary.yml an older page is not held to.
-SPELLING = 'spelling'
 # The sentences a block puts on the page, which R9 reads; a control's name, default and options are the window's own
 # words.
 BLOCK_PROSE = {
@@ -821,7 +819,6 @@ class _Writing:
             if '<!--' in written and text:
                 self.report('R9', number, 'the page has an HTML comment; a page carries no note for its authors')
         allowances = [allowance for allowance in self.check.vocabulary.allow if allowance.page == self.relative]
-        older = model.is_older(self.meta)
         for number, text in said:
             plain = model.without_code_spans(text)
             allowed = []
@@ -833,8 +830,6 @@ class _Writing:
                     start = text.find(allowance.text, start + 1)
             reported = []  # one finding for one word, whichever pattern finds it first
             for pattern in self.check.vocabulary.patterns:
-                if older and pattern.group == SPELLING:
-                    continue
                 for match in pattern.regex.finditer(text if pattern.code else plain):
                     if any(start <= match.start() and match.end() <= end for start, end in allowed) \
                             or any(match.start() < end and start < match.end() for start, end in reported):

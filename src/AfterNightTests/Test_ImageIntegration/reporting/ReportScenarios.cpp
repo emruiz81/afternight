@@ -2412,7 +2412,7 @@ std::optional<ReportScenario> buildReportScenario(ReportScenarioId id)
         outcomes.hydrogenAlpha = MasterOutcome::NotReached;
         outcomes.combinedRgb = false;
         addFiveFilterRun(builder, {}, outcomes);
-        builder.setStopped(true, QStringLiteral("Cancelled"));
+        builder.setStopped(true, QStringLiteral("Canceled"));
         break;
     }
 
@@ -2434,7 +2434,7 @@ std::optional<ReportScenario> buildReportScenario(ReportScenarioId id)
                 QStringLiteral("Registration failed for group 'reg|64x48|M 20': no reference frame could be chosen."));
         }
         builder.setStopped(cancelled,
-                           cancelled ? QStringLiteral("Cancelled") : QStringLiteral("Lights registration failed."));
+                           cancelled ? QStringLiteral("Canceled") : QStringLiteral("Lights registration failed."));
         builder.scenario().archivedByExecutor = false;
         break;
     }

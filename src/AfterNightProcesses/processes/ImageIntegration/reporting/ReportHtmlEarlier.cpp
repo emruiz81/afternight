@@ -481,9 +481,9 @@ void writePair(ReportMarkup& out, const ReportDocumentContext& context, const Re
     const QString when = whenText(baseline.archivedAt, baseline.runId, context);
     const bool detail = pictures.haveDetail();
     const QString nowWords = documentText("%1 in this run, stretched preview").arg(label);
-    const QString nowDetailWords = documentText("%1 in this run, the centre at full scale").arg(label);
+    const QString nowDetailWords = documentText("%1 in this run, the center at full scale").arg(label);
     const QString beforeWords = documentText("%1 in the run of %2, stretched preview").arg(label, when);
-    const QString beforeDetailWords = documentText("%1 in the run of %2, the centre at full scale").arg(label, when);
+    const QString beforeDetailWords = documentText("%1 in the run of %2, the center at full scale").arg(label, when);
 
     if (baseline.sideBySide)
     {
@@ -1293,7 +1293,7 @@ void writeHistory(ReportMarkup& out, const ReportDocumentContext& context)
     openBlock(out, "history", documentText("Over the runs of this folder"),
               counted(static_cast<qint64>(runs.size()), QT_TRANSLATE_NOOP("ImageIntegrationReport", "%1 run"),
                       QT_TRANSLATE_NOOP("ImageIntegrationReport", "%1 runs, oldest first")),
-              documentText("This run is drawn in colour; a cross is a run that failed or was cancelled."));
+              documentText("This run is drawn in color; a cross is a run that failed or was canceled."));
     out.open("div", {{"class", QStringLiteral("card")}});
 
     out.open("div", {{"class", QStringLiteral("hist3")}});

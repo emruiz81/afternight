@@ -107,9 +107,9 @@ inline CosmeticCorrectionProcessUiElements buildCosmeticCorrectionProcessUi(QWid
     ui.hotPixelsSigmaValue->setMinimumWidth(80);
     ui.hotPixelsSigmaValue->setToolTip(QCoreApplication::translate(
         "CosmeticCorrectionProcess",
-        "How many deviations of the image's noise a pixel must lie above the median of its neighbours - of its own "
-        "filter on a raw colour mosaic - to be repaired. A pixel is repaired only when it stands alone: above "
-        "every neighbour, with the pixels beside it at the noise, so a star is left as it is.",
+        "How many deviations of the image's noise a pixel must lie above the median of its neighbors - of its own "
+        "filter on a raw color mosaic - to be repaired. A pixel is repaired only when it stands alone: above "
+        "every neighbor, with the pixels beside it at the noise, so a star is left as it is.",
         nullptr));
     hotPixelsLayout->addWidget(ui.hotPixelsSigmaValue, 0, 1);
 
@@ -167,9 +167,9 @@ inline CosmeticCorrectionProcessUiElements buildCosmeticCorrectionProcessUi(QWid
     ui.coldPixelsSigmaValue->setMinimumWidth(80);
     ui.coldPixelsSigmaValue->setToolTip(QCoreApplication::translate(
         "CosmeticCorrectionProcess",
-        "How many deviations of the image's noise a pixel must lie below the median of its neighbours - of its own "
-        "filter on a raw colour mosaic - to be repaired. A pixel is repaired only when it stands alone: below "
-        "every neighbour, with the pixels beside it at the noise, so a star is left as it is.",
+        "How many deviations of the image's noise a pixel must lie below the median of its neighbors - of its own "
+        "filter on a raw color mosaic - to be repaired. A pixel is repaired only when it stands alone: below "
+        "every neighbor, with the pixels beside it at the noise, so a star is left as it is.",
         nullptr));
     coldPixelsLayout->addWidget(ui.coldPixelsSigmaValue, 0, 1);
 
@@ -220,7 +220,7 @@ inline CosmeticCorrectionProcessUiElements buildCosmeticCorrectionProcessUi(QWid
     ui.method->setMinimumWidth(80);
     ui.method->setToolTip(QCoreApplication::translate(
         "CosmeticCorrectionProcess",
-        "Sigma measures a pixel against its own neighbours in deviations of the image's noise - a raw colour mosaic's "
+        "Sigma measures a pixel against its own neighbors in deviations of the image's noise - a raw color mosaic's "
         "against its own filter's - and leaves stars alone. Fraction measures it against every pixel of its window by "
         "a fraction of the window's median, as earlier versions did.",
         nullptr));

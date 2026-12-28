@@ -186,7 +186,7 @@ def _serve_panel_request(instance, kind, source_token, output_token, params, vie
                          weights=None):
     """Run one request of the panel the application draws, as the Lite host serves it: a frame of the preview
     (``kind`` "preview") through ``execute_preview()``, an Apply through ``execute()``, over the images the request
-    lent, bound to their tokens by the host. Answers "succeeded", or "cancelled" when the request was cancelled while it
+    lent, bound to their tokens by the host. Answers "succeeded", or "cancelled" when the request was canceled while it
     ran; raises what the extension raised."""
     if instance is None:
         raise RuntimeError("No extension is loaded")

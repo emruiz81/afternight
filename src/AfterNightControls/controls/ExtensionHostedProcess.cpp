@@ -79,7 +79,7 @@ an::Status statusOf(const HostedRequest::Answer& answer)
 {
     if (answer.answered && answer.status == "cancelled")
     {
-        return an::Status::failure(an::ErrorCode::Cancelled, "the extension's run was cancelled");
+        return an::Status::failure(an::ErrorCode::Cancelled, "the extension's run was canceled");
     }
     if (!answer.answered)
     {
@@ -553,7 +553,7 @@ an::Status ExtensionHostedProcess::applyThroughHost(const an::ui::ProcessSource&
     {
         // Cancelled: nothing is committed, and what the run lent goes once the host has answered.
         hosted->withdraw(request);
-        return an::Status::failure(an::ErrorCode::Cancelled, "the Apply was cancelled");
+        return an::Status::failure(an::ErrorCode::Cancelled, "the Apply was canceled");
     }
     if (!answer->succeeded())
     {
@@ -573,7 +573,7 @@ an::Status ExtensionHostedProcess::applyThroughHost(const an::ui::ProcessSource&
     }
     if (scope.stopRequested())
     {
-        return an::Status::failure(an::ErrorCode::Cancelled, "the Apply was cancelled");
+        return an::Status::failure(an::ErrorCode::Cancelled, "the Apply was canceled");
     }
     return destination.replace(std::move(imported->asset));
 }

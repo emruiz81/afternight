@@ -502,7 +502,7 @@ void expectClaheParity(const an::ExecutionContext& execution, PlaneSize size, st
     const Comparison whole = compare(oursCodes, theirs, 1.0e9, 0.0);
     std::cout << "parity | " << kDomain << " | " << label
               << " against the library's whole answer | maxAbs=" << whole.maxAbs << " meanAbs=" << whole.meanAbs
-              << " | reported, not held (half-pixel tile centres)\n";
+              << " | reported, not held (half-pixel tile centers)\n";
 }
 
 TEST(SpatialParityTest, ContrastLimitedEqualizationTablesAgreeWithTheLibraryToACode)

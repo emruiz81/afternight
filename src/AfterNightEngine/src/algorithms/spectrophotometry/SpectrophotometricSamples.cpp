@@ -158,7 +158,7 @@ buildSpectrophotometricSamples(const ExecutionContext& execution, const StarFram
     {
         return measured.status();
     }
-    execution.reportProgress(1u, kStageCount, "assembling the colour samples");
+    execution.reportProgress(1u, kStageCount, "assembling the color samples");
 
     SampleConstructionResult result{};
     result.workingBytes = measured->workingBytes;
@@ -225,7 +225,7 @@ buildSpectrophotometricSamples(const ExecutionContext& execution, const StarFram
         ++result.acceptedCount;
         result.samples.push_back(sample);
     }
-    execution.reportProgress(kStageCount, kStageCount, "colour samples assembled");
+    execution.reportProgress(kStageCount, kStageCount, "color samples assembled");
     return result;
 }
 

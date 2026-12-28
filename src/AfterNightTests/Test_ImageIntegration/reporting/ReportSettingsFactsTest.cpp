@@ -108,10 +108,10 @@ TEST(ReportSettingsFacts, WhatIsStatedOnceForTheRunIsTheExecutionThePlateSolveAn
     ASSERT_EQ(run.settings.size(), 3u);
     EXPECT_EQ(run.settings[0].title, QStringLiteral("Execution"));
     EXPECT_EQ(run.settings[1].title, QStringLiteral("Plate Solve"));
-    EXPECT_EQ(run.settings[2].title, QStringLiteral("Colour Combination"));
+    EXPECT_EQ(run.settings[2].title, QStringLiteral("Color Combination"));
     EXPECT_TRUE(valueOf(run.settings, QStringLiteral("Execution"), QStringLiteral("Parallel CPU Threads"))
                     .startsWith(QStringLiteral("All available (")));
-    EXPECT_EQ(valueOf(run.settings, QStringLiteral("Colour Combination"),
+    EXPECT_EQ(valueOf(run.settings, QStringLiteral("Color Combination"),
                       QStringLiteral("Combine Red, Green and Blue Masters")),
               QStringLiteral("Yes"));
 
@@ -142,12 +142,12 @@ TEST(ReportSettingsFacts, ThePlateSolvesSettingsNameNoPathAndNoKey)
     EXPECT_EQ(valueOf(run.settings, QStringLiteral("Plate Solve"), QStringLiteral("Focal Length (mm)")),
               QStringLiteral("530"));
     // A hint that was not given is not stated as a zero.
-    EXPECT_EQ(rowOf(plateSolve, QStringLiteral("Pixel Size (micrometres)")), nullptr);
+    EXPECT_EQ(rowOf(plateSolve, QStringLiteral("Pixel Size (micrometers)")), nullptr);
 
     // One that was given is stated.
     scenario->manifest.plateSolve.pixelSizeUm = 3.76;
     EXPECT_EQ(valueOf(buildScenarioModel(*scenario).run.settings, QStringLiteral("Plate Solve"),
-                      QStringLiteral("Pixel Size (micrometres)")),
+                      QStringLiteral("Pixel Size (micrometers)")),
               QStringLiteral("3.76"));
 }
 

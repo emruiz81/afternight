@@ -45,11 +45,11 @@ image: ../../assets/images/processes/star-operations/star-reduction.webp
 alt: >-
   The Star Reduction task's column, scrolled to its parameters. At its top the compact readout of the preview: a small
   histogram of three colored curves with spikes, the clipped fractions, and Min, Max, Mean, Median and StdDev, the
-  median at 0.2784. Below it the column's header, the Preview and Preview area boxes ticked and the Processed button,
-  the unticked Enable small star protection box, then Star Reduction Parameters with Reduction method at Star Method, a
+  median at 0.2784. Below it the column's header, the Preview and Preview area boxes checked and the Processed button,
+  the unchecked Enable small star protection box, then Star Reduction Parameters with Reduction method at Star Method, a
   grayed Stretch factor at 0.20, Mode at Strong and Iterations at 2, and Output Options with Reduce stars on target
-  image unticked, Create new star-reduced image ticked with Image id at Auto, Create reduced-stars-only image ticked,
-  Enable reverse stretch unticked and Stars id at Auto. Reset, Close and OK stand in its footer.
+  image unchecked, Create new star-reduced image checked with Image id at Auto, Create reduced-stars-only image checked,
+  Enable reverse stretch unchecked and Stars id at Auto. Reset, Close and OK stand in its footer.
 caption: >-
   Star Reduction on the stretched Carina master against its starless image, with Reduction method at Star Method. The
   readout at the top is counted from the preview, made with the worked example's settings.
@@ -80,10 +80,10 @@ caption: >-
    structure, asks for another.
 4. **Set the strength.** With Star or Lightness, raise **Iterations** for more, or choose **Moderate** or **Soft** in
    **Mode** for less. With Transfer or Halo, lower **Stretch factor** for more.
-5. **Protect the small stars.** If faint stars vanish in the preview, press **Initialise small star protection** and
+5. **Protect the small stars.** If faint stars vanish in the preview, press **Initialize small star protection** and
    keep the task open until the mask opens as a new image. It becomes the image's mask, and **Enable small star
-   protection** is ticked.
-6. **Choose what OK makes.** Leave **Create new star-reduced image** on, or tick **Reduce stars on target image** to
+   protection** is checked.
+6. **Choose what OK makes.** Leave **Create new star-reduced image** on, or check **Reduce stars on target image** to
    replace the image. **Create reduced-stars-only image** adds an image of the stars taken away.
 7. **Check at 100 %.** Zoom the canvas into the stars and the faint nebula, and hold ++space++ over it to compare
    with the target image.
@@ -111,7 +111,7 @@ controls:
     options: ["<--NO IMAGE-->"]
     effect: Chooses the starless version of the target that each sample is reduced against.
     range: It lists the open images other than the target that have its width, height, number of channels and color layout. Their pixel types may differ.
-    enabled: OK and **Initialise small star protection** wait for a choice here. Closing the chosen image returns the box to `<--NO IMAGE-->`.
+    enabled: OK and **Initialize small star protection** wait for a choice here. Closing the chosen image returns the box to `<--NO IMAGE-->`.
     tradeoff: A starless image that is not aligned, or that lost nebula or galaxy detail, reduces that detail as if it were stars.
     scope: The preview, a snapshot and OK, cropped with the target to a preview area. Every frame of a sequence is reduced against this one image, as it is when you press OK.
     persistence: Until the task closes. **Reset** and a finished OK leave it as it is.
@@ -135,10 +135,10 @@ controls:
     note: >-
       Without a usable generator it reports "No configured starless generator is available.", "The selected starless
       generator is no longer registered." or "Could not launch the selected starless generator."
-  - name: Initialise small star protection
+  - name: Initialize small star protection
     kind: button
     default: ""
-    effect: Builds a protection mask from the whole target and starless image, dark on the small stars and light elsewhere. When it is ready it opens as `<target> - star reduced mask`, becomes the target's mask, enabled, not inverted and hidden, and ticks **Enable small star protection**.
+    effect: Builds a protection mask from the whole target and starless image, dark on the small stars and light elsewhere. When it is ready it opens as `<target> - star reduced mask`, becomes the target's mask, enabled, not inverted and hidden, and checks **Enable small star protection**.
     range: The mask does not depend on the method, the strength or the preview area. It averages the channels of each image, spreads each over its own minimum and maximum, takes where the target rises above the starless image, keeps the small structures an 11-pixel median misses, widens them with a cross-shaped dilation, smooths them over 3 by 3 pixels and inverts the result.
     enabled: With a starless image chosen. It is disabled while a mask is built, and does nothing while OK runs.
     tradeoff: It works in the background over the whole image, with no progress shown and no Cancel. It costs more than a reduction, with copies of both images and three 32-bit planes of the image's size. Closing the task before the mask is ready discards it.
@@ -191,7 +191,7 @@ controls:
   - name: Reduce stars on target image
     kind: check
     default: "Off"
-    effect: On, OK replaces the image or the sequence with the reduced one. Ticking it clears **Create new star-reduced image**.
+    effect: On, OK replaces the image or the sequence with the reduced one. Checking it clears **Create new star-reduced image**.
     tradeoff: It changes the target, and only its history gives the image back.
     scope: OK only. The preview and a snapshot never change the target.
     persistence: Until the task closes. **Reset** and a finished OK turn it off.
@@ -199,7 +199,7 @@ controls:
     kind: check
     default: "On"
     effect: On, OK opens the result as a new image, or a new sequence, and leaves the target as it is.
-    range: One of the two outputs is always chosen. Clearing both ticks this one again.
+    range: One of the two outputs is always chosen. Clearing both check marks this one again.
     tradeoff: The new image or sequence takes memory, and a sequence disk space.
     persistence: Until the task closes. **Reset** and a finished OK turn it on.
   - name: Image id
@@ -325,7 +325,7 @@ or 0 where \(s = 1\). With **Enable reverse stretch** it is instead, the ratio h
 - Without a starless image the preview shows the target, and OK is refused with "select a starless image of the
   target to reduce against". One that no longer matches when the run reads it is refused with "the starless image
   does not have the target's size and channels".
-- A raw mosaic is refused with "star reduction has no meaning on an unresolved colour filter array", and the
+- A raw mosaic is refused with "star reduction has no meaning on an unresolved color filter array", and the
   Lightness Method on an image with an alpha channel with "a lightness reduction is defined for monochrome or RGB
   samples".
 - A sample that is not a number, or one outside 0 to 1, does not stop the run: it is read as 0, or as the nearer end.
@@ -367,7 +367,7 @@ caption: >-
 | A general reduction | **Star Method**, **Strong**, 1 iteration, a new image | **Iterations** for more, then **Mode** for less. |
 | Stars are fine, their glow is too strong | **Halo Method**, **Stretch factor** at its default | Lower **Stretch factor** in small steps at 100 %, and compare with **Star Method**. |
 | Bright colored stars lose their color | **Lightness Method**, **Moderate** or **Soft**, 1 iteration | **Mode** toward **Strong** before **Iterations**. |
-| Faint stars vanish | **Initialise small star protection** | Look at the mask itself, then the reduction again. |
+| Faint stars vanish | **Initialize small star protection** | Look at the mask itself, then the reduction again. |
 
 ## When it goes wrong
 
@@ -395,7 +395,7 @@ The starless image is not in the list
 :   **Cause.** The chosen image changed after you chose it.
 :   **Fix.** Choose a matching starless image again.
 
-"star reduction has no meaning on an unresolved colour filter array"
+"star reduction has no meaning on an unresolved color filter array"
 :   **Cause.** The target is a raw mosaic.
 :   **Fix.** Debayer the target and make the starless image from the debayered one.
 
@@ -409,7 +409,7 @@ The protection mask never appears
 
 The reduced-stars image is missing
 :   **Cause.** The option was off, the target is a sequence, or the run was a preview, a snapshot or a stopped one.
-:   **Fix.** Tick **Create reduced-stars-only image** and run OK to its end on a still image.
+:   **Fix.** Check **Create reduced-stars-only image** and run OK to its end on a still image.
 
 ## Related
 
@@ -427,7 +427,7 @@ The reduced-stars image is missing
   itself does not call StarNet2.
 - Star Reduction is a derived work of [StarReduction 2.1](https://cosmicphotons.com/scripts/), a PixInsight script of
   Cosmic Photons by Mike Cranfield that implements Bill Blanshan's methods, Copyright (C) 2023-2026 Mike Cranfield,
-  under the GNU General Public License, version 3, and is distributed under that licence. The four equations of
+  under the GNU General Public License, version 3, and is distributed under that license. The four equations of
   **Reduction method**, the strengths of **Mode**, the iterations, the small star protection mask and the
   reduced-stars image with its reverse stretch are the script's. The handling of invalid pixels, the counted clamp
   and the reverse stretch taken from **Stretch factor** are AfterNight's. **About > About AfterNight** credits it.

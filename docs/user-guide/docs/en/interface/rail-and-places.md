@@ -7,15 +7,15 @@ summary: >-
 # The Rail and Its Places
 
 The [rail](../reference/glossary.md#rail) is the narrow column of icons down the left of the main window. An item at its top is a place - Home, a
-[workspace](../reference/glossary.md#workspace), the Integration hub - and a click shows it in the centre. Under the places, each open [task](../reference/glossary.md#task) has an item of
-its own. At the rail's foot, **Session Console** and **Settings** open over whatever the centre shows.
+[workspace](../reference/glossary.md#workspace), the Integration hub - and a click shows it in the center. Under the places, each open [task](../reference/glossary.md#task) has an item of
+its own. At the rail's foot, **Session Console** and **Settings** open over whatever the center shows.
 
 ```figure
 image: ../assets/images/interface/rail-and-places.webp
 alt: >-
   The main window showing the Histogram Transformation task. Down the left edge, the rail: a house, a picture frame
   and a stack of layers, a short line, then a small square picture of the Carina Nebula with a round mark at its
-  corner, which a bar at the rail's edge marks as shown. At the rail's foot, a terminal and a gear. The centre holds the
+  corner, which a bar at the rail's edge marks as shown. At the rail's foot, a terminal and a gear. The center holds the
   task's page: the preview of the nebula, marked PREVIEW, at the left, and the task's column at the right, with the
   preview's readout at its top and Reset, Close and Apply at its foot.
 caption: >-
@@ -68,7 +68,7 @@ Right-click a task or a workspace, hold the mouse button on it for half a second
 has the keyboard focus.
 
 - A task's menu holds **Show**, **Float as Window** - **Attach** for a task in a window of its own - and **Close**, which
-  is greyed while the task runs.
+  is grayed while the task runs.
 - A workspace's menu holds **New Workspace**, **Rename...**, **Move to New Window**, **Group All Images**, **Split All
   Images**, **Fit All Images to Window**, **Lock Layout** and **Close Workspace**, which Workspaces describes.
 
@@ -86,12 +86,12 @@ the keyboard focus; the place shown is always in view.
 
 Drag a task's item past the edge of the main window: the task floats in a window of its own under the pointer, which
 follows it until you release the button. Released inside the main window, the drag changes nothing, and ++esc++
-cancels it. Drag a floating task's window back over the rail or the centre to attach it: that zone lights up and the
+cancels it. Drag a floating task's window back over the rail or the center to attach it: that zone lights up and the
 rail marks where the task goes.
 
 ### Use the keyboard
 
-++f6++ moves the keyboard focus to the next region - the rail, the centre, the column - and ++shift+f6++ back. In the
+++f6++ moves the keyboard focus to the next region - the rail, the center, the column - and ++shift+f6++ back. In the
 rail, ++up++ and ++down++ move between items, ++home++ and ++end++ to the first and the last, ++enter++ or ++space++
 shows the item, and the menu key opens its menu. Moving onto a hidden task scrolls it into view.
 
@@ -143,7 +143,7 @@ A task's item carries a red cross
 :   **Cause.** Its run failed while another place was shown.
 :   **Fix.** Click the item to show the task, and read its message and the Session Console.
 
-A task's **Close** is greyed
+A task's **Close** is grayed
 :   **Cause.** The task is still running.
 :   **Fix.** Wait for the run to end; the item's ring shows how far it is.
 

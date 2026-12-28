@@ -43,7 +43,7 @@ PresentationCase bounded(PresentationCase made, double absolute, std::string not
 }
 
 const std::string kSignedOffset =
-    "the record shows a signed sample shifted by half its range, so zero is mid-grey; the presentation converts "
+    "the record shows a signed sample shifted by half its range, so zero is mid-gray; the presentation converts "
     "it as the engine converts every signed sample, so a negative one is below the black point";
 const std::string kInfinity =
     "the record clamps a positive infinity to white; the presentation treats every non-finite sample as invalid "

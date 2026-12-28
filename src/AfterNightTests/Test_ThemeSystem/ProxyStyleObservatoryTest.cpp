@@ -293,7 +293,7 @@ TEST(ProxyStyleObservatory, PushButtonStatesLayerTheStateColour)
                     [&](QPainter& p) { scope.style()->drawControl(QStyle::CE_PushButton, &disabled, &p, &primary); }),
             QStringLiteral("Apply"));
         EXPECT_NEAR(label.opacity, kDisabled, 0.01) << "a disabled button's text is painted at its opacity";
-        expectColour(label.colour, c.textOnAccent, "a disabled button keeps its text colour", 0);
+        expectColour(label.colour, c.textOnAccent, "a disabled button keeps its text color", 0);
     });
 }
 
@@ -930,7 +930,7 @@ TEST(ProxyStyleObservatory, TabCloseButtonIsACrossOverTheStateColour)
             expectColour(rest.at(1.5, 8.0), bg, "no ground at rest");
             const RenderedPicture hovered = paintClose(QStyle::State_Enabled | QStyle::State_MouseOver, ratio);
             expectColour(hovered.at(8.0, 8.0), c.textPrimary, "the cross under the pointer", 40);
-            expectColour(hovered.at(1.5, 8.0), layered(c.stateLayer, kHover, bg), "the state colour");
+            expectColour(hovered.at(1.5, 8.0), layered(c.stateLayer, kHover, bg), "the state color");
         }
         const RenderedPicture enabled = paintClose(QStyle::State_Enabled, 1.0);
         const RenderedPicture disabled = paintClose(QStyle::State_None, 1.0);

@@ -1,5 +1,5 @@
 name: Bug report
-description: Something AfterNight does wrong - a crash, a wrong result, a failure, or behaviour the user guide contradicts.
+description: Something AfterNight does wrong - a crash, a wrong result, a failure, or behavior the user guide contradicts.
 labels: [bug]
 body:
   - type: markdown

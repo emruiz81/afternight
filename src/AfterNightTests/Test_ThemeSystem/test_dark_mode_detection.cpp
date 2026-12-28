@@ -175,7 +175,7 @@ TEST(ThemeSystemDarkModeDetection, FollowSystemReadsTheSystemsSchemeNotTheApplic
     if (const Qt::ColorScheme stated = hints->colorScheme(); stated != Qt::ColorScheme::Light)
     {
         hints->setColorScheme(Qt::ColorScheme::Unknown);
-        GTEST_SKIP() << "the platform takes no colour scheme it is asked for; it states " << static_cast<int>(stated);
+        GTEST_SKIP() << "the platform takes no color scheme it is asked for; it states " << static_cast<int>(stated);
     }
     // The palette the style fills from the dark tokens, as Night or a dark theme leaves it.
     QPalette dark = palette;

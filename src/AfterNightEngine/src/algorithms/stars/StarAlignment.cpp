@@ -305,7 +305,7 @@ struct FitSummary
     }
     if (request.maximumTriangles == 0u || request.maximumTriangles > kMaximumTriangles)
     {
-        return rangeFailure(operation, "the triangle catalogue is bounded at one hundred thousand entries",
+        return rangeFailure(operation, "the triangle catalog is bounded at one hundred thousand entries",
                             "request.maximumTriangles", request.maximumTriangles, kMaximumTriangles);
     }
     if (!std::isfinite(request.minimumTriangleSide) || request.minimumTriangleSide <= 0.0)
@@ -337,7 +337,7 @@ struct FitSummary
     }
     if (request.maximumTriangleNeighbours == 0u || request.maximumTriangleNeighbours > kMaximumTriangleNeighbours)
     {
-        return rangeFailure(operation, "at most sixteen triangle neighbours may vote",
+        return rangeFailure(operation, "at most sixteen triangle neighbors may vote",
                             "request.maximumTriangleNeighbours", request.maximumTriangleNeighbours,
                             kMaximumTriangleNeighbours);
     }

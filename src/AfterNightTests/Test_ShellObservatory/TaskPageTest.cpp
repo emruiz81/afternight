@@ -746,7 +746,7 @@ TEST_F(TaskPage, EveryTaskHeaderShowsTheTasksIcon)
             }
         }
         EXPECT_GT(drawn, 4) << "the process's glyph is drawn on the tile";
-        EXPECT_LT(drawn, static_cast<int>(glyph * glyph) / 2) << "the glyph's shape, not a square of its colour";
+        EXPECT_LT(drawn, static_cast<int>(glyph * glyph) / 2) << "the glyph's shape, not a square of its color";
     });
     EXPECT_GE(opened, 67) << "every task the registry offers as a page";
     EXPECT_GE(glyphs, 6) << "the full pages and the combinations that choose their images show the glyph";
@@ -1509,7 +1509,7 @@ TEST_F(TaskPage, TheTargetTheChannelAndThePreviewAreChosenOnThePage)
     EXPECT_EQ(page->header()->targetName(), QStringLiteral("target-colour"));
 
     // A colour image offers its channels; the one chosen is the one a run is confined to.
-    EXPECT_GT(channel->count(), 1) << "a colour target offers one choice";
+    EXPECT_GT(channel->count(), 1) << "a color target offers one choice";
     const int red = channel->findText(QStringLiteral("Red"));
     ASSERT_GE(red, 0) << "the channel's choices name no Red";
     channel->setCurrentIndex(red);

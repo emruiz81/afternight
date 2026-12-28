@@ -240,11 +240,11 @@ controls:
 
 ## When it goes wrong
 
-**FITS Header** is greyed in the menu
+**FITS Header** is grayed in the menu
 :   **Cause.** The image carries no FITS card, or an edit held it while the view refreshed its entries.
 :   **Fix.** Wait for the edit to finish, or open the image from a FITS or XISF file.
 
-**EXIF Viewer** is greyed in the menu
+**EXIF Viewer** is grayed in the menu
 :   **Cause.** The image carries no EXIF field the window shows: none, only hidden ones, or a raw format whose EXIF
     AfterNight does not read.
 :   **Fix.** Open the camera's own JPEG, TIFF or raw file, in a format the window reads.

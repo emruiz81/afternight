@@ -781,8 +781,8 @@ struct AnnotateImageControl::Impl
                 impl.catalogBusy = false;
                 if (!found.hasValue())
                 {
-                    LOG_WARNING("Annotate Image: the catalogues could not be read: {}", found.status().message());
-                    impl.showProblem(translated("The catalogues could not be read: %1")
+                    LOG_WARNING("Annotate Image: the catalogs could not be read: {}", found.status().message());
+                    impl.showProblem(translated("The catalogs could not be read: %1")
                                          .arg(QString::fromUtf8(found.status().message())));
                     impl.refreshBusy();
                     return;
@@ -1204,7 +1204,7 @@ struct AnnotateImageControl::Impl
             parts << (named == 1 ? translated("1 object") : translated("%1 objects").arg(named));
             if (labelled < named)
             {
-                parts << translated("%1 labelled").arg(labelled);
+                parts << translated("%1 labeled").arg(labelled);
             }
             if (markedOnly > 0)
             {
@@ -1463,7 +1463,7 @@ struct AnnotateImageControl::Impl
             changed(Change::Scene);
         });
         contentLayout->addLayout(detailRow);
-        detailNote = new QLabel(translated("Custom: the catalogues and limits below are your own."),
+        detailNote = new QLabel(translated("Custom: the catalogs and limits below are your own."),
                                 contentSection->contentWidget());
         detailNote->setProperty("anStatusTone", QStringLiteral("secondary"));
         detailNote->setWordWrap(true);
@@ -1595,9 +1595,9 @@ struct AnnotateImageControl::Impl
         textForm->addRow(translated("Weight"), weightRow);
         labelColors = comboBox<bool>(
             text, "annotateLabelColors",
-            {{translated("Each object's colour"), true}, {translated("The text colour"), false}},
+            {{translated("Each object's color"), true}, {translated("The text color"), false}},
             [this](bool value) { settings.style.labelsInObjectColor = value; }, Change::Drawing);
-        textForm->addRow(translated("Colour"), labelColors);
+        textForm->addRow(translated("Color"), labelColors);
         backing = comboBox<AnnotationLabelBacking>(
             text, "annotateBacking",
             {{translated("Halo"), AnnotationLabelBacking::Halo},
@@ -1655,7 +1655,7 @@ struct AnnotateImageControl::Impl
         linesLayout->addWidget(lineWidth);
         linesLayout->addWidget(lineOpacity);
         fill = checkBox(
-            translated("Fill objects with their colour"), lines, "annotateFill",
+            translated("Fill objects with their color"), lines, "annotateFill",
             [this](bool on) {
                 settings.style.fillObjects = on;
                 fillOpacity->setEnabled(on && settings.style.marker == AnnotationMarker::Outline);
@@ -1675,7 +1675,7 @@ struct AnnotateImageControl::Impl
         lineHalo = checkBox(
             translated("Dark edge behind lines"), lines, "annotateLineHalo",
             [this](bool on) { settings.style.lineHalo = on; }, Change::Drawing);
-        lineHalo->setToolTip(translated("A soft edge in the halo colour behind every line, so it reads over a bright "
+        lineHalo->setToolTip(translated("A soft edge in the halo color behind every line, so it reads over a bright "
                                         "part of the image"));
         leaders = checkBox(
             translated("Leader lines for crowded labels"), lines, "annotateLeaders",
@@ -1690,7 +1690,7 @@ struct AnnotateImageControl::Impl
         linesSection->setExpanded(true);
         styleLayout->addWidget(linesSection);
 
-        colorsSection = new AnCollapsibleSection(translated("Colours"), look);
+        colorsSection = new AnCollapsibleSection(translated("Colors"), look);
         colorsSection->setObjectName(QStringLiteral("annotateColorsSection"));
         auto* colorsGrid = new QGridLayout();
         colorsGrid->setHorizontalSpacing(tokenSet.spacing.sm);
@@ -1722,7 +1722,7 @@ struct AnnotateImageControl::Impl
                 auto* dialog = new QColorDialog(settings.style.colors.*role.member, window);
                 dialog->setAttribute(Qt::WA_DeleteOnClose);
                 dialog->setOption(QColorDialog::ShowAlphaChannel, true);
-                dialog->setWindowTitle(translated("%1 colour").arg(translated(role.name)));
+                dialog->setWindowTitle(translated("%1 color").arg(translated(role.name)));
                 QObject::connect(dialog, &QColorDialog::colorSelected, window,
                                  [this, role](const QColor& color) { setColor(role.member, color); });
                 dialog->open();
@@ -1813,7 +1813,7 @@ struct AnnotateImageControl::Impl
         layoutColumn->addWidget(panelSection);
 
         // The catalogues and limits a level of detail sets.
-        auto* limitsSection = new AnCollapsibleSection(translated("Catalogues and Limits"), column);
+        auto* limitsSection = new AnCollapsibleSection(translated("Catalogs and Limits"), column);
         limitsSection->setObjectName(QStringLiteral("annotateLimitsSection"));
         QWidget* limits = limitsSection->contentWidget();
         auto* limitsLayout = new QVBoxLayout();
@@ -1942,7 +1942,7 @@ struct AnnotateImageControl::Impl
              {translated("Every star, by number when unnamed"), AnnotationStarNaming::CatalogueNumbers}},
             [this](AnnotationStarNaming value) { settings.content.stars.naming = value; }, Change::Scene);
         starNaming->setToolTip(translated("Designations are Bayer letters and Flamsteed numbers, such as α Ori and 61 "
-                                          "Cyg; a star with neither is named by its catalogue number, such as HIP "
+                                          "Cyg; a star with neither is named by its catalog number, such as HIP "
                                           "27989"));
         limitsForm->addRow(translated("Star labels"), starNaming);
         markUnnamed = checkBox(
@@ -2096,7 +2096,7 @@ AnnotateImageControl::AnnotateImageControl(ImageViewControl* viewControl, QWidge
     auto* reset = new QPushButton(translated("Reset"), this);
     reset->setObjectName(QStringLiteral("annotateReset"));
     reset->setProperty("anProcessButtonRole", QStringLiteral("secondary"));
-    reset->setToolTip(translated("Go back to the default choices; the credit and your own colours are kept"));
+    reset->setToolTip(translated("Go back to the default choices; the credit and your own colors are kept"));
     buttons->addWidget(reset);
     buttons->addStretch(1);
     impl.openButton = new QPushButton(translated("Open as Image"), this);

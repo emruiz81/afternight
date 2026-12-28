@@ -192,7 +192,7 @@ private:
     if (encodingError != ColorEncodingError::None)
     {
         return parameterFailure(kPlanOperation, ErrorCode::InvalidArgument,
-                                "the lightness encoding is not a complete colour description",
+                                "the lightness encoding is not a complete color description",
                                 "request.lightnessEncoding");
     }
     const std::optional<NumericDomain> encodingDomain = numericDomainOfEncoding(request.lightnessEncoding);
@@ -1191,7 +1191,7 @@ Result<StarReductionPlan> planStarReduction(const ImageDescriptor& target, const
     if (target.isMosaiced())
     {
         return failure(kPlanOperation, ErrorCode::Unsupported,
-                       "star reduction has no meaning on an unresolved colour filter array");
+                       "star reduction has no meaning on an unresolved color filter array");
     }
     if (!supportedSchema(target.channelSchema()))
     {

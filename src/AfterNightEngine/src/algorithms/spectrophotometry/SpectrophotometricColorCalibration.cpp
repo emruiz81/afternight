@@ -128,7 +128,7 @@ constexpr std::uint32_t kGreenChannel = 1u;
     if (!request.allowNarrowbandInput && isNarrowbandFilterName(request.filterName))
     {
         return failure(ErrorCode::Unsupported,
-                       "a narrowband frame has no broadband colour to calibrate unless the request admits it",
+                       "a narrowband frame has no broadband color to calibrate unless the request admits it",
                        kPlanOperation);
     }
     return Status::success();
@@ -168,7 +168,7 @@ constexpr std::uint32_t kGreenChannel = 1u;
     if (sampleType != SampleType::Float32 && sampleType != SampleType::Float64)
     {
         return failure(ErrorCode::Unsupported,
-                       "a colour calibration writes a floating frame; an integer frame converts first", operation);
+                       "a color calibration writes a floating frame; an integer frame converts first", operation);
     }
     if (destination == nullptr || destinationBytes < frame.layout().totalBytes())
     {
@@ -454,7 +454,7 @@ calibrateSpectrophotometricColor(const ExecutionContext& execution, const Spectr
         return failure(ErrorCode::EmptySelection, "the preflight matched no source to a catalog record",
                        kCalibrateOperation);
     }
-    execution.reportProgress(3u, kStages, "predicting the matched stars' catalog colours");
+    execution.reportProgress(3u, kStages, "predicting the matched stars' catalog colors");
 
     Result<MatchedColorPrediction> prediction =
         predictMatchedCatalogColors(execution, plan.response, catalog, result.preflight.matches);
@@ -498,7 +498,7 @@ calibrateSpectrophotometricColor(const ExecutionContext& execution, const Spectr
     }
     execution.reportProgress(7u, kStages, "assembling the calibration report");
     result.applied = std::move(*applied);
-    execution.reportProgress(kStages, kStages, "spectrophotometric colour calibration complete");
+    execution.reportProgress(kStages, kStages, "spectrophotometric color calibration complete");
     return result;
 }
 

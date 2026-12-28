@@ -291,7 +291,7 @@ caption: >-
 :   **Fix.** Choose **No**, and open the file again as a mosaic. Choose **Yes** with a named pattern only when you know
     that the samples are a mosaic.
 
-"Error running Debayer" with "the image states no colour filter array to demosaic under"
+"Error running Debayer" with "the image states no color filter array to demosaic under"
 :   **Cause.** **From metadata** was chosen for an image that states no filter array.
 :   **Fix.** Choose the camera's pattern by name.
 
@@ -332,7 +332,7 @@ The new sequence is not in any folder
   and AMaZE), Ingo Weyrich (the tiled AMaZE, RCD, AHD, VNG4, the Markesteijn adaptation and the faster LMMSE), Gabor
   Horvath (LMMSE and the border fill), Jacques Desmis (the LMMSE adaptation), Luis Sanz Rodriguez (RCD) and Frank
   Markesteijn (the X-Trans method), under the GNU General Public License, version 3 or any later version. AfterNight's
-  adaptation is distributed under that licence. The tiling, the white level, the validity of the result and the
+  adaptation is distributed under that license. The tiling, the white level, the validity of the result and the
   cancellation are AfterNight's.
 - Luis Sanz Rodriguez, [RCD Demosaicing](https://github.com/LuisSR/RCD-Demosaicing), release 2.3, for ratio-corrected
   demosaicing.

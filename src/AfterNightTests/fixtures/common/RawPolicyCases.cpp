@@ -102,7 +102,7 @@ constexpr const char* kMosaicNote =
 
 /// Why every full-colour record differs from a correct open.
 constexpr const char* kInterleavedReason =
-    "the record holds a full-colour frame's interleaved samples written across its three planes, each held at 65534 "
+    "the record holds a full-color frame's interleaved samples written across its three planes, each held at 65534 "
     "or below, so every plane holds the wrong samples; written that way, the engine's planes are the record "
     "exactly";
 
@@ -126,7 +126,7 @@ void classify(RawPolicyCase& item, bool mosaic)
     {
         item.classification = ExpectationClass::Accepted;
         item.acceptedReason = "the record's automatic balance applies a mosaic's daylight gains, where the step "
-                              "measures the mosaic's grey world";
+                              "measures the mosaic's gray world";
         item.differing = 576u;
         item.acceptedBound = 3997.0;
         item.note = "every sample a measured gain moves; the bound is the largest such move over these codes";
@@ -144,7 +144,7 @@ void classify(RawPolicyCase& item, bool mosaic)
     item.acceptedReason = kInterleavedReason;
     if (item.policy.autoRotate)
     {
-        item.acceptedReason += "; and the record holds a full-colour frame unturned, whatever its options asked";
+        item.acceptedReason += "; and the record holds a full-color frame unturned, whatever its options asked";
         item.note = "the record is the engine's unturned answer written the record's way; the turned answer has "
                     "another shape, so no sample count applies";
         return;

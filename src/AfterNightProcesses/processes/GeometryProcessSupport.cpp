@@ -896,7 +896,7 @@ an::Result<an::consumer::ImageAsset> transformImage(const an::ui::ExecutionScope
                     described = an::ImageDescriptor::create(grey);
                     if (!described.has_value())
                     {
-                        return refusal(an::ErrorCode::IncompatibleArguments, "the mosaic cannot be read as grey");
+                        return refusal(an::ErrorCode::IncompatibleArguments, "the mosaic cannot be read as gray");
                     }
                 }
                 const an::Result<an::GeometryPlan> plan = planGeometryStep(*described, step);

@@ -1,145 +1,145 @@
 # Media Provenance
 
-Where every file of the guide that is not a page comes from, under which licence, and how to update it. The pictures
+Where every file of the guide that is not a page comes from, under which license, and how to update it. The pictures
 of the application's windows are listed under [Captured windows](#captured-windows), by the group of their pages.
 Every other file - the logo, the fonts, the scripts the pages load and the inline diagrams - is listed first, by its
-path under `docs/en/`, with its source, its licence, the day it was added, its SHA-256 and how to update it.
+path under `docs/en/`, with its source, its license, the day it was added, its SHA-256 and how to update it.
 
 A file is listed here in the change that adds it. No third-party astrophotography image, capture of another
-application or downloaded media is added unless its licence allows it to be distributed in the repository and the
+application or downloaded media is added unless its license allows it to be distributed in the repository and the
 installers.
 
 ## Other files
 
 `assets/images/interface/logo.png`
 :   **Source.** A copy of repository icon `icons/afternight_icon_128x128_blue.png`
-:   **Licence.** Project asset, distributed with AfterNight under the repository license
+:   **License.** Project asset, distributed with AfterNight under the repository license
 :   **Added** 2026-06-10. **SHA-256** `5c585d19978c1bd3408fd2266e014107369caa569f128dcc63232f2ba3296b18`.
 :   **To update.** Copy the matching repository icon again when the application icon changes. Every page loads the logo and the header draws it 30 px wide, so it is the 128 px icon and not a larger one.
 
 `assets/images/interface/favicon.png`
 :   **Source.** Derived from repository icon `icons/afternight_icon_128x128_blue.png`
-:   **Licence.** Project asset, distributed with AfterNight under the repository license
+:   **License.** Project asset, distributed with AfterNight under the repository license
 :   **Added** 2026-06-10. **SHA-256** `5c585d19978c1bd3408fd2266e014107369caa569f128dcc63232f2ba3296b18`.
 :   **To update.** Regenerate from the matching repository icon when the application icon changes.
 
 `assets/javascripts/mermaid/mermaid.min.js`
 :   **Source.** Mermaid npm package `mermaid@11.16.0`, `dist/mermaid.min.js` from `https://registry.npmjs.org/mermaid/-/mermaid-11.16.0.tgz`
-:   **Licence.** MIT; local license copy at `assets/javascripts/mermaid/LICENSE-MIT`
+:   **License.** MIT; local license copy at `assets/javascripts/mermaid/LICENSE-MIT`
 :   **Added** 2026-07-20. **SHA-256** `74d7c46dabca328c2294733910a8aa1ed0c37451776e8d5295da38a2b758fb9b`.
 :   **To update.** Run `npm pack mermaid@11.16.0 --pack-destination <temp>`, extract `package/dist/mermaid.min.js`, copy it to this path, check the package's integrity `sha512-Zvm3kbstgdpvIJPPItlL7fppIZ3kibvc1oZIGxdvk9t6UFz6flv+Jw7FtRGKwfcI8OckmH04LqG6LlS6X4B1pA==`, then rerun the diagram browser validator.
 
 `assets/javascripts/mermaid/LICENSE-MIT`
 :   **Source.** Mermaid npm package `mermaid@11.16.0`, `LICENSE` from `https://registry.npmjs.org/mermaid/-/mermaid-11.16.0.tgz`
-:   **Licence.** MIT
+:   **License.** MIT
 :   **Added** 2026-07-20. **SHA-256** `ec9fb67dcb25eccc416ed56e1aab819222c805a2a4bfe4cb19e7556bf2ffde80`.
 :   **To update.** Copy from the same Mermaid package tarball used for `mermaid.min.js` whenever the runtime is updated.
 
 `assets/javascripts/mermaid/mermaid-init.js`
 :   **Source.** AfterNight documentation maintainers; local file-mode renderer for the vendored Mermaid runtime
-:   **Licence.** Project asset, distributed with AfterNight under the repository license
+:   **License.** Project asset, distributed with AfterNight under the repository license
 :   **Added** 2026-11-09. **SHA-256** `8031e6edf5fc3af55c780d41f4a3870549ec4650e7f99278faf61d2faf8341ff`.
 :   **To update.** Keep strict Mermaid security, explicit-node rendering, the colors taken from the theme's tokens and the redraw on a theme change; rerun the strict build and `node build/scripts/render_user_guide.cjs --offline` in Chromium and Firefox.
 
 `assets/javascripts/mathjax/tex-mml-chtml.js`
 :   **Source.** MathJax npm package `mathjax@4.1.2`, `tex-mml-chtml.js` from `https://registry.npmjs.org/mathjax/-/mathjax-4.1.2.tgz`
-:   **Licence.** Apache-2.0; local license copy at `assets/javascripts/mathjax/LICENSE-Apache-2.0.txt`, upstream license at `https://github.com/mathjax/MathJax/blob/master/LICENSE`
+:   **License.** Apache-2.0; local license copy at `assets/javascripts/mathjax/LICENSE-Apache-2.0.txt`, upstream license at `https://github.com/mathjax/MathJax/blob/master/LICENSE`
 :   **Added** 2026-06-10. **SHA-256** `74f577e646a82ead6b83e25b61ff29d644eb65a9b0318f9723069650fc2ab695`.
 :   **To update.** Run `npm pack mathjax@4.1.2 --pack-destination <temp>`, extract `package/tex-mml-chtml.js`, copy it to this path, then run `Get-FileHash -Algorithm SHA256 docs/user-guide/docs/en/assets/javascripts/mathjax/tex-mml-chtml.js`.
 
 `assets/javascripts/mathjax/LICENSE-Apache-2.0.txt`
 :   **Source.** MathJax npm package `mathjax@4.1.2`, `LICENSE` from `https://registry.npmjs.org/mathjax/-/mathjax-4.1.2.tgz`
-:   **Licence.** Apache-2.0
+:   **License.** Apache-2.0
 :   **Added** 2026-06-10. **SHA-256** `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`.
 :   **To update.** Copy from the same MathJax package tarball used for `tex-mml-chtml.js` whenever the runtime is updated.
 
 `assets/javascripts/mathjax/mathjax-config.js`
 :   **Source.** AfterNight documentation maintainers; the MathJax configuration `mkdocs.yml` loads before `tex-mml-chtml.js`
-:   **Licence.** Project asset, distributed with AfterNight under the repository license
+:   **License.** Project asset, distributed with AfterNight under the repository license
 :   **Added** 2026-11-09. **SHA-256** `6297dd82a30a902a28bd726e0350b909b01a1ee1c196612698bbfd8e5f7cf35f`.
 :   **To update.** Keep the font path on the vendored fonts, enrichment off and assistive MathML on; rerun the strict build and `node build/scripts/render_user_guide.cjs --offline` on the pages with math.
 
 `assets/javascripts/mathjax/a11y/assistive-mml.js`
 :   **Source.** MathJax npm package `mathjax@4.1.2`, `a11y/assistive-mml.js` from `https://registry.npmjs.org/mathjax/-/mathjax-4.1.2.tgz`; loaded because the configuration turns assistive MathML on
-:   **Licence.** Apache-2.0; local license copy at `assets/javascripts/mathjax/LICENSE-Apache-2.0.txt`
+:   **License.** Apache-2.0; local license copy at `assets/javascripts/mathjax/LICENSE-Apache-2.0.txt`
 :   **Added** 2026-11-09. **SHA-256** `6acc217aa1c8f923a75c8708a6f6fad5a2c4f6d7854924f4be5a1c59f195fad8`.
 :   **To update.** Copy from the same MathJax package tarball used for `tex-mml-chtml.js` whenever the runtime is updated.
 
 `assets/javascripts/mathjax/fonts/mathjax-newcm-font/chtml/` (105 `woff2/*.woff2` web fonts and 40 `dynamic/*.js` font-data files, 2.17 MB)
 :   **Source.** MathJax npm package `@mathjax/mathjax-newcm-font@4.1.2`, `chtml/` from `https://registry.npmjs.org/@mathjax/mathjax-newcm-font/-/mathjax-newcm-font-4.1.2.tgz`, copied unchanged; the web fonts are MathJax's subsets of the New Computer Modern fonts by Antonis Tsolomitis
-:   **Licence.** The package declares Apache-2.0 (local copy at `assets/javascripts/mathjax/fonts/mathjax-newcm-font/LICENSE-Apache-2.0.txt`); the glyphs are "(C) 2019-2021 Antonis Tsolomitis", released under the GUST Font License, as each web font's copyright record states (local copy at `assets/javascripts/mathjax/fonts/mathjax-newcm-font/GUST-FONT-LICENSE.txt`)
+:   **License.** The package declares Apache-2.0 (local copy at `assets/javascripts/mathjax/fonts/mathjax-newcm-font/LICENSE-Apache-2.0.txt`); the glyphs are "(C) 2019-2021 Antonis Tsolomitis", released under the GUST Font License, as each web font's copyright record states (local copy at `assets/javascripts/mathjax/fonts/mathjax-newcm-font/GUST-FONT-LICENSE.txt`)
 :   **Added** 2026-11-09. **SHA-256** `Not recorded per file; the package integrity is `sha512-lZHMjNP2XbABHA3kVn40rbse5ERUeMEmrGH03qLkCwxq4/5Z/eNLr0akw1MmQcqTwCbvkx1BFcmJ7RCfbRlw3Q==``.
 :   **To update.** Update with `tex-mml-chtml.js`, to the font package version its MathJax version names: run `npm pack @mathjax/mathjax-newcm-font@<version> --pack-destination <temp>`, check the package's integrity, replace this folder with the package's `chtml/` unchanged, then rerun the strict build and `node build/scripts/render_user_guide.cjs --offline` in Chromium and Firefox.
 
 `assets/javascripts/mathjax/fonts/mathjax-newcm-font/LICENSE-Apache-2.0.txt`
 :   **Source.** The Apache-2.0 text of the MathJax npm package `mathjax@4.1.2` (`LICENSE`); the font package declares Apache-2.0 and ships no license file
-:   **Licence.** Apache-2.0
+:   **License.** Apache-2.0
 :   **Added** 2026-11-09. **SHA-256** `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`.
 :   **To update.** Copy from the MathJax package tarball whenever the fonts are updated.
 
 `assets/javascripts/mathjax/fonts/mathjax-newcm-font/GUST-FONT-LICENSE.txt`
 :   **Source.** GUST Font License version 1.0, from `https://tug.org/fonts/licenses/GUST-FONT-LICENSE.txt`, the license the New Computer Modern glyphs name
-:   **Licence.** GUST Font License (LaTeX Project Public License 1.3c or later)
+:   **License.** GUST Font License (LaTeX Project Public License 1.3c or later)
 :   **Added** 2026-11-09. **SHA-256** `49ea6cb9257bbee0a3979c48a774cd221550ac1c20c95549efe45fc99cc18050`.
 :   **To update.** Fetch again whenever the fonts are updated, and check the license each web font's copyright record names.
 
 `assets/guide/fonts/inter-latin-wght-normal.woff2` (theme: `docs/user-guide/theme/`)
 :   **Source.** Fontsource npm package `@fontsource-variable/inter@5.3.0`, `files/inter-latin-wght-normal.woff2` from `https://registry.npmjs.org/@fontsource-variable/inter/-/inter-5.3.0.tgz`; the Inter typeface, variable in weight, Latin subset; the same file as the website's
-:   **Licence.** SIL Open Font License 1.1; local license copy at `assets/guide/fonts/LICENSE-inter.txt`
+:   **License.** SIL Open Font License 1.1; local license copy at `assets/guide/fonts/LICENSE-inter.txt`
 :   **Added** 2026-11-09. **SHA-256** `3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62`.
 :   **To update.** Run `npm pack @fontsource-variable/inter@<version> --pack-destination <temp>`, check the package's integrity (5.3.0: `sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA==`), copy `package/files/inter-latin-wght-normal.woff2` unchanged, keep the website's copy the same, then rerun the strict build and `node build/scripts/render_user_guide.cjs --offline` in Chromium and Firefox.
 
 `assets/guide/fonts/inter-latin-wght-italic.woff2` (theme: `docs/user-guide/theme/`)
 :   **Source.** Fontsource npm package `@fontsource-variable/inter@5.3.0`, `files/inter-latin-wght-italic.woff2` from `https://registry.npmjs.org/@fontsource-variable/inter/-/inter-5.3.0.tgz`; the Inter typeface, variable in weight, Latin subset; the same file as the website's
-:   **Licence.** SIL Open Font License 1.1; local license copy at `assets/guide/fonts/LICENSE-inter.txt`
+:   **License.** SIL Open Font License 1.1; local license copy at `assets/guide/fonts/LICENSE-inter.txt`
 :   **Added** 2026-11-09. **SHA-256** `7291b5970da2237441273c03b424a504b70b18f09791473fab99687dcc314720`.
 :   **To update.** Run `npm pack @fontsource-variable/inter@<version> --pack-destination <temp>`, check the package's integrity (5.3.0: `sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA==`), copy `package/files/inter-latin-wght-italic.woff2` unchanged, keep the website's copy the same, then rerun the strict build and `node build/scripts/render_user_guide.cjs --offline` in Chromium and Firefox.
 
 `assets/guide/fonts/sora-latin-wght-normal.woff2` (theme: `docs/user-guide/theme/`)
 :   **Source.** Fontsource npm package `@fontsource-variable/sora@5.3.0`, `files/sora-latin-wght-normal.woff2` from `https://registry.npmjs.org/@fontsource-variable/sora/-/sora-5.3.0.tgz`; the Sora typeface, variable in weight, Latin subset; the same file as the website's
-:   **Licence.** SIL Open Font License 1.1; local license copy at `assets/guide/fonts/LICENSE-sora.txt`
+:   **License.** SIL Open Font License 1.1; local license copy at `assets/guide/fonts/LICENSE-sora.txt`
 :   **Added** 2026-11-09. **SHA-256** `fa26406eeda9a3c6ec3d9ea8813c3045d6dc755e30c716d5c094e8ef43be5a7f`.
 :   **To update.** Run `npm pack @fontsource-variable/sora@<version> --pack-destination <temp>`, check the package's integrity (5.3.0: `sha512-h8kHta4Z8SkfUGeI82TUy1n3rbrKpBRGwuk4t4qCwto5oEHxlbOFD2yGP+Df5fbmTXwKGn+o667vYp0E4K8Whw==`), copy `package/files/sora-latin-wght-normal.woff2` unchanged, keep the website's copy the same, then rerun the strict build and `node build/scripts/render_user_guide.cjs --offline` in Chromium and Firefox.
 
 `assets/guide/fonts/jetbrains-mono-latin-wght-normal.woff2` (theme: `docs/user-guide/theme/`)
 :   **Source.** Fontsource npm package `@fontsource-variable/jetbrains-mono@5.3.0`, `files/jetbrains-mono-latin-wght-normal.woff2` from `https://registry.npmjs.org/@fontsource-variable/jetbrains-mono/-/jetbrains-mono-5.3.0.tgz`; the JetBrains Mono typeface, variable in weight, Latin subset; the same file as the website's
-:   **Licence.** SIL Open Font License 1.1; local license copy at `assets/guide/fonts/LICENSE-jetbrains-mono.txt`
+:   **License.** SIL Open Font License 1.1; local license copy at `assets/guide/fonts/LICENSE-jetbrains-mono.txt`
 :   **Added** 2026-11-09. **SHA-256** `18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e`.
 :   **To update.** Run `npm pack @fontsource-variable/jetbrains-mono@<version> --pack-destination <temp>`, check the package's integrity (5.3.0: `sha512-F32xpS2NsGYoQi2ADSkKTgpJj7ozajsGgDJ8woTnqjmIB+dxDIqImjl4pXZVEExu8UFZ2ndhmX18EBS/hdz3Lw==`), copy `package/files/jetbrains-mono-latin-wght-normal.woff2` unchanged, keep the website's copy the same, then rerun the strict build and `node build/scripts/render_user_guide.cjs --offline` in Chromium and Firefox.
 
 `assets/guide/fonts/jetbrains-mono-latin-wght-italic.woff2` (theme: `docs/user-guide/theme/`)
 :   **Source.** Fontsource npm package `@fontsource-variable/jetbrains-mono@5.3.0`, `files/jetbrains-mono-latin-wght-italic.woff2` from `https://registry.npmjs.org/@fontsource-variable/jetbrains-mono/-/jetbrains-mono-5.3.0.tgz`; the JetBrains Mono typeface, variable in weight, Latin subset; the same file as the website's
-:   **Licence.** SIL Open Font License 1.1; local license copy at `assets/guide/fonts/LICENSE-jetbrains-mono.txt`
+:   **License.** SIL Open Font License 1.1; local license copy at `assets/guide/fonts/LICENSE-jetbrains-mono.txt`
 :   **Added** 2026-11-09. **SHA-256** `a8afa085e9ca5e53434e2ee918ba6b65c7dd4dda56509976b36591478c99d62e`.
 :   **To update.** Run `npm pack @fontsource-variable/jetbrains-mono@<version> --pack-destination <temp>`, check the package's integrity (5.3.0: `sha512-F32xpS2NsGYoQi2ADSkKTgpJj7ozajsGgDJ8woTnqjmIB+dxDIqImjl4pXZVEExu8UFZ2ndhmX18EBS/hdz3Lw==`), copy `package/files/jetbrains-mono-latin-wght-italic.woff2` unchanged, keep the website's copy the same, then rerun the strict build and `node build/scripts/render_user_guide.cjs --offline` in Chromium and Firefox.
 
 `assets/guide/fonts/LICENSE-inter.txt` (theme: `docs/user-guide/theme/`)
 :   **Source.** Fontsource npm package `@fontsource-variable/inter@5.3.0`, `LICENSE`: the Inter Project Authors' copyright and the SIL Open Font License 1.1
-:   **Licence.** SIL Open Font License 1.1
+:   **License.** SIL Open Font License 1.1
 :   **Added** 2026-11-09. **SHA-256** `3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345`.
 :   **To update.** Copy from the same package tarball whenever the fonts are updated.
 
 `assets/guide/fonts/LICENSE-sora.txt` (theme: `docs/user-guide/theme/`)
 :   **Source.** Fontsource npm package `@fontsource-variable/sora@5.3.0`, `LICENSE`: the Sora Project Authors' copyright and the SIL Open Font License 1.1
-:   **Licence.** SIL Open Font License 1.1
+:   **License.** SIL Open Font License 1.1
 :   **Added** 2026-11-09. **SHA-256** `1ec9623d38c445eb4dfe5fcc783e0f0ee728cc97ca157ce1f8cb2b3bf9d9b0d9`.
 :   **To update.** Copy from the same package tarball whenever the fonts are updated.
 
 `assets/guide/fonts/LICENSE-jetbrains-mono.txt` (theme: `docs/user-guide/theme/`)
 :   **Source.** Fontsource npm package `@fontsource-variable/jetbrains-mono@5.3.0`, `LICENSE`: the JetBrains Mono Project Authors' copyright and the SIL Open Font License 1.1
-:   **Licence.** SIL Open Font License 1.1
+:   **License.** SIL Open Font License 1.1
 :   **Added** 2026-11-09. **SHA-256** `403581b69dac5cff4079205e01c6b467e56af449ecbd7247693ddb1baafa005b`.
 :   **To update.** Copy from the same package tarball whenever the fonts are updated.
 
 `interface/overview.md#move-between-the-dashboard-and-the-workspace` (inline Mermaid source)
 :   **Source.** AfterNight documentation maintainers; current dashboard/dock-workspace lifecycle source/tests
-:   **Licence.** Project content, distributed with AfterNight under the repository license
+:   **License.** Project content, distributed with AfterNight under the repository license
 :   **Added** 2026-07-20. **SHA-256** `32fa46a4090bae16f5beaee808c9e7e5cc28e4b4100683924b24986514cbdbcc`.
 :   **To update.** Edit the complete Mermaid fence, rerun the strict build and the diagram browser validator, then regenerate the normalized block hash.
 
 `processes/stacking-integration/image-integration-reference.md#the-stages-of-a-run` (inline Mermaid source)
 :   **Source.** AfterNight documentation maintainers; current manifest, executor, stage, report, and focused-test sources
-:   **Licence.** Project content, distributed with AfterNight under the repository license
+:   **License.** Project content, distributed with AfterNight under the repository license
 :   **Added** 2026-11-10. **SHA-256** `4f777cb29646f32ee07424dc0bf6261c08cb273fb507d03e4bf03d42fc2123d3`.
 :   **To update.** Edit the complete Mermaid fence, rerun the strict build and the diagram browser validator, then regenerate the normalized block hash.
 
@@ -305,12 +305,12 @@ its row with the one the second script prints.
 | `assets/images/processes/color-composition/nb-color-mapper-after.webp` | The image NB Color Mapper made, the whole image, as its view shows it | Linear narrowband masters of the Eagle Nebula (Ha, OIII, SII) stacked for the guide with Image Integration Lite from the project's sample data, shown as Linear in its view | 2026-11-10, AfterNight 5bd712a | `34ad1fa7ea2b6749142b6cae60dfbc33fedf5c7853fbde683a74396a58d284de` |
 | `assets/images/processes/color-composition/narrowband-palette-composer-before.webp` | The Ha master the composer takes, the whole image, as its view shows it | Linear narrowband masters of the Eagle Nebula (Ha, OIII, SII) stacked for the guide with Image Integration Lite from the project's sample data, the Ha master shown as Autostretch in its view | 2026-11-10, AfterNight 5bd712a | `c32f05727806d32842582e48c5e2a1ef73310a7d7c3c8861af2b1d85fa76ec41` |
 | `assets/images/processes/color-composition/narrowband-palette-composer-after.webp` | The SHO image the composer made, the whole image, as its view shows it | Linear narrowband masters of the Eagle Nebula (Ha, OIII, SII) stacked for the guide with Image Integration Lite from the project's sample data, shown as Linear in its view | 2026-11-10, AfterNight 5bd712a | `44d9765f1ef44c21aded2f87cc366b24c771973b005a55081c2ea0a4f0b5e3b0` |
-| `assets/images/processes/color-composition/channel-composition.webp` | The Channel Composition task's column in RGB with the red, green and blue stacks of the Carina set in Red, Green and Blue and Linear Match ticked, in the Autostretch display mode | red; green; blue | 2026-11-27, AfterNight 8bcf1d6 | `aeae01e11126fe26b6288d1146126bb7545e761227ddd419a09694bed31737a6` |
+| `assets/images/processes/color-composition/channel-composition.webp` | The Channel Composition task's column in RGB with the red, green and blue stacks of the Carina set in Red, Green and Blue and Linear Match checked, in the Autostretch display mode | red; green; blue | 2026-11-27, AfterNight 8bcf1d6 | `aeae01e11126fe26b6288d1146126bb7545e761227ddd419a09694bed31737a6` |
 | `assets/images/processes/color-composition/colorize.webp` | The Colorize task's column on the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, with Method at HSV, Hue at 200, Saturation at 0.60 and Use lightness on, the preview on | linear | 2026-11-27, AfterNight 8bcf1d6 | `efb08b534bec8d34aa8d0ccdbd4baa366e10fe08bbef4d0c5d39de22837b4950` |
 | `assets/images/processes/color-composition/lrgb-combination.webp` | The LRGB Combination task's column on the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, with the luminance stack of the Carina set, stretched at Shadows 0.135 and Midtones 0.023, as its Luminance and Saturation at 0.40, the preview on | lum; linear | 2026-11-27, AfterNight 8bcf1d6 | `ebb86271f22f1b16467f14e17a735d58042554b0c00d1fbf08426244a85f9f85` |
 | `assets/images/processes/color-composition/narrowband-palette-composer.webp` | The Narrowband Palette Composer task's column with the Eagle Nebula's Ha, OIII and SII masters in their boxes and every other control at its default, the palette grid in the canvas, SHO selected | No image | 2026-11-27, AfterNight 8bcf1d6 | `b4945dfdf4af86f23e867501fb9d4dc2611ac60b8eb34736176a53a8ba327ff4` |
 | `assets/images/processes/color-composition/nbrgb-combination.webp` | The NBRGB Combination task's column on RGB, the color image Channel Composition makes of the Eagle Nebula's SII master in Red and OIII master in Green and Blue with Linear Match on, with the Ha master in Red at the default bandwidths and scale, in the Autostretch display mode with Linked channels | No image | 2026-11-27, AfterNight 8bcf1d6 | `960eefe7c1b29b3a6e6b1029c471c233f1b32431416e4d9036ecf30513b150e5` |
-| `assets/images/processes/color-composition/nb-color-mapper.webp` | The NB Color Mapper task's column on the Eagle Nebula's Ha master, the Ha master in red at Saturation 1, Blackpoint 0.035 and Midtones 0.020 and the OIII master in cyan at Hue 180 and Blackpoint 0.036, Enable and Apply STF to combined output ticked, the canvas in the Linear display mode under Preview STF | No image | 2026-11-27, AfterNight 8bcf1d6 | `b45aeb16129675a91d58f4bf0dc757bdaa3533fb90b8cb7b5f091ed408efd993` |
+| `assets/images/processes/color-composition/nb-color-mapper.webp` | The NB Color Mapper task's column on the Eagle Nebula's Ha master, the Ha master in red at Saturation 1, Blackpoint 0.035 and Midtones 0.020 and the OIII master in cyan at Hue 180 and Blackpoint 0.036, Enable and Apply STF to combined output checked, the canvas in the Linear display mode under Preview STF | No image | 2026-11-27, AfterNight 8bcf1d6 | `b45aeb16129675a91d58f4bf0dc757bdaa3533fb90b8cb7b5f091ed408efd993` |
 
 ### Color Adjustment
 
@@ -391,9 +391,9 @@ its row with the one the second script prints.
 | `assets/images/processes/noise-reduction/median-filter-after.webp` | The crop after Median Filter at its defaults, at 100 %, as its view shows it | A 1,100 x 820 crop of the middle of a linear RGB master of the Carina Nebula, the maintainer's own data, denoised, then Histogram Transformation with Shadows and Midtones at 0.02 applied, shown as Linear in its view | 2026-11-10, AfterNight 5bd712a | `aea142378a58fd1de46e2364183ee63371fb2ffed631cfc634ad3f64bd422a46` |
 | `assets/images/processes/noise-reduction/banding-reduction-before.webp` | The banded crop before Banding Reduction, at 100 %, as its view shows it | A 1,100 x 820 crop of the top right of a linear RGB master of the Carina Nebula, the maintainer's own data, with bands added by Pixel Math, after Histogram Transformation with Shadows and Midtones at 0.02, shown as Linear in its view | 2026-11-10, AfterNight 5bd712a | `31ba478ac449a1449b393a2fcb542c4d2e76720ae8bf3059a585f90676fa5200` |
 | `assets/images/processes/noise-reduction/banding-reduction-after.webp` | The banded crop after Banding Reduction with Protect From Highlights, at 100 %, as its view shows it | A 1,100 x 820 crop of the top right of a linear RGB master of the Carina Nebula, the maintainer's own data, with bands added by Pixel Math, then Banding Reduction, then Histogram Transformation with Shadows and Midtones at 0.02, shown as Linear in its view | 2026-11-10, AfterNight 5bd712a | `80e8459e04dd7a75389ac3a2d55eafaf2178d0939fb07d44cbae2079c4ee8f43` |
-| `assets/images/processes/noise-reduction/banding-reduction.webp` | The Banding Reduction task's column with Exclude highlights from the measurement ticked and Sigma at 1.00, on a 1,100 x 820 crop of the top right of the linear master with bands added by Pixel Math, in the Autostretch display mode, its preview area in the middle of the canvas | A linear RGB master of the Carina Nebula, the maintainer's own data | 2026-12-23, AfterNight 584868e2 | `d047dfa65f587773c2ef14bcce05b8569dae8aa80d44eb45ca392f8e0435ddeb` |
+| `assets/images/processes/noise-reduction/banding-reduction.webp` | The Banding Reduction task's column with Exclude highlights from the measurement checked and Sigma at 1.00, on a 1,100 x 820 crop of the top right of the linear master with bands added by Pixel Math, in the Autostretch display mode, its preview area in the middle of the canvas | A linear RGB master of the Carina Nebula, the maintainer's own data | 2026-12-23, AfterNight 584868e2 | `d047dfa65f587773c2ef14bcce05b8569dae8aa80d44eb45ca392f8e0435ddeb` |
 | `assets/images/processes/noise-reduction/bilateral-filter.webp` | The Bilateral Filter task's column on the linear master with Sigma Color at 0.01 and the other values at their defaults, in the Autostretch display mode, its preview area in the middle of the canvas | A linear RGB master of the Carina Nebula, the maintainer's own data | 2026-12-23, AfterNight 584868e2 | `c673e8297db91de6fa5e1854ab050aa5d899a3924d33659d32d4cc4a3a954b71` |
-| `assets/images/processes/noise-reduction/deepsnr.webp` | The DeepSNR task's column on the linear master with Pre-Stretch linear image ticked, Stride at Default (480) and Weights empty, in a profile that knows where DeepSNR is; the canvas shows the target | linear | 2026-11-27, AfterNight 8bcf1d6 | `6253dc6cd0144fe6d6364b23cf07a758b3b0784a06b28ae742c6810e402ed333` |
+| `assets/images/processes/noise-reduction/deepsnr.webp` | The DeepSNR task's column on the linear master with Pre-Stretch linear image checked, Stride at Default (480) and Weights empty, in a profile that knows where DeepSNR is; the canvas shows the target | linear | 2026-11-27, AfterNight 8bcf1d6 | `6253dc6cd0144fe6d6364b23cf07a758b3b0784a06b28ae742c6810e402ed333` |
 | `assets/images/processes/noise-reduction/gaussian-blur.webp` | The Gaussian Blur task's column with Sigma at 2.00 on the linear master after Histogram Transformation with Shadows and Midtones at 0.02, the preview on | linear | 2026-11-27, AfterNight 8bcf1d6 | `2ac393cc4d3a1cff1b5b781cdcaf94d8c2efec6cb9e30a989bc931c8a075b5b6` |
 | `assets/images/processes/noise-reduction/median-filter.webp` | The Median Filter task's column on the linear master at its defaults, Kernel Size at 3x3, Iterations at 1 and Modulation at 1.00, in the Autostretch display mode, its preview area in the middle of the canvas | linear | 2026-11-27, AfterNight edb51c6 | `f04d22c62b38ddbb210ea36b035aed7ddf8685f5100e82a4584d727fe7d1944b` |
 | `assets/images/processes/noise-reduction/nl-bayes.webp` | The Non-Local Bayes task's column on the linear master at its defaults, in the Autostretch display mode, its preview area in the middle of the canvas | linear | 2026-11-27, AfterNight edb51c6 | `043a358c1b86e2ba4e8105b2bb57ff0c16b96abbf76eb2cd24274b5bdd3b5fa7` |
@@ -410,7 +410,7 @@ its row with the one the second script prints.
 | Picture | Shows | Data | Captured | SHA-256 |
 | --- | --- | --- | --- | --- |
 | `assets/images/processes/multiscale/multiscale-linear-after.webp` | The crop after Multiscale Linear Transform with k-Sigma Thresholding at Amount 0.70, at 100 %, as its view shows it | A 1,100 x 820 crop of the middle of a linear RGB master of the Carina Nebula, the maintainer's own data, denoised, then Histogram Transformation with Shadows and Midtones at 0.02 applied, shown as Linear in its view | 2026-11-10, AfterNight 5bd712a | `3400e89efb817ffd82e50df57d7c78b1ec9e8bb145ec39caecbbf8b3bbd0cec0` |
-| `assets/images/processes/multiscale/multiscale-linear.webp` | The Multiscale Linear Transform task's column on the linear master with k-Sigma Thresholding ticked and its Amount at 0.70, every other value at its default, in the Autostretch display mode, its preview area in the middle of the canvas | A linear RGB master of the Carina Nebula, the maintainer's own data | 2026-12-23, AfterNight 584868e2 | `c4fad281314a15ba19d5569566697a8238436d937656e73bd75e9ae11207446a` |
+| `assets/images/processes/multiscale/multiscale-linear.webp` | The Multiscale Linear Transform task's column on the linear master with k-Sigma Thresholding checked and its Amount at 0.70, every other value at its default, in the Autostretch display mode, its preview area in the middle of the canvas | A linear RGB master of the Carina Nebula, the maintainer's own data | 2026-12-23, AfterNight 584868e2 | `c4fad281314a15ba19d5569566697a8238436d937656e73bd75e9ae11207446a` |
 
 ### Background Extraction
 
@@ -468,16 +468,16 @@ its row with the one the second script prints.
 | Picture | Shows | Data | Captured | SHA-256 |
 | --- | --- | --- | --- | --- |
 | `assets/images/processes/registration-alignment/image-registration.webp` | The Image Registration task after Register and Align on the 35 calibrated lights of NGC 253, every setting at its default, the first frame the reference | ngc253 | 2026-11-27, AfterNight 8bcf1d6 | `62c435573b050d71e79ebd25b626d1faa34933eaf6a3f91e14d680c46d9ed4de` |
-| `assets/images/processes/registration-alignment/plate-solving.webp` | The Plate Solve window after a solve of the linear master with the Gaia DR3 G<=14 pack, Write WCS to the current image metadata ticked | linear | 2026-11-24, AfterNight ca1c7ef | `511fcfcd9b4cddbc99ccf6ac54079555726dc09bd8b80763723b805f8617801a` |
+| `assets/images/processes/registration-alignment/plate-solving.webp` | The Plate Solve window after a solve of the linear master with the Gaia DR3 G<=14 pack, Write WCS to the current image metadata checked | linear | 2026-11-24, AfterNight ca1c7ef | `511fcfcd9b4cddbc99ccf6ac54079555726dc09bd8b80763723b805f8617801a` |
 
 ### Stacking and Integration
 
 | Picture | Shows | Data | Captured | SHA-256 |
 | --- | --- | --- | --- | --- |
-| `assets/images/processes/stacking-integration/image-integration-before.webp` | One registered light, a crop at 100 % of the middle of NGC 253 | One night of NGC 253 from a QHY183C colour camera - 35 lights, 20 darks, 40 flats and 30 biases - from the project's sample data, after Background Neutralization at its defaults and Histogram Transformation with Shadows 0.0200, Midtones 0.25 and Highlights 0.1100, shown as Linear | 2026-11-10, AfterNight 5bd712a | `e682bbe3a97c79a82a36d76d90b6cf53d5d9fc34d0b60b5df1a014673bb4dec6` |
-| `assets/images/processes/stacking-integration/image-integration-after.webp` | The master of 18 lights, the same crop at 100 % of the middle of NGC 253 | One night of NGC 253 from a QHY183C colour camera - 35 lights, 20 darks, 40 flats and 30 biases - from the project's sample data, after Background Neutralization at its defaults and Histogram Transformation with Shadows 0.0200, Midtones 0.25 and Highlights 0.1100, shown as Linear | 2026-11-10, AfterNight 5bd712a | `0c2c4945ac1ba4ffa36d1a1ca03ce1640cb55eabf47f3a018f0f4cc6763eebca` |
-| `assets/images/processes/stacking-integration/image-stacking-before.webp` | The first bias, a crop at 100 % of the middle of the frame | One night of NGC 253 from a QHY183C colour camera - 35 lights, 20 darks, 40 flats and 30 biases - from the project's sample data, after Histogram Transformation with Shadows 0.0270 and Highlights 0.0320, shown as Linear | 2026-11-10, AfterNight 5bd712a | `e66f79cd3303cb39969e5857a96e88b5100690bec585408746bf85f26e5096a1` |
-| `assets/images/processes/stacking-integration/image-stacking-after.webp` | The master bias of 30, the same crop at 100 % | One night of NGC 253 from a QHY183C colour camera - 35 lights, 20 darks, 40 flats and 30 biases - from the project's sample data, after Histogram Transformation with Shadows 0.0270 and Highlights 0.0320, shown as Linear | 2026-11-10, AfterNight 5bd712a | `4e98443b624bb2cccf91a0d2f3c9bf4d21e240b51b76cf9e71e279c92d74c151` |
+| `assets/images/processes/stacking-integration/image-integration-before.webp` | One registered light, a crop at 100 % of the middle of NGC 253 | One night of NGC 253 from a QHY183C color camera - 35 lights, 20 darks, 40 flats and 30 biases - from the project's sample data, after Background Neutralization at its defaults and Histogram Transformation with Shadows 0.0200, Midtones 0.25 and Highlights 0.1100, shown as Linear | 2026-11-10, AfterNight 5bd712a | `e682bbe3a97c79a82a36d76d90b6cf53d5d9fc34d0b60b5df1a014673bb4dec6` |
+| `assets/images/processes/stacking-integration/image-integration-after.webp` | The master of 18 lights, the same crop at 100 % of the middle of NGC 253 | One night of NGC 253 from a QHY183C color camera - 35 lights, 20 darks, 40 flats and 30 biases - from the project's sample data, after Background Neutralization at its defaults and Histogram Transformation with Shadows 0.0200, Midtones 0.25 and Highlights 0.1100, shown as Linear | 2026-11-10, AfterNight 5bd712a | `0c2c4945ac1ba4ffa36d1a1ca03ce1640cb55eabf47f3a018f0f4cc6763eebca` |
+| `assets/images/processes/stacking-integration/image-stacking-before.webp` | The first bias, a crop at 100 % of the middle of the frame | One night of NGC 253 from a QHY183C color camera - 35 lights, 20 darks, 40 flats and 30 biases - from the project's sample data, after Histogram Transformation with Shadows 0.0270 and Highlights 0.0320, shown as Linear | 2026-11-10, AfterNight 5bd712a | `e66f79cd3303cb39969e5857a96e88b5100690bec585408746bf85f26e5096a1` |
+| `assets/images/processes/stacking-integration/image-stacking-after.webp` | The master bias of 30, the same crop at 100 % | One night of NGC 253 from a QHY183C color camera - 35 lights, 20 darks, 40 flats and 30 biases - from the project's sample data, after Histogram Transformation with Shadows 0.0270 and Highlights 0.0320, shown as Linear | 2026-11-10, AfterNight 5bd712a | `4e98443b624bb2cccf91a0d2f3c9bf4d21e240b51b76cf9e71e279c92d74c151` |
 | `assets/images/processes/stacking-integration/integration-report.webp` | The top of a run's report: the contents, the header with its four figures and the first issues of Needs attention | Narrowband frames of the Eagle Nebula (Ha, OIII, SII) and their flats, from the project's sample data, stacked by Image Integration Lite at the defaults; the report of that run as Chrome shows it at 1,440 px in the dark theme | 2026-11-11, AfterNight 2125a3c | `14855656851c4c3958148a39ed6621206c7f9c6012a37d1f2a31392ece42885b` |
 | `assets/images/processes/stacking-integration/integration-report-master.webp` | The picture section of one master's file in a run's report: the stretched preview, the spread of its samples and its statistics | Narrowband frames of the Eagle Nebula (Ha, OIII, SII) and their flats, from the project's sample data, stacked by Image Integration Lite at the defaults; the report of that run as Chrome shows it at 1,440 px in the dark theme | 2026-11-11, AfterNight 2125a3c | `5af31a5376501ee49d1ca1c38868020cc7fafdaefc21dce814dd17c791ea8c89` |
 | `assets/images/processes/stacking-integration/integration-report-lights.webp` | The chart of one master's lights in a run's report, on its FWHM measure | Narrowband frames of the Eagle Nebula (Ha, OIII, SII) and their flats, from the project's sample data, stacked by Image Integration Lite at the defaults; the report of that run as Chrome shows it at 1,440 px in the dark theme | 2026-11-11, AfterNight 2125a3c | `4b7462e8f54dcf2c988ab38f42b419f327c9aa2db1898c0d934c222f17d09c99` |

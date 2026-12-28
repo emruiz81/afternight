@@ -464,7 +464,7 @@ Result<HealpixDiscResult> queryHealpixDisc(const ExecutionContext& execution, co
     }
     if (!isSkyCoordinate(query.center))
     {
-        return healpixFailure(ErrorCode::InvalidArgument, "the HEALPix cone centre is not finite and in range",
+        return healpixFailure(ErrorCode::InvalidArgument, "the HEALPix cone center is not finite and in range",
                               kDiscOperation, {StatusContextField::ofText(ContextKey::Parameter, "query.center")});
     }
     if (!std::isfinite(query.radiusDegrees) || query.radiusDegrees < 0.0 || query.radiusDegrees > 180.0)

@@ -1376,7 +1376,7 @@ TEST_F(FfmpegSequenceTest, UnrecognisedAndReferringContainersAreRefused)
 {
     std::string prose;
     for (int line = 0; line < 64; ++line)
-        prose += "this is not a video, only prose that no demuxer recognises as one\n";
+        prose += "this is not a video, only prose that no demuxer recognizes as one\n";
     for (const std::string& path : {text("prose.mkv", prose), text("empty.mkv", {})})
     {
         auto source = an::createFfmpegSource(engine, execution, path, {});

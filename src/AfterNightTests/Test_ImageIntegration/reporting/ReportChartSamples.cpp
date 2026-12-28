@@ -764,7 +764,7 @@ std::vector<SampleChart> everySampleChart()
         ditherChart(ditherOf(sixNights, 6)), false, chartLegend(nightLegend(6)));
 
     add(QStringLiteral("A master's samples"), QStringLiteral("One channel"), sampleDistributionChart(samplesOf(1)));
-    add(QStringLiteral("A colour master's samples"), QStringLiteral("A panel per channel"),
+    add(QStringLiteral("A color master's samples"), QStringLiteral("A panel per channel"),
         sampleDistributionChart(samplesOf(3)));
     add(QStringLiteral("Coverage"), QStringLiteral("Lights per pixel"), coverageBar(coverage()));
     add(QStringLiteral("A share in a cell"), QStringLiteral("0.82 of the best; 0.64 against an ideal of 0.9"),
@@ -775,7 +775,7 @@ std::vector<SampleChart> everySampleChart()
         timelineChart(timelineOf(true)), true);
     add(QStringLiteral("Written to disk"), QStringLiteral("Plain bars"), barsChart(bars()));
     add(QStringLiteral("Over the runs of the folder"),
-        QStringLiteral("This run filled; a cross is a run that failed or was cancelled"), runsChart(runs()));
+        QStringLiteral("This run filled; a cross is a run that failed or was canceled"), runsChart(runs()));
 
     FrameMeasureChart nothing;
     nothing.description = describe(QStringLiteral("A chart with nothing to draw"));

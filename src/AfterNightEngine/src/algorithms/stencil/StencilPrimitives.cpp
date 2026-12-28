@@ -131,12 +131,12 @@ constexpr std::uint64_t kWideTargetBandBytes = 512u * 1024u;
     if (borders.border == KernelBorderMode::NotApplicable || !isKernelBorderMode(borders.border))
     {
         return stencilFailure(ErrorCode::InvalidArgument, operation,
-                              "the stencil border must be one of the modes that supply a neighbour");
+                              "the stencil border must be one of the modes that supply a neighbor");
     }
     if (!std::isfinite(borders.constantBorder) || !std::isfinite(borders.invalidNeighbor))
     {
         return stencilFailure(ErrorCode::InvalidArgument, operation,
-                              "the stencil border and invalid-neighbour substitutes must be finite");
+                              "the stencil border and invalid-neighbor substitutes must be finite");
     }
     return Status::success();
 }

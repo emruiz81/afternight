@@ -664,7 +664,7 @@ void RegistrationTab::Impl::openSettingsDialogForSelectedGroup()
                         }
                         if (!choice.has_value())
                         {
-                            LOG_INFO("RegistrationTab: auto-reference cancelled by user (group='{}')",
+                            LOG_INFO("RegistrationTab: auto-reference canceled by user (group='{}')",
                                      machine_key_label.toStdString());
                             return;
                         }

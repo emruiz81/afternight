@@ -44,12 +44,12 @@ image: ../../assets/images/processes/color-composition/channel-composition.webp
 alt: >-
   The Channel Composition task's column. At its top the compact readout of the preview: a small histogram with a red,
   a green and a blue peak close together near its dark end, the clipped fractions, and Min, Max, Mean, Median and
-  StdDev, the median 0.0702. Below it the column's header, the Preview box ticked, Preview area unticked and the
+  StdDev, the median 0.0702. Below it the column's header, the Preview box checked, Preview area unchecked and the
   Processed button, Color Space at RGB, the Red, Green and Blue boxes each naming a stack of the Carina set, shortened
-  to stacked_828...rina_Nebula, and Linear Match ticked. Close and OK stand in its footer.
+  to stacked_828...rina_Nebula, and Linear Match checked. Close and OK stand in its footer.
 caption: >-
   Channel Composition in RGB with the red, green and blue stacks of the Carina set in its three boxes and Linear Match
-  ticked. The readout at the top is counted from the composed preview.
+  checked. The readout at the top is counted from the composed preview.
 ```
 
 ## Before you start
@@ -64,7 +64,7 @@ caption: >-
   each a value from 0 to 1 by AfterNight's
   [component encoding](../../reference/glossary.md#component-encoding). No color profile is read or applied.
 - **Linear Match** scales and shifts a component. It neither registers it nor calibrates its color: calibrate the
-  color of the result afterwards.
+  color of the result afterward.
 
 ## Steps
 
@@ -77,7 +77,7 @@ caption: >-
    renames the three boxes after its components, such as **L**, **a** and **b**.
 4. **Assign the components.** Choose the red master in **Red**, the green one in **Green** and the blue one in
    **Blue**. Once the first box names an image, **OK** enables and the canvas shows the composed preview.
-5. **Match the levels, or not.** Tick **Linear Match** to give the green and blue masters the red one's background
+5. **Match the levels, or not.** Check **Linear Match** to give the green and blue masters the red one's background
    level and spread. Leave it off for matched masters and for every color model but RGB.
 6. **Choose OK** in the column's footer. The new image opens beside the first component, named after the color
    space, and the task closes.
@@ -240,7 +240,7 @@ With **Linear Match** on, take \(r\) for the first plane and \(x\) for a later o
 
 The red, green and blue masters of the Carina Nebula are 7246 × 5429, in 32-bit floating point, from one stacking
 run on one grid. Their medians are 0.0277, 0.0800 and 0.1031, and their median absolute deviations 0.00175, 0.00108
-and 0.00159. Assign them in that order in **RGB** and tick **Linear Match**. Equation (4) gives green \(a = 1.62\)
+and 0.00159. Assign them in that order in **RGB** and check **Linear Match**. Equation (4) gives green \(a = 1.62\)
 and \(b = -0.102\), and blue \(a = 1.10\) and \(b = -0.086\), so every channel's median is 0.0277 and its deviation
 0.00175. The result is the RGB master the other pages of this guide use. With **Linear Match** off the channels keep
 their medians, and the background is blue-green until its color is calibrated.
@@ -267,7 +267,7 @@ caption: >-
 
 | Situation | Start | Then adjust |
 | --- | --- | --- |
-| Red, green and blue masters of one night | **RGB**, the three masters in order, **Linear Match** off | Calibrate the color next, or tick **Linear Match** first to give the channels one background level. |
+| Red, green and blue masters of one night | **RGB**, the three masters in order, **Linear Match** off | Calibrate the color next, or check **Linear Match** first to give the channels one background level. |
 | Masters whose levels differ widely | **RGB** with **Linear Match**, the best master first | Check the medians in Image Statistics, then calibrate the color. |
 | Components taken from one color image | Their color model, the three in the order the model names them, **Linear Match** off | Check that a neutral area stays gray before you work on. |
 | A trial of the assignment | Duplicated crops of the components | Compose the full images once the order and the model are right. |
@@ -302,7 +302,7 @@ Colored fringes on the stars and the edges
 The colors have a strong cast
 :   **Cause.** In RGB the channels' levels differ. In another model a component is missing, in the wrong box or not
     of that model.
-:   **Fix.** In RGB, tick **Linear Match** or calibrate the color afterwards. In another model, give the three
+:   **Fix.** In RGB, check **Linear Match** or calibrate the color afterward. In another model, give the three
     components of one extraction in their order.
 
 Linear Match fails the run
@@ -330,6 +330,6 @@ The new sequence is shorter, ends black in one channel, or comes back at 8 bits
 
 - International Color Consortium, [How to interpret the sRGB color space](https://www.color.org/sRGB.pdf), for the
   sRGB transfer, primaries and D65 white the conversions use.
-- CIE, [Colorimetry, Part 4: CIE 1976 L\*a\*b\* Colour Space](https://cie.co.at/publications/colorimetry-part-4-cie-1976-lab-colour-space-1),
+- CIE, [Colorimetry, Part 4: CIE 1976 L\*a\*b\*](https://cie.co.at/publications/colorimetry-part-4-cie-1976-lab-colour-space-1),
   for the lightness, the two axes, the chroma and the hue of equation (1).
 - ITU-R, [Recommendation BT.601](https://www.itu.int/rec/R-REC-BT.601), for the luma weights of equation (3).

@@ -620,7 +620,7 @@ TEST(AnnotationScene, EveryStarIsNamedByItsNumberWhenItHasNoNameOrMarkedWithoutO
     EXPECT_EQ(scene.marks[0].designation, QStringLiteral("α Fld"));
     EXPECT_EQ(scene.marks[1].designation, QStringLiteral("β Fld"));
     EXPECT_EQ(scene.marks[2].designation, QString::fromStdString(stars[2].identifier))
-        << "a star of no name or designation is named by its catalogue number";
+        << "a star of no name or designation is named by its catalog number";
     EXPECT_TRUE(std::none_of(scene.marks.begin(), scene.marks.end(),
                              [](const an::ui::AnnotationMark& mark) { return mark.markOnly; }));
 
@@ -1028,7 +1028,7 @@ TEST(AnnotationDrawing, AFillTintsAnOutlinedObjectAndLeavesBracketsAndRegionsCle
     const QImage filled = drawn(object, style);
     const QColor tint = filled.pixelColor(centre.toPoint());
     EXPECT_NEAR(tint.alpha(), 0.3 * 255.0, 6.0);
-    EXPECT_NEAR(tint.red(), style.colors.galaxy.red(), 6.0) << "the fill is the object's colour";
+    EXPECT_NEAR(tint.red(), style.colors.galaxy.red(), 6.0) << "the fill is the object's color";
     EXPECT_NEAR(tint.green(), style.colors.galaxy.green(), 6.0);
     EXPECT_NEAR(tint.blue(), style.colors.galaxy.blue(), 6.0);
     EXPECT_EQ(alphaAt(filled, QPointF(200.0, 200.0)), 0) << "nothing outside the object is tinted";
@@ -1228,7 +1228,7 @@ TEST(AnnotationDrawing, TheLinesOpacityAndTheirDarkEdgeAreTheLinesOwn)
     const QImage edged = drawn(object, style);
     EXPECT_GT(alphaAt(edged, besideLine), 0) << "a plain label leaves the lines their edge";
     const QColor edge = edged.pixelColor(besideLine.toPoint());
-    EXPECT_LT(edge.red() + edge.green() + edge.blue(), 120) << "the edge is the halo's dark colour";
+    EXPECT_LT(edge.red() + edge.green() + edge.blue(), 120) << "the edge is the halo's dark color";
 }
 
 // A ring surrounds its star; a reticle points at it from four sides and leaves it clear, and a star marked without a
@@ -1493,11 +1493,11 @@ TEST_F(AnnotatedPictureTest, TheProductsCataloguesAreReadOnceAndSharedByEveryRea
         an::Result<std::shared_ptr<const an::SkyCatalog>> first = an::ui::sharedBundledCatalog(session(), catalog, {});
         ASSERT_TRUE(first.hasValue()) << first.status().message();
         ASSERT_NE(*first, nullptr);
-        EXPECT_GT((*first)->entryCount(), 1000u) << "the catalogue the product ships";
+        EXPECT_GT((*first)->entryCount(), 1000u) << "the catalog the product ships";
 
         an::Result<std::shared_ptr<const an::SkyCatalog>> second = an::ui::sharedBundledCatalog(session(), catalog, {});
         ASSERT_TRUE(second.hasValue()) << second.status().message();
-        EXPECT_EQ(second->get(), first->get()) << "the second reader holds the first one's catalogue";
+        EXPECT_EQ(second->get(), first->get()) << "the second reader holds the first one's catalog";
 
         const std::weak_ptr<const an::SkyCatalog> held = *first;
         first->reset();

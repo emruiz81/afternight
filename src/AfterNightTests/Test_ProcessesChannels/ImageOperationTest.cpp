@@ -602,7 +602,7 @@ TEST_F(ImageOperationTest, AnOperationThatCannotRunSaysWhyAndLeavesTheImage)
     imageOperations().convertToRGB();
     ASSERT_TRUE(awaitMessage(context(), 1));
     EXPECT_EQ(context().messages.back(), QStringLiteral("error:Convert to RGB"));
-    EXPECT_TRUE(context().errorTexts.back().contains(QStringLiteral("not one grey channel")))
+    EXPECT_TRUE(context().errorTexts.back().contains(QStringLiteral("not one gray channel")))
         << context().errorTexts.back().toStdString();
     EXPECT_EQ(colour->document().names().sourcePath, path);
     EXPECT_EQ(QDir(context().getTempDirPath()).entryList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot), left);

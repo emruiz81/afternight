@@ -106,7 +106,7 @@ constexpr std::uint32_t kLongRowChunksPerWorker = 16u;
     if (request.colorEncoding.schema != ChannelSchema::Rgb ||
         checkColorEncoding(request.colorEncoding) != ColorEncodingError::None)
     {
-        return lrgbFailure(ErrorCode::InvalidArgument, "the colour image's encoding is invalid or not RGB", operation,
+        return lrgbFailure(ErrorCode::InvalidArgument, "the color image's encoding is invalid or not RGB", operation,
                            "request");
     }
     if (!isSampleType(request.outputSampleType))
@@ -332,7 +332,7 @@ Result<ImageLayoutRequest> lrgbCombinationLayout(const LrgbCombinationPlan& plan
 {
     if (color.extent().channelCount() != kColorPlanes)
     {
-        return lrgbFailure(ErrorCode::IncompatibleArguments, "an LRGB combination reads a three-channel colour image",
+        return lrgbFailure(ErrorCode::IncompatibleArguments, "an LRGB combination reads a three-channel color image",
                            kLayoutOperation, "color");
     }
     const std::uint32_t elementBytes = sampleTypeSizeBytes(plan.request().outputSampleType);
@@ -383,7 +383,7 @@ Result<LrgbCombinationResult> combineLrgb(const ExecutionContext& execution, con
     const ImageExtent& extent = color.descriptor->extent();
     if (extent.channelCount() != kColorPlanes)
     {
-        return lrgbFailure(ErrorCode::IncompatibleArguments, "an LRGB combination reads a three-channel colour image",
+        return lrgbFailure(ErrorCode::IncompatibleArguments, "an LRGB combination reads a three-channel color image",
                            kCombineOperation, "color");
     }
     const ImageExtent& luminanceExtent = luminance.descriptor->extent();
@@ -391,7 +391,7 @@ Result<LrgbCombinationResult> combineLrgb(const ExecutionContext& execution, con
         luminanceExtent.height() != extent.height())
     {
         return lrgbFailure(ErrorCode::IncompatibleArguments,
-                           "the luminance image is not one channel of the colour image's width and height",
+                           "the luminance image is not one channel of the color image's width and height",
                            kCombineOperation, "luminance");
     }
     const Status destinationChecked = composition_detail::checkCompositionDestination(
@@ -426,7 +426,7 @@ Result<LrgbCombinationResult> combineLrgb(const ExecutionContext& execution, con
     const std::optional<ResolvedColorConversion> resolvedReverse = color_stage_detail::resolveColorConversion(*reverse);
     if (!resolvedForward.has_value() || !resolvedReverse.has_value())
     {
-        return lrgbFailure(ErrorCode::Internal, "the colour plans hold a stage the combination does not restate",
+        return lrgbFailure(ErrorCode::Internal, "the color plans hold a stage the combination does not restate",
                            kCombineOperation, "request");
     }
     const std::uint32_t width = extent.width();

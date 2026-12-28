@@ -131,7 +131,7 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 // An installation is replaced, never written over: a library or a Python module an earlier version shipped and this
 // one does not would otherwise stay beside the application, which loads what it finds there. So setup removes the
 // installation it finds with that installation's own uninstaller, without a window, once the user has chosen
-// Install - not before the wizard opens, where cancelling the wizard would leave nothing installed.
+// Install - not before the wizard opens, where canceling the wizard would leave nothing installed.
 
 const
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#MyAppId}_is1';

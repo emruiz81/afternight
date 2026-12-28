@@ -254,7 +254,7 @@ TEST(DescriptorTextTest, AValueThatNamesNoEnumeratorIsRefusedAsThatFieldsUnknown
                                            limits()),
               an::DescriptorError::UnknownCfaPattern);
     EXPECT_EQ(an::checkImageDescriptorText("extent=640x480x3 sample=Float32 channels=Rgb color=LinearRgb "
-                                           "domain=NormalizedLinear cfa=None@0,0 origin=Centre aspect=1",
+                                           "domain=NormalizedLinear cfa=None@0,0 origin=Center aspect=1",
                                            limits()),
               an::DescriptorError::UnknownCoordinateOrigin);
 }

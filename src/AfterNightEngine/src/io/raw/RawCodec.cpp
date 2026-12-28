@@ -182,7 +182,7 @@ public:
                     processed->colors != 3 || processed->width != width || processed->height != height ||
                     processed->data_size != pixels * 6u)
                     return codecFailure(ErrorCode::InvalidData, CodecFailure::DescriptorMismatch, CodecFormat::Raw,
-                                        "copy full-colour RAW", request.path);
+                                        "copy full-color RAW", request.path);
             }
             else if ((sensor = directMosaic(raw, width, height)).data == nullptr)
             {

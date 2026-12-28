@@ -31,7 +31,7 @@ derived: false
 # Total Variation Denoise
 
 Total Variation Denoise reduces noise while keeping strong edges. It looks for the image closest to yours whose total
-variation, the sum of the differences between neighbouring pixels, is small. Small differences, such as noise, are
+variation, the sum of the differences between neighboring pixels, is small. Small differences, such as noise, are
 smoothed away, and a large step, such as the edge of a star or a dust lane, stays. Two solvers reach that image,
 **Bregman** and **Chambolle**, and each reads **Weight** on a scale of its own. AfterNight's engine computes both.
 
@@ -44,8 +44,8 @@ image: ../../assets/images/processes/noise-reduction/total-variation-denoise.web
 alt: >-
   The Total Variation Denoise Filter task's column. At its top the compact readout of the preview: a small histogram,
   the clipped fractions, and Min, Max, Mean, Median and StdDev. Below it the column's header, the Preview and Preview
-  area boxes ticked and the Processed button, Target Image and Channel at RGB, Algorithm at Chambolle, Weight at
-  0.0050, Epsilon at 0.0002 and Max Iterations at 200 with their sliders, and a grayed Isotropic box, ticked. Reset,
+  area boxes checked and the Processed button, Target Image and Channel at RGB, Algorithm at Chambolle, Weight at
+  0.0050, Epsilon at 0.0002 and Max Iterations at 200 with their sliders, and a grayed Isotropic box, checked. Reset,
   Close and Apply stand in its footer.
 caption: >-
   Total Variation Denoise on the linear master with Algorithm at Chambolle, which sets Epsilon to 0.0002 and Max
@@ -60,10 +60,10 @@ caption: >-
 - Choose **Algorithm** before anything else. Choosing it sets **Epsilon** and **Max Iterations** again, and a
   **Weight** tuned for one solver means another strength in the other.
 - Replace any sample that is not a finite number. Unless the image marks it as invalid, it enters the solve and
-  spreads into its neighbours.
+  spreads into its neighbors.
 - [Debayer](../../reference/glossary.md#debayer) a [CFA](../../reference/glossary.md#cfa) mosaic first. A raw mosaic is
   denoised as one grayscale plane. The frames of a sequence are read with the automatic debayer setting of its view.
-- A [mask](../../reference/glossary.md#mask) on the view blends the result with the original afterwards. On a
+- A [mask](../../reference/glossary.md#mask) on the view blends the result with the original afterward. On a
   sequence, every frame gets the same values, **Channel** and mask.
 
 ## Steps
@@ -85,7 +85,7 @@ caption: >-
 6. **Let the solver finish.** Lower **Epsilon** or raise **Max Iterations** only when the preview still changes as you
    do, which means the solver stopped too soon.
 7. **Check at 100 %.** Zoom into the area, hold ++space++ to compare with the original, and look at faint gradients and
-   small stars. Untick **Preview area** in the column's toggles row for the last check.
+   small stars. Uncheck **Preview area** in the column's toggles row for the last check.
 8. **Apply.** Choose **Apply** in the column's footer, or press ++ctrl+enter++. The column counts the iterations, the
    view shows the denoised image, and its history lists **Total Variation Denoise** with the values.
 
@@ -102,7 +102,7 @@ controls:
     default: Bregman
     options: [Bregman, Chambolle]
     effect: Chooses the solver. **Bregman** runs the split-Bregman method of Goldstein and Osher, **Chambolle** the projection on a dual field of Chambolle. Both seek the same kind of image and read **Weight** on scales of their own.
-    range: Choosing **Bregman** sets **Epsilon** to 0.0010 and **Max Iterations** to 100, and ticks and enables **Isotropic**. Choosing **Chambolle** sets them to 0.0002 and 200, and disables **Isotropic** without clearing it. **Weight** keeps its value.
+    range: Choosing **Bregman** sets **Epsilon** to 0.0010 and **Max Iterations** to 100, and checks and enables **Isotropic**. Choosing **Chambolle** sets them to 0.0002 and 200, and disables **Isotropic** without clearing it. **Weight** keeps its value.
     enabled: Disabled while Apply runs.
     tradeoff: Switching discards the values you gave **Epsilon** and **Max Iterations**. The tooltip calls **Chambolle** "fast primal-dual style TV denoising", though it runs Chambolle's projection, not a primal-dual method.
     scope: The preview and Apply, on what **Channel** selects.
@@ -145,11 +145,11 @@ controls:
   - name: Isotropic
     kind: check
     default: "On"
-    effect: For **Bregman**, measures each difference between pixels as one length, alike in every direction. Off measures its horizontal and vertical parts apart, which favours edges along the rows and columns.
+    effect: For **Bregman**, measures each difference between pixels as one length, alike in every direction. Off measures its horizontal and vertical parts apart, which favors edges along the rows and columns.
     enabled: With **Bregman** only. **Chambolle** disables it and always measures the length. It is disabled while Apply runs, and stays disabled after a run while **Chambolle** is chosen.
     tradeoff: Off can leave a blocky texture of horizontal and vertical steps.
     scope: The preview and Apply, with **Bregman**.
-    persistence: Until the task closes. Choosing **Bregman**, **Reset** and a finished Apply tick it. Choosing **Chambolle** leaves it as it was, and disabled. The history does not record it.
+    persistence: Until the task closes. Choosing **Bregman**, **Reset** and a finished Apply check it. Choosing **Chambolle** leaves it as it was, and disabled. The history does not record it.
   - name: Target Image
     kind: combo
     default: The active image
@@ -170,7 +170,7 @@ controls:
     default: "On"
     effect: Shows the denoised image in the canvas, with the mask blended in.
     range: >-
-      The canvas opens with a **Preview area** of 800 by 800 pixels in the middle of the image, labelled "Preview:
+      The canvas opens with a **Preview area** of 800 by 800 pixels in the middle of the image, labeled "Preview:
       Total Variation Denoise", or the whole image when it is smaller. **Preview area** is in the column's toggles row,
       and **Take snapshot** on the canvas's floating toolbar.
     tradeoff: The area is solved as an image of its own, with its own edges and its own stopping point. Every change solves it again. **Apply**, or closing the task, stops a preview on its way at the solver's next iteration.
@@ -179,7 +179,7 @@ controls:
   - name: Reset
     kind: button
     default: ""
-    effect: Returns **Algorithm** to **Bregman**, **Weight**, **Epsilon** and **Max Iterations** to their defaults and ticks **Isotropic**. For an RGB image it returns **Channel** to **RGB**. One preview of them follows.
+    effect: Returns **Algorithm** to **Bregman**, **Weight**, **Epsilon** and **Max Iterations** to their defaults and checks **Isotropic**. For an RGB image it returns **Channel** to **RGB**. One preview of them follows.
     enabled: Disabled while Apply runs.
   - name: Apply
     kind: button
@@ -209,7 +209,7 @@ controls:
 ### Model
 
 With \(f\) the image, \(u\) the result, \(|\nabla u|\) the size of the differences \(d_x\) and \(d_y\) of each pixel
-of \(u\) from its right and lower neighbours, and \(\Lambda\) a weight that **Weight** sets, both solvers minimize
+of \(u\) from its right and lower neighbors, and \(\Lambda\) a weight that **Weight** sets, both solvers minimize
 
 \[ E(u) = \sum |\nabla u| + \frac{\Lambda}{2} \sum (u - f)^2 \tag{1} \]
 
@@ -233,8 +233,8 @@ between two broad areas barely moves. A flat area keeps its level.
 - The closed edge treats the frame's border as the end of the image, and a
   [preview area](../../reference/glossary.md#preview-area) has edges of its own. Judge the result away from the border.
 - A sample that is not a finite number is not repaired. In an image that marks every sample valid it enters the
-  solve and spreads to its neighbours, iteration by iteration. A pixel the image marks as invalid enters the solve as
-  zero, which can pull its neighbours, and is left as it was.
+  solve and spreads to its neighbors, iteration by iteration. A pixel the image marks as invalid enters the solve as
+  zero, which can pull its neighbors, and is left as it was.
 - At an **Epsilon** of 0 every iteration runs. A run that stops at **Max Iterations** has not reached the minimum, and
   its result depends on the solver's route.
 - A 64-bit floating-point image is solved in single precision. A floating-point result is not held between 0 and 1,
@@ -282,7 +282,7 @@ caption: >-
 | A linear master | **Chambolle**, **Weight** near 0.005 | Up in small steps until the grain is gone, down at the first terrace. |
 | A stretched image | The defaults, **Bregman** at 0.5000 | **Weight** up for more smoothing. Equation (2) gives the same strength in **Chambolle**. |
 | Color noise | A chroma component in **Channel**, on a duplicate | Check colored edges and hues at 100 %. |
-| Quick tries on a large image | The preview area, a higher **Epsilon** or fewer **Max Iterations** | Back to the solver's values, with **Preview area** unticked, for the last check. |
+| Quick tries on a large image | The preview area, a higher **Epsilon** or fewer **Max Iterations** | Back to the solver's values, with **Preview area** unchecked, for the last check. |
 
 ## When it goes wrong
 
@@ -292,7 +292,7 @@ caption: >-
     equation (2).
 
 Faint gradients turn into flat terraces, or small stars look rounded or vanish
-:   **Cause.** **Weight** is too strong for the noise, and total variation favours flat areas joined by steps.
+:   **Cause.** **Weight** is too strong for the noise, and total variation favors flat areas joined by steps.
 :   **Fix.** Lower **Weight**. On a linear image, use **Chambolle** with a small **Weight**.
 
 **Bregman** smooths faint detail away even at a **Weight** of 0
@@ -300,8 +300,8 @@ Faint gradients turn into flat terraces, or small stars look rounded or vanish
 :   **Fix.** Choose **Chambolle** and a **Weight** below 0.0833.
 
 A texture of horizontal and vertical steps appears
-:   **Cause.** **Isotropic** is off, which favours edges along the rows and columns.
-:   **Fix.** Tick **Isotropic**.
+:   **Cause.** **Isotropic** is off, which favors edges along the rows and columns.
+:   **Fix.** Check **Isotropic**.
 
 **Isotropic** cannot be changed
 :   **Cause.** **Chambolle** is chosen, which always measures the length of each difference.
@@ -314,7 +314,7 @@ A run takes long
 
 The preview area differs from the result of Apply
 :   **Cause.** The area is solved alone, with its own edges and stopping point.
-:   **Fix.** Untick **Preview area** for the last check, and compare under one display mode.
+:   **Fix.** Uncheck **Preview area** for the last check, and compare under one display mode.
 
 Colors shift, or terraces differ between channels
 :   **Cause.** The channels are solved apart, or a component was converted there and back.

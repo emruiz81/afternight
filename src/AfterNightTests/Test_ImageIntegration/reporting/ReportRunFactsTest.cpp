@@ -1096,7 +1096,7 @@ TEST(ReportRunFacts, OneReadOfACalibrationMasterCountsItsHotPixelsAndWeighsItsCo
     ASSERT_EQ(ofDark->hotFraction.size(), 1u);
     EXPECT_NEAR(ofDark->hotFraction.front(), 12.0 / (width * height), 1e-12);
     ASSERT_EQ(ofDark->cornerLevel.size(), 1u);
-    EXPECT_NEAR(ofDark->cornerLevel.front(), 1.0, 0.02) << "a dark is as dark in its corners as at its centre";
+    EXPECT_NEAR(ofDark->cornerLevel.front(), 1.0, 0.02) << "a dark is as dark in its corners as at its center";
 
     const std::optional<ReportImageLevels> ofFlat = images->measureLevels(flat, 1u);
     ASSERT_TRUE(ofFlat.has_value());

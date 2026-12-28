@@ -205,7 +205,7 @@ void ImportProgressPanel::onCancel()
     m_btnCancel->setEnabled(false);
     if (m_lblCurrent)
     {
-        m_lblCurrent->setText(tr("Cancelling..."));
+        m_lblCurrent->setText(tr("Canceling..."));
     }
 }
 

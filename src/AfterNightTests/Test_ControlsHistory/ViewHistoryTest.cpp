@@ -661,7 +661,7 @@ TEST_F(ViewHistoryTest, AFourChannelStepIsPreviewedWithItsAlphaUnsheared)
     EXPECT_EQ(opaque[1], 100u);
     EXPECT_EQ(opaque[2], 50u);
     EXPECT_EQ(opaque[3], 255u);
-    EXPECT_EQ(clear[3], 0u) << "the alpha of a pixel is its own, not a neighbour's colour";
+    EXPECT_EQ(clear[3], 0u) << "the alpha of a pixel is its own, not a neighbor's color";
 }
 
 // A step whose cards record it linear is previewed as the dashboard's thumbnail of it shows it: each colour channel

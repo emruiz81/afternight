@@ -337,7 +337,7 @@ TEST_F(WorkflowRunViewCase, AFailedOrAStoppedRunSaysWhereItEnded)
     EXPECT_TRUE(stopped.wasCancelled());
     EXPECT_EQ(stopped.stageRows()[0].status, StageStatus::Warning);
     EXPECT_EQ(stopped.stageRows()[1].status, StageStatus::Pending);
-    EXPECT_EQ(labelText(stopped, "lblCurrentOperation"), QStringLiteral("Workflow Cancelled"));
+    EXPECT_EQ(labelText(stopped, "lblCurrentOperation"), QStringLiteral("Workflow Canceled"));
 }
 
 // The time a run has left is said beside the time it has taken once it can tell, in a line of its own, and is taken
@@ -651,12 +651,12 @@ TEST_F(WorkflowRunViewCase, CancelInThePageStopsTheRun)
     ASSERT_TRUE(cancel->isEnabled());
     cancel->click();
     EXPECT_FALSE(cancel->isEnabled());
-    EXPECT_EQ(cancel->text(), QStringLiteral("Cancelling..."));
+    EXPECT_EQ(cancel->text(), QStringLiteral("Canceling..."));
     ASSERT_TRUE(pumpUntil([view]() { return view->isFinished(); }));
     ASSERT_TRUE(pumpUntil([&process]() { return !process.runState().running(); }));
     EXPECT_TRUE(view->wasCancelled());
     EXPECT_EQ(process.runState().phase, an::ui::ProcessRunState::Phase::Cancelled);
-    EXPECT_EQ(labelText(*view, "lblCurrentOperation"), QStringLiteral("Workflow Cancelled"));
+    EXPECT_EQ(labelText(*view, "lblCurrentOperation"), QStringLiteral("Workflow Canceled"));
     EXPECT_EQ(view->stageRows()[0].status, StageStatus::Warning);
 }
 

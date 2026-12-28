@@ -518,7 +518,7 @@ TEST(SettingsDialog, SearchFindsNewRows)
     const QStringList all = shownEntries(dialog);
 
     const std::vector<std::pair<QString, QString>> rows = {
-        {QStringLiteral("Colour preset"), QStringLiteral("Interface")},
+        {QStringLiteral("Color preset"), QStringLiteral("Interface")},
         {QStringLiteral("Theme"), QStringLiteral("Interface")},
         {QStringLiteral("Contrast"), QStringLiteral("Interface")},
         {QStringLiteral("Accent"), QStringLiteral("Interface")},

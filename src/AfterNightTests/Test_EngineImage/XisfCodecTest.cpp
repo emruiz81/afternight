@@ -1079,21 +1079,21 @@ TEST_F(XisfCodecTest, AFilterArrayTravelsAsTheEffectivePatternAndAnUnnamedOneAsI
     // A four-colour array is not a mosaic this engine names. It is preserved as the file's own
     // declaration, with the name the file gives it, and is not turned into a typed filter array a
     // demosaic would then be run over.
-    writeContainer({{"geometry=\"4:4:1\" sampleFormat=\"UInt16\" colorSpace=\"Gray\" pixelStorage=\"Planar\"",
-                     "<ColorFilterArray pattern=\"CYYM\" width=\"2\" height=\"2\" name=\"four colour\"/>",
-                     std::string(32u, '\0')}},
-                   "cmy.xisf");
+    writeContainer(
+        {{"geometry=\"4:4:1\" sampleFormat=\"UInt16\" colorSpace=\"Gray\" pixelStorage=\"Planar\"",
+          "<ColorFilterArray pattern=\"CYYM\" width=\"2\" height=\"2\" name=\"four color\"/>", std::string(32u, '\0')}},
+        "cmy.xisf");
     auto foreign = decode("cmy.xisf");
     ASSERT_TRUE(foreign.hasValue()) << lastError;
     EXPECT_FALSE(foreign->frame.descriptor()->cfa().isMosaiced());
     ASSERT_NE(foreign->metadata.codec().find(an::CodecNamespace::Xisf, "ColorFilterArray"), nullptr);
     EXPECT_EQ(foreign->metadata.codec().find(an::CodecNamespace::Xisf, "ColorFilterArray")->value(),
-              "2x2:CYYM;four colour");
+              "2x2:CYYM;four color");
     ASSERT_TRUE(save(foreign->frame, nullptr, foreign->metadata, nullptr, "cmy-copy.xisf").hasValue()) << lastError;
     auto copied = decode("cmy-copy.xisf");
     ASSERT_TRUE(copied.hasValue()) << lastError;
     EXPECT_EQ(copied->metadata.codec().find(an::CodecNamespace::Xisf, "ColorFilterArray")->value(),
-              "2x2:CYYM;four colour");
+              "2x2:CYYM;four color");
 }
 
 TEST_F(XisfCodecTest, ColourSpacesAndChannelSchemasAgreeInBothDirections)

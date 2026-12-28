@@ -646,7 +646,7 @@ void populateDerivedFocalLength(an::ui::PlateSolveResult& result, const an::Opti
     if (!best.has_value())
     {
         return refusal(an::ErrorCode::EmptySelection,
-                       QStringLiteral("no centre of the blind search matched the field"));
+                       QStringLiteral("no center of the blind search matched the field"));
     }
     return std::move(*best);
 }
@@ -667,13 +667,13 @@ void populateDerivedFocalLength(an::ui::PlateSolveResult& result, const an::Opti
         return timed_out;
     };
     const auto stoppedResult = [&]() {
-        return token.isCancellationRequested() ? cancelledResult(QStringLiteral("Internal Gaia solver cancelled."))
+        return token.isCancellationRequested() ? cancelledResult(QStringLiteral("Internal Gaia solver canceled."))
                                                : timeoutResult();
     };
 
     if (token.isCancellationRequested())
     {
-        return cancelledResult(QStringLiteral("Internal Gaia solver cancelled."));
+        return cancelledResult(QStringLiteral("Internal Gaia solver canceled."));
     }
 
     if (request.imagePath.trimmed().isEmpty())
@@ -850,7 +850,7 @@ void populateDerivedFocalLength(an::ui::PlateSolveResult& result, const an::Opti
         an::Result<an::PlateSolveResult> solved = solveAgainstGaia(*scope, *catalog, *stars, solve, epoch_year);
         if (token.isCancellationRequested())
         {
-            return cancelledResult(QStringLiteral("Internal Gaia solver cancelled."));
+            return cancelledResult(QStringLiteral("Internal Gaia solver canceled."));
         }
         if (run_guard.timedOut())
         {
@@ -949,9 +949,9 @@ void populateDerivedFocalLength(an::ui::PlateSolveResult& result, const an::Opti
         runner.run(executable, args, work_dir, settings.timeoutSeconds, token);
     if (process_result.was_cancelled)
     {
-        LOG_WARNING("[ASTAP] Plate solve cancelled by user");
+        LOG_WARNING("[ASTAP] Plate solve canceled by user");
         cleanup();
-        return cancelledResult(QStringLiteral("ASTAP cancelled."));
+        return cancelledResult(QStringLiteral("ASTAP canceled."));
     }
     if (process_result.timed_out)
     {
@@ -1066,9 +1066,9 @@ void populateDerivedFocalLength(an::ui::PlateSolveResult& result, const an::Opti
         runner.run(executable, args, work_dir, settings.timeoutSeconds, token);
     if (process_result.was_cancelled)
     {
-        LOG_WARNING("[solve-field] Plate solve cancelled by user");
+        LOG_WARNING("[solve-field] Plate solve canceled by user");
         cleanup();
-        return cancelledResult(QStringLiteral("solve-field cancelled."));
+        return cancelledResult(QStringLiteral("solve-field canceled."));
     }
     if (process_result.timed_out)
     {
@@ -1241,7 +1241,7 @@ private:
                                 QJsonDocument(payload).toJson(QJsonDocument::Compact).toPercentEncoding();
         QNetworkRequest request = makeRequest(endpoint(QStringLiteral("/api/login")));
         request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/x-www-form-urlencoded"));
-        m_cancelledMessage = QStringLiteral("Astrometry.net web: cancelled.");
+        m_cancelledMessage = QStringLiteral("Astrometry.net web: canceled.");
         await(m_network.post(request, body), [this](const QByteArray& data, const bool ok) {
             if (!ok)
             {
@@ -1319,7 +1319,7 @@ private:
             }
             LOG_INFO("[Astrometry.net web] Image uploaded successfully, submission_id={}", m_submission);
             m_attempts = 0;
-            m_cancelledMessage = QStringLiteral("Astrometry.net web: cancelled while waiting for job.");
+            m_cancelledMessage = QStringLiteral("Astrometry.net web: canceled while waiting for job.");
             schedule([this]() { pollSubmission(); });
         });
     }
@@ -1360,7 +1360,7 @@ private:
                   {
                       LOG_INFO("[Astrometry.net web] Job assigned, job_id={} - waiting for solve result...", m_job);
                       m_attempts = 0;
-                      m_cancelledMessage = QStringLiteral("Astrometry.net web: cancelled while waiting for solve.");
+                      m_cancelledMessage = QStringLiteral("Astrometry.net web: canceled while waiting for solve.");
                       schedule([this]() { pollJob(); });
                       return;
                   }
@@ -1431,7 +1431,7 @@ private:
     QEventLoop m_loop;
     QPointer<QNetworkReply> m_active;
     an::ui::PlateSolveResult m_result;
-    QString m_cancelledMessage = QStringLiteral("Astrometry.net web: cancelled.");
+    QString m_cancelledMessage = QStringLiteral("Astrometry.net web: canceled.");
     bool m_finished = false;
 
     QString m_apiKey;
@@ -1614,7 +1614,7 @@ PlateSolveResult PlateSolveService::Core::solve(const PlateSolveRequest& request
     {
         if (token.isCancellationRequested())
         {
-            return cancelledResult(QStringLiteral("Plate solving cancelled for %1.").arg(request.imagePath));
+            return cancelledResult(QStringLiteral("Plate solving canceled for %1.").arg(request.imagePath));
         }
         result.errorMessage = describeStatus(subject.status());
         return result;
@@ -1682,7 +1682,7 @@ PlateSolveResult PlateSolveService::Core::solve(const PlateSolveRequest& request
     {
         if (token.isCancellationRequested())
         {
-            return cancelledResult(QStringLiteral("Plate solving cancelled for %1.").arg(request.imagePath));
+            return cancelledResult(QStringLiteral("Plate solving canceled for %1.").arg(request.imagePath));
         }
 
         const QString solver_name = solverName(solver);
@@ -1837,7 +1837,7 @@ void PlateSolveService::solveAsync(const PlateSolveRequest& request, const Plate
             }
             else if (run->token.isCancellationRequested())
             {
-                result = cancelledResult(QStringLiteral("Plate solving cancelled for %1.").arg(request.imagePath));
+                result = cancelledResult(QStringLiteral("Plate solving canceled for %1.").arg(request.imagePath));
             }
             else
             {

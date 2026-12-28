@@ -786,7 +786,7 @@ TEST(Rail, ADragWhoseReleaseNeverComesIsCancelled)
     ASSERT_NE(rail.dragGhost(), nullptr);
     EXPECT_FALSE(rail.dragGhost()->isVisible());
     QTest::keyClick(&rail, Qt::Key_Escape);
-    EXPECT_EQ(cancelled.count(), 1) << "Esc is still taken after the drag was cancelled";
+    EXPECT_EQ(cancelled.count(), 1) << "Esc is still taken after the drag was canceled";
     sendMouse(rail, QEvent::MouseButtonRelease, far, Qt::LeftButton, Qt::NoButton);
     EXPECT_EQ(released.count(), 0) << "a release after the cancel told a drop";
 
@@ -926,7 +926,7 @@ TEST(Rail, InsertionLine)
         ASSERT_FALSE(line.isNull());
         EXPECT_EQ(line.size(), QSize(kTaskBox, kRailInsertionLine));
         EXPECT_EQ(line.bottom(), row.top() - 1) << "in the gap above the row";
-        EXPECT_EQ(line.left(), row.left() + (row.width() - kTaskBox) / 2) << "centred as the task's box is";
+        EXPECT_EQ(line.left(), row.left() + (row.width() - kTaskBox) / 2) << "centered as the task's box is";
         forEachRatio(rail, t.layers.surface0, [&](const RenderedPicture& p) {
             expectColour(p.at(line.center().x() + 0.5, line.top() + 1.0), t.colors.accentPrimary, "the line");
             expectColour(p.at(line.center().x() + 0.5, line.top() - 3.0), t.layers.surface1, "above the line");

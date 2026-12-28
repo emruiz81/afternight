@@ -337,7 +337,7 @@ TEST(ImportProgressPanelTest, PauseBecomesResumeAndCancelIsPressedOnce)
     EXPECT_TRUE(panel.isCancelled());
     EXPECT_EQ(pressed, 1) << "whoever hears the button hears a cancel asked for it";
     EXPECT_FALSE(panel.cancelButton()->isEnabled());
-    EXPECT_TRUE(panel.currentLabel()->text().contains(QStringLiteral("Cancelling")));
+    EXPECT_TRUE(panel.currentLabel()->text().contains(QStringLiteral("Canceling")));
     panel.cancel();
     EXPECT_EQ(pressed, 1);
 }

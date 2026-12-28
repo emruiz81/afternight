@@ -2,7 +2,7 @@
 kind: process
 menu: Process > Filters > Bilateral Filter
 summary: >-
-  Smooths the image with a weighted mean of a small disc of neighbours, each weighed by its distance and by its
+  Smooths the image with a weighted mean of a small disc of neighbors, each weighed by its distance and by its
   difference in value, so that grain is averaged away while stars and strong edges stay.
 search: [smooth, reduce noise]
 data_in: linear
@@ -30,10 +30,10 @@ derived: false
 ---
 # Bilateral Filter
 
-Bilateral Filter replaces each pixel with a weighted mean of the pixels in a small disc around it. A neighbour's
-weight falls with its distance, as **Sigma Space** sets, and with how far its value lies from the centre's, as
+Bilateral Filter replaces each pixel with a weighted mean of the pixels in a small disc around it. A neighbor's
+weight falls with its distance, as **Sigma Space** sets, and with how far its value lies from the center's, as
 **Sigma Color** sets. **Sigma Color** opens at three times the noise measured in the image. Grain, which differs
-little from its neighbours, is averaged away. A star or the edge of a dust lane, which differs a lot, keeps its own
+little from its neighbors, is averaged away. A star or the edge of a dust lane, which differs a lot, keeps its own
 value. AfterNight's engine computes the filter in one pass.
 
 **Apply** replaces the image or [sequence](../../reference/glossary.md#sequence) with the filtered one, keeps its size
@@ -45,8 +45,8 @@ image: ../../assets/images/processes/noise-reduction/bilateral-filter.webp
 alt: >-
   The Bilateral Filter task's column. At its top the compact readout of the preview: a small histogram, the clipped
   fractions, and Min, Max, Mean, Median and StdDev. Below it the column's header, the Preview and Preview area boxes
-  ticked and the Processed button, Target Image and Channel at RGB, Diameter at 5.00, Sigma Space at 30.00 and Sigma
-  Color at 0.0100 with their sliders, the From the image box unticked, and Amount at 1.00 with its slider. Reset,
+  checked and the Processed button, Target Image and Channel at RGB, Diameter at 5.00, Sigma Space at 30.00 and Sigma
+  Color at 0.0100 with their sliders, the From the image box unchecked, and Amount at 1.00 with its slider. Reset,
   Close and Apply stand in its footer.
 caption: >-
   Bilateral Filter on the linear master with Sigma Color at 0.01 and the other values at their defaults, the preview
@@ -59,9 +59,9 @@ caption: >-
   color calibration. **Sigma Color** starts from the noise of the image, which a
   [stretch](../../reference/glossary.md#stretch) changes.
 - Remove [hot pixels](../../reference/glossary.md#hot-pixel) first, in calibration or with Cosmetic Correction. A hot
-  pixel differs from all its neighbours, so the filter keeps it as it keeps a star.
+  pixel differs from all its neighbors, so the filter keeps it as it keeps a star.
 - **Apply** replaces the image. Duplicate it first, or use its history, which keeps the step before.
-- Replace any sample that is not a finite number: the filter spreads it into its neighbours.
+- Replace any sample that is not a finite number: the filter spreads it into its neighbors.
 - [Debayer](../../reference/glossary.md#debayer) a [CFA](../../reference/glossary.md#cfa) mosaic first. A raw mosaic
   is filtered as one grayscale plane. The frames of a sequence are read with the automatic debayer setting of its view.
 - A [mask](../../reference/glossary.md#mask) on the view blends the result with the original after **Amount**. On a
@@ -78,14 +78,14 @@ caption: >-
    **CIE L* (Lightness)** to smooth the brightness and leave the colors as they are.
 3. **Place the area.** Move the frame over smooth background, faint nebula, a few stars and the edge of a dust lane,
    and zoom the canvas to 100 %.
-4. **Check Sigma Color.** It opens at three times the noise measured in the target, with **From the image** ticked,
+4. **Check Sigma Color.** It opens at three times the noise measured in the target, with **From the image** checked,
    on a [linear image](../../reference/glossary.md#linear-image) as on a stretched one. The grain fades while the stars
    and the edges keep their values. Type a lower value to keep more faint texture, or a higher one to smooth more:
-   typing unticks **From the image**, and ticking it again brings the measured value back.
+   typing unchecks **From the image**, and checking it again brings the measured value back.
 5. **Set the reach.** Keep **Diameter** at 5 for grain of a pixel or two, and raise it to 7 or 9 for coarser blotches.
    Leave **Sigma Space** high, so that every pixel of the disc counts alike.
 6. **Set the strength.** Lower **Amount** to bring back part of the original when the result looks flat or waxy.
-7. **Check at 100 %.** Hold ++space++ over the canvas to compare with the original. Then untick **Preview area** in
+7. **Check at 100 %.** Hold ++space++ over the canvas to compare with the original. Then uncheck **Preview area** in
    the column's toggles row and look at the whole image, its stars and its edges.
 8. **Apply.** Choose **Apply** in the column's footer, or press ++ctrl+enter++. The column follows the run, the view
    shows the filtered image, and its history lists **Bilateral Filter** with the values.
@@ -102,17 +102,17 @@ controls:
     kind: spinbox
     default: "5.00"
     widget: {min: 0, max: 20, step: 0.5, decimals: 2}
-    effect: Sets the disc of neighbours each pixel is averaged with. The value is cut to a whole number, and the disc's radius is half of it, rounded down, so 5 gives a radius of 2 and a disc of 13 pixels. Below 1, the radius follows **Sigma Space** instead.
+    effect: Sets the disc of neighbors each pixel is averaged with. The value is cut to a whole number, and the disc's radius is half of it, rounded down, so 5 gives a radius of 2 and a disc of 13 pixels. Below 1, the radius follows **Sigma Space** instead.
     range: The radius is at least 1, so 1, 2 and 3 all give a disc 3 pixels across, and 4, 5 and 5.50 one 5 pixels across. Below 1, the radius is 1.5 times **Sigma Space**, rounded, and at most 32. The slider moves the value in 1,000 equal steps of 0.02.
     enabled: Disabled while Apply runs.
-    tradeoff: The work grows with the pixels of the disc, 13 at 5, 81 at 10 or 11 and 317 at 20, and up to 3,209 when the radius follows **Sigma Space**. The weights depend on the centre's value, so the filter cannot be split into two cheaper passes along the rows and the columns.
+    tradeoff: The work grows with the pixels of the disc, 13 at 5, 81 at 10 or 11 and 317 at 20, and up to 3,209 when the radius follows **Sigma Space**. The weights depend on the center's value, so the filter cannot be split into two cheaper passes along the rows and the columns.
     scope: The preview and Apply, on what **Channel** selects, before **Amount** and the mask.
     persistence: Until the task closes. **Reset** and a finished Apply return it to its default.
   - name: Sigma Space
     kind: spinbox
     default: "30.00"
     widget: {min: 0, max: 200, step: 0.5, decimals: 2}
-    effect: Sets how fast a neighbour's weight falls with its distance, in pixels. Higher lets the far pixels of the disc count as much as the near ones. Lower favours the nearest. At 0 the image is left as it is.
+    effect: Sets how fast a neighbor's weight falls with its distance, in pixels. Higher lets the far pixels of the disc count as much as the near ones. Lower favors the nearest. At 0 the image is left as it is.
     range: A value much larger than the disc's radius gives every pixel of the disc almost the same weight. At the default, the farthest pixel of a disc of radius 2 keeps 0.998 of it. With **Diameter** below 1 it also sets the disc, whose radius reaches its limit of 32 at 21, so the default, which would ask for 45, gets 32. The slider moves the value in 1,000 equal steps of 0.2.
     enabled: Disabled while Apply runs.
     tradeoff: With **Diameter** below 1, a large value makes a wide disc and a slow preview. Above 21 it changes only the weights inside that disc.
@@ -122,21 +122,21 @@ controls:
     kind: spinbox
     default: Three times the noise measured in the target
     widget: {min: 0, max: 1, step: 0.001, decimals: 4}
-    effect: Sets how fast a neighbour's weight falls with its difference in value from the centre, as a fraction of full scale. A neighbour that differs by **Sigma Color** keeps 0.61 of its weight, and one that differs by three times it about 1 %. Lower keeps more edges and more grain. Higher lets different values mix, and blurs stars and edges. At 0 the image is left as it is.
+    effect: Sets how fast a neighbor's weight falls with its difference in value from the center, as a fraction of full scale. A neighbor that differs by **Sigma Color** keeps 0.61 of its weight, and one that differs by three times it about 1 %. Lower keeps more edges and more grain. Higher lets different values mix, and blurs stars and edges. At 0 the image is left as it is.
     range: From 0 to 1 with four decimals. The slider moves the value in 1,000 equal steps of 0.001. On an integer image the value is restated in the image's own codes, so 0.01 of a 16-bit image is 655.35 codes.
-    enabled: Disabled while Apply runs. A typed value or a move of the slider unticks **From the image**.
+    enabled: Disabled while Apply runs. A typed value or a move of the slider unchecks **From the image**.
     tradeoff: At three times the noise, two samples of a flat area, which differ by about 1.4 times the noise, keep most of their weight and are averaged, while a star or an edge standing several times the noise above its surroundings keeps its value. Too low a value leaves the grain, or smooths some of it and keeps the rest as flat patches with steps between them. Too high a value spreads stars and edges over the disc. Lower **Amount** to keep some texture.
     scope: The preview and Apply, before **Amount** and the mask. Each channel or component is judged by its own differences.
     persistence: Until the task closes. **Reset** and a finished Apply return it to the measured value.
   - name: From the image
     kind: check
     default: "On"
-    effect: Ticked, **Sigma Color** is three times the noise measured in the target, as a fraction of full scale. Typing a value or moving the slider of **Sigma Color** unticks it, and ticking it again brings the measured value back.
+    effect: Checked, **Sigma Color** is three times the noise measured in the target, as a fraction of full scale. Typing a value or moving the slider of **Sigma Color** unchecks it, and checking it again brings the measured value back.
     range: The noise is the median over rows of the deviation of each row's differences from one sample to the next, divided by the square root of two, with the channels averaged. It is measured while the task opens and when **Target Image** changes, and **Sigma Color** keeps its value until the measurement lands. An image narrower than three pixels is not measured.
     enabled: Disabled while Apply runs.
     tradeoff: The measurement reads the whole image once. It is taken from the image as it is when the task opens or the target changes, not again after an Apply has smoothed it.
     scope: "**Sigma Color**."
-    persistence: Until the task closes. **Reset** and a finished Apply tick it. The history adds `(from the image)` after **Sigma Color** while it is ticked.
+    persistence: Until the task closes. **Reset** and a finished Apply check it. The history adds `(from the image)` after **Sigma Color** while it is checked.
   - name: Amount
     kind: spinbox
     default: "1.00"
@@ -167,7 +167,7 @@ controls:
     default: "On"
     effect: Shows the filtered image in the canvas, with **Amount** and the mask applied.
     range: >-
-      The canvas opens with a **Preview area** of 800 by 800 pixels in the middle of the image, labelled "Preview:
+      The canvas opens with a **Preview area** of 800 by 800 pixels in the middle of the image, labeled "Preview:
       Bilateral Filter", or the whole image when it is smaller. **Preview area** is in the column's toggles row, and
       **Take snapshot** on the canvas's floating toolbar.
     tradeoff: Every change filters the area, or the whole image, again, and a large disc makes each preview slow. The area is filtered as an image of its own, mirrored at its own edges. While you drag a slider with no area drawn, the preview filters the part of the image the canvas shows, at full scale, exactly as Apply writes it there.
@@ -176,7 +176,7 @@ controls:
   - name: Reset
     kind: button
     default: ""
-    effect: Returns **Diameter**, **Sigma Space** and **Amount** to their defaults, ticks **From the image** and sets **Sigma Color** to the measured value, and one preview of them follows. It leaves **Channel** as it is.
+    effect: Returns **Diameter**, **Sigma Space** and **Amount** to their defaults, checks **From the image** and sets **Sigma Color** to the measured value, and one preview of them follows. It leaves **Channel** as it is.
     enabled: Disabled while Apply runs.
   - name: Apply
     kind: button
@@ -192,8 +192,8 @@ controls:
 1. Each channel that **Channel** selects is filtered on its own, in single precision with sums in double precision.
    **Sigma Color** is a [fraction of full scale](../../reference/glossary.md#fraction-of-full-scale), restated in the
    image's own codes for an integer image, so a 16-bit image is filtered as the same picture in floating point is.
-2. For each pixel, every neighbour inside the disc gets a weight: one factor falls with its distance, the other with
-   its difference in value from the centre. The pixel becomes the weighted mean of the disc, its own value included.
+2. For each pixel, every neighbor inside the disc gets a weight: one factor falls with its distance, the other with
+   its difference in value from the center. The pixel becomes the weighted mean of the disc, its own value included.
 3. Beyond the edge of the image, the filter reads the image mirrored without its edge sample.
 4. The result is written back in the image's own pixel type, rounded to the nearest code for an integer image.
    **Amount** mixes it with the original, and a mask on the view then blends the two.
@@ -203,8 +203,8 @@ controls:
 
 ### Model
 
-With \(p\) a pixel, \(q\) a neighbour in the disc \(\Omega_p\) around it, \(I\) the samples of one channel,
-\(\sigma_s\) the value of **Sigma Space** and \(\sigma_c\) the value of **Sigma Color**, each neighbour weighs
+With \(p\) a pixel, \(q\) a neighbor in the disc \(\Omega_p\) around it, \(I\) the samples of one channel,
+\(\sigma_s\) the value of **Sigma Space** and \(\sigma_c\) the value of **Sigma Color**, each neighbor weighs
 
 \[ w(p,q) = \exp\Bigl(-\frac{\lVert p - q \rVert^2}{2\sigma_s^2}\Bigr)\,\exp\Bigl(-\frac{\bigl(I(q) - I(p)\bigr)^2}{2\sigma_c^2}\Bigr) \tag{1} \]
 
@@ -215,7 +215,7 @@ and the filtered sample is
 With \(n\) the noise measured in the target, **From the image** sets \(\sigma_c = \min(1,\ 3n)\).
 
 With \(d\) the value of **Diameter** cut to a whole number, the disc holds every pixel no farther than \(r\) from the
-centre, where
+center, where
 
 \[ r = \begin{cases} \max\bigl(1, \lfloor d/2 \rfloor\bigr) & d \ge 1 \\ \min\bigl(32, \max(1, \operatorname{round}(1.5\,\sigma_s))\bigr) & d = 0 \end{cases} \tag{3} \]
 
@@ -228,7 +228,7 @@ With \(a\) the value of **Amount**, the result before the mask is
 - At a **Sigma Space** or **Sigma Color** of 0 the image is left as it is, whatever the other values. At an
   **Amount** of 0 the result is the original, and the filter still runs in full.
 - A sample that is not a finite number is not repaired. In an image that marks every sample valid, it spreads into
-  every pixel whose disc holds it. A pixel the image marks as invalid is left as it was, and enters its neighbours'
+  every pixel whose disc holds it. A pixel the image marks as invalid is left as it was, and enters its neighbors'
   discs as 0.
 - Every pixel type is filtered in single precision. A 64-bit floating-point image is narrowed to it, and an integer
   result is rounded to the nearest code.
@@ -238,12 +238,12 @@ With \(a\) the value of **Amount**, the result before the mask is
 
 The image is the linear master. Its channels have their median near 0.028. The engine measures their noise at about
 0.0005 in red, 0.0011 in green and 0.0010 in blue, so **Sigma Color** opens at three times their mean, about 0.0026,
-with **From the image** ticked. For the pair below it is typed at 0.01 instead, which unticks the box and smooths more,
+with **From the image** checked. For the pair below it is typed at 0.01 instead, which unchecks the box and smooths more,
 and the other values keep their defaults. The grain from one pixel to the next is about 0.0003 in red, 0.001 in green
 and 0.0007 in blue. By equation (3), **Diameter** at 5 gives a disc of radius 2, which holds 13
 pixels, and at a **Sigma Space** of 30 the farthest of them keeps 0.998 of its weight.
 
-By equation (1), a green neighbour two grain deviations from the centre keeps 0.98 of its weight. The 13 pixels are
+By equation (1), a green neighbor two grain deviations from the center keeps 0.98 of its weight. The 13 pixels are
 averaged almost equally, so for grain that changes from one pixel to the next the deviation falls to about a quarter:
 0.0003 in green, 0.0002 in blue and 0.0001 in red. The faint texture of the nebula goes with it: a step of 0.01 keeps
 0.61 of its weight and softens. A step of 0.03 across the edge of a dust lane keeps 0.01 and stays sharp. A star whose
@@ -274,7 +274,7 @@ caption: >-
 
 | Situation | Start | Then adjust |
 | --- | --- | --- |
-| A linear master | The opening values, **From the image** ticked | **Amount** down when faint texture turns flat, **Sigma Color** up by 0.001 while grain remains. |
+| A linear master | The opening values, **From the image** checked | **Amount** down when faint texture turns flat, **Sigma Color** up by 0.001 while grain remains. |
 | A stretched image | The opening values, measured on the stretched image | Check star halos and faint gradients at 100 %. |
 | Coarser blotches | **Diameter** at 7 or 9 | Check small stars, and expect each preview to take longer. |
 | Stars or edges that must not change | A mask over them, or a lower **Amount** | Check the mask's edges at 100 %. |
@@ -284,7 +284,7 @@ caption: >-
 Stars and edges blur almost as with a plain blur
 :   **Cause.** **Sigma Color** is far above the differences in the image, a typed value or one measured on another
     image.
-:   **Fix.** Tick **From the image**, or lower **Sigma Color** to a few times the grain.
+:   **Fix.** Check **From the image**, or lower **Sigma Color** to a few times the grain.
 
 The image does not change
 :   **Cause.** A sigma or **Amount** is 0, or the measured noise is 0 on an image without grain.
@@ -311,7 +311,7 @@ Colors shift at faint colored edges
 
 The preview area differs from the result of Apply
 :   **Cause.** The area is filtered alone, mirrored at its own edges.
-:   **Fix.** Untick **Preview area** for the last check before **Apply**, and compare under one display mode.
+:   **Fix.** Uncheck **Preview area** for the last check before **Apply**, and compare under one display mode.
 
 ## Related
 
@@ -332,6 +332,6 @@ The preview area differs from the result of Apply
   between colors.
 - The [OpenCV bilateralFilter documentation](https://docs.opencv.org/master/d4/d86/group__imgproc__filter.html), for
   the circular window, the rule that derives its radius from the diameter or the spatial sigma, and the border, which
-  the filter reproduces. Its range weight is computed for each neighbour rather than read from a table.
+  the filter reproduces. Its range weight is computed for each neighbor rather than read from a table.
 - The [OpenCV border types](https://docs.opencv.org/master/d2/de8/group__core__array.html), for the reflection that
   leaves out the edge sample.

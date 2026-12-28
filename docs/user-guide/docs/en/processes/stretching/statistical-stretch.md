@@ -43,10 +43,10 @@ image: ../../assets/images/processes/stretching/statistical-stretch.webp
 alt: >-
   The Statistical Stretch task's column. At its top the compact readout of the preview: a small histogram, the
   clipped fractions, and Min, Max, Mean, Median and StdDev with their change from the image, the median at 0.1500.
-  Below it the column's header, the Preview box ticked, Preview area unticked and the Processed button, Target Image
+  Below it the column's header, the Preview box checked, Preview area unchecked and the Processed button, Target Image
   at RGB, a histogram of three overlapping peaks in the lower part of the range with two clipping shares written in
   its corner, and its toolbar. Under them Target Median at 0.150 and Black Point Sigma at 5.00, each with its slider,
-  and the check boxes Linked Stretch, No Black Clipping and Normalize Image, all unticked. Reset, Close and Apply
+  and the check boxes Linked Stretch, No Black Clipping and Normalize Image, all unchecked. Reset, Close and Apply
   stand in its footer.
 caption: >-
   Statistical Stretch on a linear master with Target Median at 0.15 and every other control at its starting value.
@@ -62,7 +62,7 @@ caption: >-
   image first to compare two stretches.
 - The image is grayscale or RGB. Prefer a floating-point one: an integer image is rounded back to its own values.
 - Every statistic is the whole image's, also for a [**Preview area**](../../reference/glossary.md#preview-area) and
-  under a [mask](../../reference/glossary.md#mask), which blends the result with the original afterwards.
+  under a [mask](../../reference/glossary.md#mask), which blends the result with the original afterward.
 - On a sequence, every frame is measured and stretched alone.
 
 ## Steps
@@ -127,7 +127,7 @@ controls:
     tradeoff: A high target brightens the background with its noise and presses the bright signal together.
     scope: The preview and Apply. Each channel's median with **Linked Stretch** off, the median of the three channels together with it on.
     persistence: Until the task closes. **Reset** and a finished Apply return it to its default.
-    note: The median lands on the target before **Normalize Image**, the mask and the rounding of an integer image. Each of them can move the median you measure afterwards.
+    note: The median lands on the target before **Normalize Image**, the mask and the rounding of an integer image. Each of them can move the median you measure afterward.
   - name: Linked Stretch
     kind: check
     default: "Off"
@@ -219,8 +219,8 @@ controls:
     effect: Stretches the image, or every frame of the sequence, with the values the task shows, and then returns the controls to their defaults.
     enabled: As soon as the task opens. Untouched, it writes the stretch of the starting values, which is what the preview shows. While it works **Cancel** takes its place and every control is disabled, and when another process is working on the image it only shows a warning.
     tradeoff: The whole image is stretched on several threads at once, and the result does not depend on how many.
-    scope: The whole image, or every frame of the sequence measured and stretched alone, with the mask blended afterwards. White in the mask takes the stretched image, black keeps the original, gray blends the two, and **Invert Mask** swaps them. Set the stretch with the mask off, then enable it and check its edges.
-    persistence: "The image and its history keep the result. The history records the target median, the black point sigma, whether **No Black Clipping**, **Linked Stretch**, **Normalize Image** and the curve were on, and the curve's boost, as `Target median: 0.25, black point sigma: 5, no black clipping: false, linked: false, Normalize: false, apply curves: true, curves boost: 0.2`. The image keeps its header, its acquisition data, its plate solution and the record of its color calibration, and is recorded as display RGB when it is a color image and as monochrome when it is grayscale. It states no transfer function afterwards."
+    scope: The whole image, or every frame of the sequence measured and stretched alone, with the mask blended afterward. White in the mask takes the stretched image, black keeps the original, gray blends the two, and **Invert Mask** swaps them. Set the stretch with the mask off, then enable it and check its edges.
+    persistence: "The image and its history keep the result. The history records the target median, the black point sigma, whether **No Black Clipping**, **Linked Stretch**, **Normalize Image** and the curve were on, and the curve's boost, as `Target median: 0.25, black point sigma: 5, no black clipping: false, linked: false, Normalize: false, apply curves: true, curves boost: 0.2`. The image keeps its header, its acquisition data, its plate solution and the record of its color calibration, and is recorded as display RGB when it is a color image and as monochrome when it is grayscale. It states no transfer function afterward."
     note: Closing the task instead discards the values. Nothing of the task is saved between sessions.
 ```
 
@@ -404,7 +404,7 @@ The clipping shares in the histogram and the line under Curves Boost disagree
 - Statistical Stretch is a derived work of the Statistical Stretch of
   [Seti Astro Suite Pro](https://github.com/setiastro/setiastrosuitepro/tree/7b98bbb45695cebfab760e61e74e9ef8c73f0e2f)
   1.16.6.post2, by Franklin Marek, under the GNU General Public License, version 3 (GPL-3.0), and is distributed under
-  that licence. The black point drawn from the lower half's spread, the curve that places the median at **Target
+  that license. The black point drawn from the lower half's spread, the curve that places the median at **Target
   Median**, the six-point curve of **Curves Boost**, **Normalize Image**, and the controls with their ranges and
   defaults are Seti Astro Suite Pro's. The median and minimum found by counting rather than by sorting, the lower
   half's spread read whatever its size, the handling of invalid pixels, the clipping figures' count and the preview

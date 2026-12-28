@@ -583,7 +583,7 @@ readMaster(const an::consumer::EngineSession& session, const QString& path, an::
         an::ImageExtent::create(request.extent.width(), request.extent.height(), 3u, limits);
     if (!extent.has_value())
     {
-        return refusal(an::ErrorCode::InvalidArgument, "the colour image has no extent");
+        return refusal(an::ErrorCode::InvalidArgument, "the color image has no extent");
     }
     request.extent = *extent;
     request.channelSchema = an::ChannelSchema::Rgb;
@@ -591,7 +591,7 @@ readMaster(const an::consumer::EngineSession& session, const QString& path, an::
     const std::optional<an::ImageDescriptor> described = an::ImageDescriptor::create(request);
     if (!described.has_value())
     {
-        return refusal(an::ErrorCode::IncompatibleArguments, "the mosaic has no colour description");
+        return refusal(an::ErrorCode::IncompatibleArguments, "the mosaic has no color description");
     }
     return *described;
 }
@@ -705,7 +705,7 @@ template <typename SampleT>
     std::optional<an::ImageWriteAccess<SampleT>> access = colour.write();
     if (!access.has_value())
     {
-        return refusal(an::ErrorCode::NotInitialized, "the colour image holds nothing");
+        return refusal(an::ErrorCode::NotInitialized, "the color image holds nothing");
     }
     const auto view = access->view();
     for (std::uint32_t y = 0u; y < view.height(); ++y)
@@ -723,7 +723,7 @@ template <typename SampleT>
             if constexpr (!std::is_floating_point_v<SampleT>)
             {
                 return refusal(an::ErrorCode::IncompatibleArguments,
-                               "an integer colour image cannot hold the pixels its mosaic left meaning nothing");
+                               "an integer color image cannot hold the pixels its mosaic left meaning nothing");
             }
             else
             {
@@ -732,7 +732,7 @@ template <typename SampleT>
                     const std::optional<std::span<SampleT>> row = view.row(channel, y);
                     if (!row.has_value())
                     {
-                        return refusal(an::ErrorCode::Internal, "the colour image's row could not be written");
+                        return refusal(an::ErrorCode::Internal, "the color image's row could not be written");
                     }
                     (*row)[x] = std::numeric_limits<SampleT>::quiet_NaN();
                 }
@@ -824,7 +824,7 @@ demosaicTyped(const an::EngineContext& engine, const an::ExecutionContext& execu
             an::ImageExtent::create(stored->extent().width(), stored->extent().height(), 1u, engine.limits());
         if (!plane.has_value())
         {
-            return refusal(an::ErrorCode::InvalidArgument, "the colour image's mask has no extent");
+            return refusal(an::ErrorCode::InvalidArgument, "the color image's mask has no extent");
         }
         an::Result<an::ValidityMask> made = an::ValidityMask::create(engine, *plane);
         if (!made.hasValue())
@@ -835,7 +835,7 @@ demosaicTyped(const an::EngineContext& engine, const an::ExecutionContext& execu
         producedView = produced->view();
         if (!producedView.has_value())
         {
-            return refusal(an::ErrorCode::NotInitialized, "the colour image's mask holds nothing");
+            return refusal(an::ErrorCode::NotInitialized, "the color image's mask holds nothing");
         }
     }
     an::DemosaicSelection selection;
@@ -847,7 +847,7 @@ demosaicTyped(const an::EngineContext& engine, const an::ExecutionContext& execu
         std::optional<an::ImageWriteAccess<SampleT>> access = result->write();
         if (!access.has_value())
         {
-            return refusal(an::ErrorCode::NotInitialized, "the colour image holds nothing");
+            return refusal(an::ErrorCode::NotInitialized, "the color image holds nothing");
         }
         ran = an::demosaicImage(execution, an::kSampleTypeOf<SampleT>, view->data(), view->layout(),
                                 access->view().data(), access->view().layout(), *plan, selection);
@@ -1501,7 +1501,7 @@ an::Result<an::consumer::AnyImage> demosaicViewFrame(const an::EngineContext& en
         // calls only its non-finite samples meaningless, and that answer travels in the colour image's samples.
         return refusal(an::ErrorCode::IncompatibleArguments,
                        "the mosaic states which of its samples mean something, and a demosaic that returns the "
-                       "colour image alone cannot carry the mask that answers for it");
+                       "color image alone cannot carry the mask that answers for it");
     }
     an::Result<Demosaiced> colour = std::visit(
         [&](const auto& typed) { return demosaicTyped(engine, execution, typed, nullptr, method, pattern, true); },
@@ -1712,7 +1712,7 @@ an::Status writeViewImage(const an::consumer::EngineSession& session, const an::
                                "demosaic it first");
         }
         return refusal(an::ErrorCode::Unsupported,
-                       std::string("a colour filter array mosaic cannot be written as ") + containerName(format) +
+                       std::string("a color filter array mosaic cannot be written as ") + containerName(format) +
                            ", which cannot state its filter array; write it as FITS, XISF or TIFF, or demosaic it "
                            "first");
     }

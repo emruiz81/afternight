@@ -10,7 +10,7 @@ menu: View > Session Console
 
 The Session Console lists AfterNight's messages since it started: what it opened, ran and saved, its warnings and its
 errors, each with the time and a severity. It is a drawer of the main window, above the status line and as wide as the
-centre and the [readout](../reference/glossary.md#readout) together, and it can float in a window of its own. It only shows messages, and changes no image
+center and the [readout](../reference/glossary.md#readout) together, and it can float in a window of its own. It only shows messages, and changes no image
 and no image's [history](../reference/glossary.md#history).
 
 It keeps the messages of this session in memory. The [log file](../reference/glossary.md#log-file), which the
@@ -62,7 +62,7 @@ pins:
 ### Open and close the console
 
 Choose **Session Console** at the foot of the [rail](../reference/glossary.md#rail), **Console** in the status line, or **View > Session Console**. The
-drawer opens above the status line, whatever place the centre shows, and the console shows every message kept since
+drawer opens above the status line, whatever place the center shows, and the console shows every message kept since
 AfterNight started, not only the ones after you open it. Close it with the rail's item, the menu entry or the cross
 at the end of its toolbar.
 
@@ -96,7 +96,7 @@ Choose the least severe kind of message in **Show >=**: **info** shows `info`, `
 ### Find a message
 
 1. Choose **Search...** or press ++ctrl+f++. The **Search log** window opens.
-2. Type the text in **Find**, tick the options you need and choose **Find next**, or press ++enter++.
+2. Type the text in **Find**, check the options you need and choose **Find next**, or press ++enter++.
 3. The console selects the next place the text appears. Choose **Find next** again for the one after.
 
 ### Keep the messages for a report
@@ -252,7 +252,7 @@ controls:
     kind: check
     default: "Off"
     effect: Finds the text only as a whole word.
-    enabled: Disabled while **Regular expression** is ticked, but a tick it already had still counts.
+    enabled: Disabled while **Regular expression** is checked, but a check mark it already had still counts.
   - name: Regular expression
     kind: check
     default: "Off"
@@ -375,7 +375,7 @@ The console still shows messages with the log file's level at **Off (Disable Log
 "No occurrences found."
 :   **Cause.** The text is not in the lines shown, an option excludes it, the pattern is not valid, or **Backward**
     started at the first line.
-:   **Fix.** Lower **Show >=**, untick **Case sensitive**, **Match whole word** and **Regular expression**, untick
+:   **Fix.** Lower **Show >=**, uncheck **Case sensitive**, **Match whole word** and **Regular expression**, uncheck
     **Backward**, and choose **Find next** again.
 
 The exported file has fewer lines than you expected

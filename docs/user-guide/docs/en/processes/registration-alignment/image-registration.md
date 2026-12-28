@@ -48,7 +48,7 @@ alt: >-
   first frame under its toolbar, dark in the Linear display mode with a scatter of stars, and a card of its statistics
   in its corner. At the right, the
   Registration card with Method at Star Matching, Transformation at Homography, Reference at Manual and 1, Min Star
-  Pairs at 10, Max Stars per Frame at 2000, three check boxes, Skip already-registered frames ticked, and the Register
+  Pairs at 10, Max Stars per Frame at 2000, three check boxes, Skip already-registered frames checked, and the Register
   button; under it, the Alignment card with Standard chosen and Interpolation at Auto. Across the page, the Frame List
   table with the columns File, Filter, Exposure, Status, Stars, FWHM, SNR, Ecc., Zero Point and RMS, its first row the
   reference, Registered with 622 stars. Under it, the buttons from Add to Blink Compare..., Current 1, Registered
@@ -82,7 +82,7 @@ caption: >-
 1. **Open the task.** Choose **Process > Preprocess > Image Registration**, find it in the
    [command palette](../../interface/command-palette.md) with ++ctrl+k++, or choose **Image Registration** under
    **Single steps** in the [Integration hub](../../interface/integration-hub.md). No image needs to be open. The task
-   opens as a page that fills the centre, with an empty **Frame List**, and its **Registration** card stays disabled
+   opens as a page that fills the center, with an empty **Frame List**, and its **Registration** card stays disabled
    until it lists two frames.
 2. **Add the frames.** Choose **Add** and pick the calibrated lights, or **Add Folder** to take a folder's images. The
    table lists each file with its filter and exposure, **Status** reads "Not registered", and an arrow marks the first
@@ -170,7 +170,7 @@ controls:
       leaves out excluded frames and, with several named filters, compares each frame with the others of its filter.
     scope: >-
       Choosing **Auto** picks a frame at once from the figures the table holds, and **Register** picks again from the
-      figures of its own detection. The row it chose is the reference afterwards.
+      figures of its own detection. The row it chose is the reference afterward.
     persistence: Kept for the next task. **Reset** returns **Manual**.
   - name: Reference
     object: referenceImageValue
@@ -235,7 +235,7 @@ controls:
     scope: >-
       The frames whose stars this run detected. A frame whose stars are reused but has no catalog figures is detected
       again. Stars are placed in the catalog at the frame's date of observation.
-    persistence: Kept for the next task. **Reset** turns it on, shown ticked while a catalog is ready.
+    persistence: Kept for the next task. **Reset** turns it on, shown checked while a catalog is ready.
   - name: Chromatic aberration correction
     kind: check
     default: "Off"
@@ -599,7 +599,7 @@ controls:
     kind: button
     default: ""
     effect: Stands at the end of the run's row, and asks the run to stop. The row goes when the run reaches a point where it can stop.
-    tradeoff: A cancelled registration records nothing and leaves an earlier record in place. A cancelled alignment keeps the files it finished.
+    tradeoff: A canceled registration records nothing and leaves an earlier record in place. A canceled alignment keeps the files it finished.
 ```
 
 ### Registration Settings
@@ -725,7 +725,7 @@ controls:
     default: ""
     effect: Returns the dialog's values to their defaults. The dialog stays open, and nothing changes until **OK**.
     note: >-
-      It sets **Transform Model** to **Auto** and ticks **Auto-select**, where the task's **Reset** returns
+      It sets **Transform Model** to **Auto** and checks **Auto-select**, where the task's **Reset** returns
       **Homography** and **Manual**.
   - name: Apply to All Groups
     kind: button
@@ -891,8 +891,8 @@ controls:
     kind: readout
     default: ""
     effect: >-
-      Lists each observation with **Use**, **Frame**, **X**, **Y** and **Origin**. **Use** is ticked for a new mark,
-      and unticking it leaves the mark out of the fit.
+      Lists each observation with **Use**, **Frame**, **X**, **Y** and **Origin**. **Use** is checked for a new mark,
+      and unchecking it leaves the mark out of the fit.
     tradeoff: Leaving out a poor mark can steady the fit, and too few marks cannot fit a track.
   - name: Diagnostics
     kind: readout

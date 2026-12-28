@@ -426,7 +426,7 @@ std::vector<an::ui::CommandRowGroup> CommandIndex::query(const QString& text) co
         {
             an::ui::CommandRowGroup group = impl.groupOf(CommandGroup::Processes, favourites, 0);
             group.id = QStringLiteral("favourites");
-            group.title = QStringLiteral("Favourites");
+            group.title = QStringLiteral("Favorites");
             groups.push_back(std::move(group));
         }
 

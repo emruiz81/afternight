@@ -419,7 +419,7 @@ TEST_F(StaticPreviewBehavior, APreviewOfAMosaicIsReadOnAWorkerAndShownAsRecorded
 
     ASSERT_TRUE(view->hasImage());
     ASSERT_TRUE(view->imageDescriptor().has_value());
-    EXPECT_TRUE(view->imageDescriptor()->isMosaiced()) << "a preview that does not show colour shows the mosaic";
+    EXPECT_TRUE(view->imageDescriptor()->isMosaiced()) << "a preview that does not show color shows the mosaic";
     EXPECT_FALSE(askedAnything(*m_context)) << m_context->messages.join(QStringLiteral(", ")).toStdString();
     EXPECT_EQ(view->workTelemetry().readsCommitted, 1u);
 }
@@ -495,7 +495,7 @@ TEST_F(StaticPreviewBehavior, TheStatisticsCardMeasuresTheImageThePreviewShows)
     ASSERT_FALSE(colourCard.isEmpty()) << "the card shows once the statistics are measured";
     ASSERT_FALSE(directCard.isEmpty());
     ASSERT_FALSE(recordedCard.isEmpty());
-    EXPECT_EQ(colourCard, directCard) << "the card measures the colour image the preview shows";
+    EXPECT_EQ(colourCard, directCard) << "the card measures the color image the preview shows";
     EXPECT_NE(colourCard, recordedCard) << "and not the mosaic it was read from";
 }
 

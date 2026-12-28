@@ -555,7 +555,7 @@ QString reportVerdict(const ReportOutcome outcome, const ReportGroupCounts& grou
     switch (outcome)
     {
     case ReportOutcome::Cancelled:
-        return reportText("The run was cancelled after %1 of its %2 masters were made.").arg(made, total);
+        return reportText("The run was canceled after %1 of its %2 masters were made.").arg(made, total);
     case ReportOutcome::Failed:
         return groups.total == 1 ? reportText("The run failed before its master was made.")
                                  : reportText("The run failed before any of its %1 masters was made.").arg(total);
@@ -844,7 +844,7 @@ void fillResources(const WorkflowExecutor::Result& result, ReportRun& run)
         cache.generationInvalidations);
     add("publications", QT_TRANSLATE_NOOP("ImageIntegrationReport", "Cache publications"), cache.publications);
     add("failedBuilds", QT_TRANSLATE_NOOP("ImageIntegrationReport", "Failed builds"), cache.failedBuilds);
-    add("cancelledBuilds", QT_TRANSLATE_NOOP("ImageIntegrationReport", "Cancelled builds"), cache.cancelledBuilds);
+    add("cancelledBuilds", QT_TRANSLATE_NOOP("ImageIntegrationReport", "Canceled builds"), cache.cancelledBuilds);
     add("sameKeyWaits", QT_TRANSLATE_NOOP("ImageIntegrationReport", "Waits for the same image"), cache.sameKeyWaits);
     add("cleanupCalls", QT_TRANSLATE_NOOP("ImageIntegrationReport", "Cleanup calls"), cache.cleanupCalls);
     add("currentBytes", QT_TRANSLATE_NOOP("ImageIntegrationReport", "Bytes held at the end"), cache.currentBytes);

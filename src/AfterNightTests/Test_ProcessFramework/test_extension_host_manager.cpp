@@ -4922,7 +4922,7 @@ TEST(ExtensionHostManagerTest, WorkflowExecutionCooperativelyCancelsAndDiscardsS
                   "        marker = temp_dir / 'cancel_marker.txt'\n"
                   "        marker.parent.mkdir(parents=True, exist_ok=True)\n"
                   "        marker.write_text('started', encoding='utf-8')\n"
-                  "        output_path = pathlib.Path(workflow.output_path('cancelled/should_not_survive.txt'))\n"
+                  "        output_path = pathlib.Path(workflow.output_path('canceled/should_not_survive.txt'))\n"
                   "        output_path.parent.mkdir(parents=True, exist_ok=True)\n"
                   "        output_path.write_text('partial', encoding='utf-8')\n"
                   "        workflow.open_result_sequence(str(output_path))\n"
@@ -6695,7 +6695,7 @@ TEST(ExtensionHostManagerTest, AHostedApplyThatSaysNothingForLongerThanTheHeartb
                   "    def execute(self, target, src_image, dst_image, params, progress, masks=None, weights=None, "
                   "output_masks=None):\n"
                   "        progress.set_text('One long call')\n"
-                  "        # One call that says nothing and never asks whether it was cancelled.\n"
+                  "        # One call that says nothing and never asks whether it was canceled.\n"
                   // Whole milliseconds: a fraction std::to_string spells is the C locale's, which Qt sets from the
                   // environment on Unix - "0,540000" under a decimal comma, two arguments to Python.
                   "        time.sleep(" +
@@ -6824,7 +6824,7 @@ TEST(ExtensionHostManagerTest, ExtensionHostLiteApplyThatSaysNothingForLongerTha
             << "    def execute(self, target, src_image, dst_image, params, progress, masks=None, weights=None, "
             << "output_masks=None):\n"
             << "        progress.set_text('One long call')\n"
-            << "        # One call that says nothing and never asks whether it was cancelled.\n"
+            << "        # One call that says nothing and never asks whether it was canceled.\n"
             << "        time.sleep(" << (kSilentMs / 1000.0) << ")\n"
             << "        self.settings.set('finished', True)\n";
     }
@@ -12417,7 +12417,7 @@ TEST(ExtensionHostManagerTest, AStopTheProcessWindowAskedForIsNotLoggedAsAnError
                   "class RequestedStopExtension(afternight.ProcessExtension):\n"
                   "    def execute(self, target, src_image, dst_image, params, progress, masks=None, weights=None, "
                   "output_masks=None):\n"
-                  "        # Never asks whether it was cancelled: only the host's interrupt stops it.\n"
+                  "        # Never asks whether it was canceled: only the host's interrupt stops it.\n"
                   "        for _ in range(1000):\n"
                   "            time.sleep(0.01)\n");
 

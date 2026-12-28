@@ -235,8 +235,8 @@ void AnAstrometryCard::refill()
         setSummary(tr("Not solved"));
         return;
     }
-    m_grid->setCells({ReadoutCell{.label = tr("Field centre RA"), .value = m_readout.rightAscension},
-                      ReadoutCell{.label = tr("Field centre Dec"), .value = m_readout.declination},
+    m_grid->setCells({ReadoutCell{.label = tr("Field center RA"), .value = m_readout.rightAscension},
+                      ReadoutCell{.label = tr("Field center Dec"), .value = m_readout.declination},
                       ReadoutCell{.label = tr("Scale"), .value = m_readout.scale, .unit = QStringLiteral("″/px")},
                       ReadoutCell{.label = tr("Rotation"), .value = m_readout.rotation, .unit = tr("deg")}});
     QStringList summary{tr("Solved")};

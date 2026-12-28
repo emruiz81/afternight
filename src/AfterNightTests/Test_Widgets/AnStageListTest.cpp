@@ -262,7 +262,7 @@ TEST(AnStageList, AStageThatIsReadyOrOutOfDateDrawsAHollowMarkOfItsOwn)
             };
             expectColour(markEdge(0), t.colors.accentPrimary, "ready: a ring of the accent", 32);
             expectColour(markInside(0), bg, "ready: hollow", 32);
-            expectColour(markCentreColour(0), t.colors.accentPrimary, "ready: a dot at its centre", 40);
+            expectColour(markCentreColour(0), t.colors.accentPrimary, "ready: a dot at its center", 40);
             expectColour(markEdge(1), t.colors.statusWarning, "out of date: a ring of the warning", 32);
             expectColour(markInside(1), bg, "out of date: hollow", 32);
             expectColour(markEdge(2), t.colors.textTertiary, "to come: a ring", 32);

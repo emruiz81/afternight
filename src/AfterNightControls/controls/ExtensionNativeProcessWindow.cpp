@@ -1613,7 +1613,7 @@ void ExtensionNativeProcessWindow::showProcessMessage(const QString& title, cons
 
     TopLevelProcessBaseControl::showProcessMessage(title, message, tone, progressPercent);
     const bool busy_message = title.trimmed().compare(QStringLiteral("Working"), Qt::CaseInsensitive) == 0 ||
-                              title.trimmed().compare(QStringLiteral("Cancelling"), Qt::CaseInsensitive) == 0;
+                              title.trimmed().compare(QStringLiteral("Canceling"), Qt::CaseInsensitive) == 0;
     if (header_progress_visible_ && tone == ProcessMessageTone::Info && busy_message && !progressPercent.has_value())
     {
         if (auto* progress = findChild<QProgressBar*>(QStringLiteral("anProcessShellBannerProgress")))

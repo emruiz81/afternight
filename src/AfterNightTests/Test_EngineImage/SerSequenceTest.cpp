@@ -940,8 +940,8 @@ TEST_F(SerSequenceTest, MalformedFieldsAreRefusedByTheirOwnName)
         const char* parameter;
     };
     const std::array cases{
-        Case{"unknown colour", [](SerBytes& file) { file.colorId = 5; }, "ColorID"},
-        Case{"negative colour", [](SerBytes& file) { file.colorId = -100; }, "ColorID"},
+        Case{"unknown color", [](SerBytes& file) { file.colorId = 5; }, "ColorID"},
+        Case{"negative color", [](SerBytes& file) { file.colorId = -100; }, "ColorID"},
         Case{"zero depth", [](SerBytes& file) { file.depth = 0; }, "PixelDepthPerPlane"},
         Case{"too deep", [](SerBytes& file) { file.depth = 17; }, "PixelDepthPerPlane"},
         Case{"zero width", [](SerBytes& file) { file.width = 0; }, "ImageWidth"},

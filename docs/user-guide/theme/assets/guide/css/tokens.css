@@ -1,8 +1,8 @@
-/* Design tokens. The site wears the application's own clothes: the neutrals and the action colour come
+/* Design tokens. The site wears the application's own clothes: the neutrals and the action color come
    from AfterNightControls' AnDesignTokens (dark zinc, accent #60A5FA; light #FAFAFA, accent #2563EB),
    the navy and the cream from the logo (#0A1429 / #101E3D, stars #FBF4EB). Dark is the default; the
    toggle in the header stores "light" in localStorage (assets/js/site.js).
-   Every text colour is at least 4.5:1 on the backgrounds it sits on, in both themes. */
+   Every text color is at least 4.5:1 on the backgrounds it sits on, in both themes. */
 
 :root {
     --font-body: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

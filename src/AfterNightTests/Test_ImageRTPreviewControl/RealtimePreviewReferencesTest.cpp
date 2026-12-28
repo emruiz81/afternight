@@ -163,7 +163,7 @@ void configureGeneralizedHyperbolic(ImageRTPreviewControl& dialog, std::string_v
         {.mode = "hyperbolic-inverse", .invert = true},
         {.mode = "lightness", .channel = "Lightness"},
         {.mode = "saturation", .channel = "Saturation"},
-        {.mode = "colour", .channel = "Colour"},
+        {.mode = "colour", .channel = "Color"},
         {.mode = "red-only", .channel = "Red"},
         {.mode = "arcsinh", .transformation = "Arcsinh"},
         {.mode = "histogram", .transformation = "Histogram Transformation"},

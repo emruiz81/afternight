@@ -19,7 +19,7 @@ alt: >-
   RGB, shows a narrow peak at the plot's left edge with Clipping Low 0.000% and Clipping High 0.019% over it, a row of
   zoom, fit, grid, information, scale and area buttons, and a box reading 8-bit (256). The Statistics card has the
   segments Normalized, 8-bit and 16-bit, Normalized chosen, and a table of Min, Max, Mean, Median, StdDev and MAD for
-  R, G and B. The Astrometry card, marked Solved and SIP 4/4, gives the field centre 10:44:30.67 and -59:53:31.7, a
+  R, G and B. The Astrometry card, marked Solved and SIP 4/4, gives the field center 10:44:30.67 and -59:53:31.7, a
   scale of 1.095 arcseconds per pixel and a rotation of 107.75 degrees, the chips Grid, Annotations, Star labels,
   Detected stars and SIP map with Grid selected, and the buttons Plate Solve, Annotate... and Info. At the foot, the
   Image card, three buttons in its header, gives Dimensions 7246 by 5429, 32 bit floating point, 450.19 MB and RGB.
@@ -49,7 +49,7 @@ pins:
 5. **Statistics.** Min, Max, Mean, Median, StdDev and [MAD](../reference/glossary.md#mad): six figures for a grayscale image, a column for each
    channel of a color one.
 6. **Range.** The scale the figures are given in.
-7. **Astrometry.** The [plate solution](../reference/glossary.md#plate-solution) of a solved image - the field centre,
+7. **Astrometry.** The [plate solution](../reference/glossary.md#plate-solution) of a solved image - the field center,
    the scale and the rotation - or "No astrometric solution". Its header says "Solved", the solver and the
    [SIP](../reference/glossary.md#sip) orders, or "Not solved".
 8. **The overlays.** One chip for each overlay of a solved image.
@@ -97,7 +97,7 @@ that window forward.
 Click a chip of the Astrometry card - **Grid**, **Annotations**, **Star labels**, **Detected stars** or **SIP map** -
 to show or hide that overlay. Turning one on turns on **Show Astrometry** on the floating toolbar, which shows every
 overlay chosen. **Astrometry Settings** opens the overlays' menu with the choices for the annotations; an overlay
-ticked there turns on **Show Astrometry** as its chip does.
+checked there turns on **Show Astrometry** as its chip does.
 [Astrometry Overlays](astrometry-overlays.md) describes each overlay.
 
 ### Read a task's preview
@@ -219,12 +219,12 @@ controls:
     kind: toolbutton
     default: ""
     effect: "Opens the overlays' menu: **Equatorial Grid** (++ctrl+1++), **Deep-Sky Annotations** (++ctrl+2++), **Star Labels** (++ctrl+3++), **SIP Distortion Map** (++ctrl+5++) and **Detected Stars** (++ctrl+4++), then **Level of Detail**, **Labels**, **Palette** and **Text Size** for the annotations."
-    enabled: While the readout reads an image's own view. The shortcuts work while **Show Astrometry** is on; an overlay ticked in the menu turns **Show Astrometry** on, as its chip does.
+    enabled: While the readout reads an image's own view. The shortcuts work while **Show Astrometry** is on; an overlay checked in the menu turns **Show Astrometry** on, as its chip does.
     persistence: Every choice of the menu is kept between sessions for every view. The grid is on and the other four overlays off on a new profile.
   - name: Solution
     kind: readout
     default: ""
-    effect: "Of a solved image: **Field centre RA** and **Field centre Dec**, the **Scale** in arcseconds per pixel with three decimals and the **Rotation** in degrees with two. Of another: \"No astrometric solution\"."
+    effect: "Of a solved image: **Field center RA** and **Field center Dec**, the **Scale** in arcseconds per pixel with three decimals and the **Rotation** in degrees with two. Of another: \"No astrometric solution\"."
   - name: Grid
     kind: button
     default: "On"

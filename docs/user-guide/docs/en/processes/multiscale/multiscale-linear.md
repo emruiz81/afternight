@@ -46,14 +46,14 @@ alt: >-
   The Multiscale Linear Transform task's column, scrolled down to its global settings. At its top the compact readout
   of the preview: the image's plate solution, a small histogram with one narrow peak at its left edge, Clip Low at
   0.000 % and Clip High at 0.019 %, and Min, Max, Mean, Median and StdDev, each with a change of ±0 from the image.
-  Below it the column's header, the Preview and Preview area boxes ticked and the Processed button, then, in a body
-  that scrolls, Linear Mask unticked, its Amplification at 100 and Smoothness at 1.00 and its Preview Mask and
-  Inverted boxes grayed; k-Sigma Thresholding ticked, with Threshold (k) at 3.00, Amount at 0.70, Soft Threshold
-  ticked and Use MRS clear; and Deringing unticked, its Dark at 0.10, Bright at 0.00 and Output Deringing Maps grayed.
+  Below it the column's header, the Preview and Preview area boxes checked and the Processed button, then, in a body
+  that scrolls, Linear Mask unchecked, its Amplification at 100 and Smoothness at 1.00 and its Preview Mask and
+  Inverted boxes grayed; k-Sigma Thresholding checked, with Threshold (k) at 3.00, Amount at 0.70, Soft Threshold
+  checked and Use MRS clear; and Deringing unchecked, its Dark at 0.10, Bright at 0.00 and Output Deringing Maps grayed.
   Reset, Close and Apply stand in its footer.
 caption: >-
   The Multiscale Linear Transform task's column on the linear master, scrolled to the k-Sigma Thresholding of the
-  worked example, ticked with its Amount at 0.70, every other value at its default and the preview area on.
+  worked example, checked with its Amount at 0.70, every other value at its default and the preview area on.
 ```
 
 ## Before you start
@@ -80,18 +80,18 @@ caption: >-
    image, and the column at the right holds its controls.
 2. **Choose the transform.** Keep **Algorithm**, **Detail Layers** and **Layer Spacing** for a first pass. Choose
    **Starlet Transform** to find the grain of single pixels in Layer 1, or to choose a **Scaling Function**.
-3. **Find the scale.** Click a row of the layer table and untick its box: the preview loses the structure of that
-   size. Tick it again once you know which layer to change.
+3. **Find the scale.** Click a row of the layer table and uncheck its box: the preview loses the structure of that
+   size. Check it again once you know which layer to change.
 4. **Weight the layer.** Raise **Bias** a little to strengthen the layer's detail, or lower it below 0 to weaken it. A
    positive bias acts six times over or more: start at 0.05.
-5. **Reduce the noise of one layer.** Tick **Noise Reduction** and raise **Threshold (σ)** until the grain of that size
+5. **Reduce the noise of one layer.** Check **Noise Reduction** and raise **Threshold (σ)** until the grain of that size
    fades. Lower its **Amount** before you add **Iterations**.
-6. **Or threshold every layer.** Tick **k-Sigma Thresholding** and set **Threshold (k)** and its **Amount**. Each
+6. **Or threshold every layer.** Check **k-Sigma Thresholding** and set **Threshold (k)** and its **Amount**. Each
    detail layer loses what lies below k times its own noise.
-7. **Protect and dering.** Tick **Linear Mask** to aim the noise reduction at the faint areas, and **Deringing**
+7. **Protect and dering.** Check **Linear Mask** to aim the noise reduction at the faint areas, and **Deringing**
    against [ringing](../../reference/glossary.md#ringing) at stars and edges.
 8. **Check at 100 %.** Keep the **Preview** list at **Processed Image**, zoom the canvas to 100 % and hold ++space++
-   to compare with the original. Then untick **Preview area** and look at the whole image.
+   to compare with the original. Then uncheck **Preview area** and look at the whole image.
 9. **Apply.** Choose **Apply**, or press ++ctrl+enter++. The column follows the run, the view shows the result, and
    its history lists **Multiscale Linear Transform**.
 
@@ -137,10 +137,10 @@ controls:
       With **Linear** spacing the starlet takes all 11 at any **Linear Scale**, and the multiscale linear transform
       takes as many as keep (layers - 1) × **Linear Scale** at 95 or less. A deeper request is refused, never narrowed.
     tradeoff: >-
-      Each layer adds work and holds a full copy of every channel in memory, also while its row is unticked.
+      Each layer adds work and holds a full copy of every channel in memory, also while its row is unchecked.
     scope: >-
       The preview and Apply. The table gets a row for each layer. The rows keep their settings by position: raising the
-      value turns the residual's row into the new last detail layer, and every row added starts ticked, with a bias of
+      value turns the residual's row into the new last detail layer, and every row added starts checked, with a bias of
       0, its noise reduction off and an **Amount** of 0.50. Lowering it turns the last detail layer kept into the
       residual.
     persistence: Until the task closes. **Reset** and a finished Apply return it to its default.
@@ -178,7 +178,7 @@ controls:
       Chooses the kernel the starlet blurs with. Each sums to 1, so a flat area gives layers of 0. **Linear Interpolation
       (3)** weighs 1, 2, 1 over 4, and **B3 Spline (5)** 1, 4, 6, 4, 1 over 16. **Gaussian (5)** to **Gaussian (11)**
       are Gaussians of that many taps, with a deviation of a third of their radius. **Small Scale n (3)** weighs 1, n, 1
-      over n + 2: the higher n, the less each blur takes from the neighbours.
+      over n + 2: the higher n, the less each blur takes from the neighbors.
     enabled: >-
       With **Algorithm** at **Starlet Transform** only. The multiscale linear transform builds its Gaussians from the
       scales and ignores it.
@@ -209,13 +209,13 @@ controls:
     kind: check
     default: "On"
     effect: >-
-      Keeps the row's layer in the result while ticked, and leaves it out while not. It is the **Enabled** box of
+      Keeps the row's layer in the result while checked, and leaves it out while not. It is the **Enabled** box of
       **Selected Layer** for that row.
     tradeoff: >-
       Leaving a detail layer out removes every structure of that size, real or noise. Leaving the residual out removes
       the image's base, and what is left is the detail around 0.
     scope: The preview and Apply. A layer view of the preview ignores it.
-    persistence: Until the task closes. **Reset** and a finished Apply tick every row again.
+    persistence: Until the task closes. **Reset** and a finished Apply check every row again.
     note: Its header's tooltip reads "Enable/Disable layer".
   - name: Layer
     kind: radio
@@ -235,7 +235,7 @@ controls:
   - name: NR
     kind: readout
     default: ""
-    effect: Shows a dot while the row's **Noise Reduction** is ticked, and a dash for the residual, which has none.
+    effect: Shows a dot while the row's **Noise Reduction** is checked, and a dash for the residual, which has none.
     note: Its header's tooltip reads "Noise Reduction enabled".
 ```
 
@@ -245,23 +245,23 @@ controls:
   - name: Enable All
     kind: button
     default: ""
-    effect: Ticks every row of the table, the residual included.
+    effect: Checks every row of the table, the residual included.
     range: The biases and the noise reduction of every row stay as they are.
     enabled: Disabled while Apply runs, as is every control of the task's groups.
     note: Its tooltip reads "Enable all layers".
   - name: Disable All
     kind: button
     default: ""
-    effect: Unticks every row, the residual included.
+    effect: Unchecks every row, the residual included.
     tradeoff: >-
       The layers then add up to 0, before **Deringing** and **Dynamic Range Extension** act, and **Amount** and the mask
-      mix the original back. It is of use only to tick layers back one at a time and see them alone.
+      mix the original back. It is of use only to turn layers back on one at a time and see them alone.
     note: Its tooltip reads "Disable all layers".
   - name: Reset Biases
     kind: button
     default: ""
     effect: Sets the bias of every row to 0.
-    range: It leaves the ticks and the noise reduction of every row as they are.
+    range: It leaves the check marks and the noise reduction of every row as they are.
     note: Its tooltip reads "Reset all layer biases to 0".
 ```
 
@@ -273,7 +273,7 @@ controls:
     default: "Off"
     effect: >-
       Weighs the noise reduction pixel by pixel with a mask made from the channel itself: the channel times
-      **Amplification**, held between 0 and 1, turned round while **Inverted** is ticked, blurred by **Smoothness** and
+      **Amplification**, held between 0 and 1, turned round while **Inverted** is checked, blurred by **Smoothness** and
       held between 0 and 1 again. Where the mask is white the thresholds act in full, and where it is black not at all.
     enabled: >-
       It acts only while the **Noise Reduction** of a layer or **k-Sigma Thresholding** is on. Otherwise it is not built
@@ -282,10 +282,10 @@ controls:
     scope: >-
       The **Amount** of every layer's noise reduction and of **k-Sigma Thresholding**, multiplied by the mask. It does
       not weigh **Bias**, **Deringing**, the **Large-Scale Transfer Function** or the **Dynamic Range Extension**, and it
-      is not the mask on the target's view, which blends the whole result afterwards.
-    persistence: Until the task closes. **Reset** and a finished Apply untick it.
+      is not the mask on the target's view, which blends the whole result afterward.
+    persistence: Until the task closes. **Reset** and a finished Apply uncheck it.
     note: >-
-      With **Inverted** ticked and **Amplification** at 100, every sample at or above 0.01 gets no noise reduction,
+      With **Inverted** checked and **Amplification** at 100, every sample at or above 0.01 gets no noise reduction,
       which is nearly the whole of a linear master.
   - name: Amplification
     kind: spinbox
@@ -314,21 +314,21 @@ controls:
     default: "Off"
     effect: >-
       Shows the mask of each channel in the preview in place of the result, white where the thresholds act in full.
-    enabled: While **Linear Mask** is ticked. It comes before the layer views of the **Preview** list.
+    enabled: While **Linear Mask** is checked. It comes before the layer views of the **Preview** list.
     tradeoff: >-
-      **Amount** and the mask on the target's view act on it afterwards, as on any preview, so below an **Amount** of 1,
+      **Amount** and the mask on the target's view act on it afterward, as on any preview, so below an **Amount** of 1,
       or under a view mask, the original shows through. Set **Amount** to 1, disable the view's mask, and choose
       **Linear** in the canvas's **Display Mode** to read it.
     scope: The preview and **Take snapshot** only. **Apply** writes the result, not the mask.
-    persistence: Until the task closes. **Reset** and a finished Apply untick it.
+    persistence: Until the task closes. **Reset** and a finished Apply uncheck it.
   - name: Inverted
     kind: check
     default: "On"
     effect: >-
-      Turns the mask round before it is blurred: 1 minus the amplified channel. Ticked, the faint parts get the full
-      thresholds and the bright ones are spared. Unticked, the bright parts get them.
+      Turns the mask round before it is blurred: 1 minus the amplified channel. Checked, the faint parts get the full
+      thresholds and the bright ones are spared. Unchecked, the bright parts get them.
     scope: The mask of **Linear Mask** and **Preview Mask**.
-    persistence: Until the task closes. **Reset** and a finished Apply tick it again.
+    persistence: Until the task closes. **Reset** and a finished Apply check it again.
   - name: k-Sigma Thresholding
     kind: check
     default: "Off"
@@ -339,8 +339,8 @@ controls:
     range: It runs after each layer's own **Noise Reduction**, so the two add up on a layer that has both.
     enabled: It does nothing while **Threshold (k)** or its **Amount** is 0.
     tradeoff: Faint real detail below the threshold goes with the noise.
-    scope: The preview and Apply, on every detail layer, weighed by **Linear Mask** while that is ticked.
-    persistence: Until the task closes. **Reset** and a finished Apply untick it.
+    scope: The preview and Apply, on every detail layer, weighed by **Linear Mask** while that is checked.
+    persistence: Until the task closes. **Reset** and a finished Apply uncheck it.
   - name: Threshold (k)
     kind: spinbox
     default: "3.00"
@@ -362,17 +362,17 @@ controls:
       Mixes the thresholded coefficients with the ones before. At 1 the threshold acts in full and at 0 not at all. In
       between, a coefficient below the threshold keeps 1 minus this value of itself.
     tradeoff: Lower keeps more of every coefficient, grain and detail together.
-    scope: Every detail layer, multiplied by the mask of **Linear Mask** while that is ticked.
+    scope: Every detail layer, multiplied by the mask of **Linear Mask** while that is checked.
     persistence: Until the task closes. **Reset** and a finished Apply return it to its default.
   - name: Soft Threshold
     kind: check
     default: "On"
     effect: >-
-      Ticked, a coefficient below the threshold becomes 0 and a larger one moves closer to 0 by the threshold. Unticked,
+      Checked, a coefficient below the threshold becomes 0 and a larger one moves closer to 0 by the threshold. Unchecked,
       a coefficient below the threshold becomes 0 and the others are kept whole, one exactly at the threshold included.
     tradeoff: Soft is smoother and weakens all the structure it keeps a little. Hard keeps strong structure whole and can look harsher.
     scope: "**k-Sigma Thresholding** only. The **Noise Reduction** of a layer is always soft."
-    persistence: Until the task closes. **Reset** and a finished Apply tick it again.
+    persistence: Until the task closes. **Reset** and a finished Apply check it again.
   - name: Use MRS
     kind: check
     default: "Off"
@@ -381,8 +381,8 @@ controls:
       times the last estimate, so that structure counts less in it.
     tradeoff: It adds passes over Layer 1. It changes only the noise estimate and keeps no map of where structure lies.
     scope: >-
-      The noise of every layer, for the layers' own **Noise Reduction** too, while **k-Sigma Thresholding** is ticked.
-    persistence: Until the task closes. **Reset** and a finished Apply untick it.
+      The noise of every layer, for the layers' own **Noise Reduction** too, while **k-Sigma Thresholding** is checked.
+    persistence: Until the task closes. **Reset** and a finished Apply uncheck it.
     note: Its tooltip reads "Use Multiresolution Support for sigma estimation".
   - name: Deringing
     kind: check
@@ -396,7 +396,7 @@ controls:
     enabled: It does nothing while **Dark** and **Bright** are both 0.
     tradeoff: It can soften real high-contrast detail.
     scope: The preview and Apply, on each channel by its own edges. **Linear Mask** does not weigh it.
-    persistence: Until the task closes. **Reset** and a finished Apply untick it.
+    persistence: Until the task closes. **Reset** and a finished Apply uncheck it.
   - name: Dark
     kind: spinbox
     default: "0.10"
@@ -406,7 +406,7 @@ controls:
       the dark rings. Higher removes more of them. At 1, a coefficient on the strongest edges loses its whole negative
       part.
     tradeoff: Too high a value flattens dark structure along edges.
-    scope: The preview and Apply, while **Deringing** is ticked.
+    scope: The preview and Apply, while **Deringing** is checked.
     persistence: Until the task closes. **Reset** and a finished Apply return it to its default.
   - name: Bright
     kind: spinbox
@@ -416,7 +416,7 @@ controls:
       Pulls the positive coefficients near edges toward 0, and lowers a result that rose above the original there:
       the bright rings. Higher removes more of them.
     tradeoff: Too high a value flattens highlights and star cores along edges.
-    scope: The preview and Apply, while **Deringing** is ticked.
+    scope: The preview and Apply, while **Deringing** is checked.
     persistence: Until the task closes. **Reset** and a finished Apply return it to its default.
   - name: Output Deringing Maps
     kind: check
@@ -429,7 +429,7 @@ controls:
       parentheses when **Channel** is not **RGB**, as `M42 - Deringing Dark Map (Red)`. Each is a 32-bit floating-point
       image with one channel for each channel or component worked on.
     enabled: >-
-      While **Deringing** is ticked. Both maps are made even when **Dark** or **Bright** is 0, and that map is then
+      While **Deringing** is checked. Both maps are made even when **Dark** or **Bright** is 0, and that map is then
       black.
     tradeoff: >-
       They hold the change to the layers, not the pull on the result that follows, so they are no exact difference
@@ -453,7 +453,7 @@ controls:
     range: >-
       The residual is first multiplied by its weight and held between 0 and 1, and the curve's result is added back
       with a weight of 1.
-    enabled: It does nothing while the residual's row is unticked.
+    enabled: It does nothing while the residual's row is unchecked.
     tradeoff: >-
       Every choice but **None** makes the result nonlinear, and the image is still recorded as it was. **Hyperbolic**
       brightens only the tones below 1 - b and sends 1 to 1 / (1 + b), so white turns gray.
@@ -501,10 +501,10 @@ controls:
   - name: Enabled
     kind: check
     default: "On"
-    effect: Keeps the chosen layer in the result while ticked. It is the **En** box of the layer's row.
+    effect: Keeps the chosen layer in the result while checked. It is the **En** box of the layer's row.
     range: It applies to the residual too.
     scope: The preview and Apply.
-    persistence: For each layer until the task closes. **Reset** and a finished Apply tick it on every layer.
+    persistence: For each layer until the task closes. **Reset** and a finished Apply check it on every layer.
   - name: Layer 1
     kind: readout
     default: Layer 1
@@ -515,7 +515,7 @@ controls:
     kind: button
     default: ""
     effect: >-
-      Copies the chosen layer's tick and **Bias** to every other row, and its **Noise Reduction** values to every other
+      Copies the chosen layer's check mark and **Bias** to every other row, and its **Noise Reduction** values to every other
       detail layer.
     range: >-
       The residual gets no noise reduction, and copying from the residual leaves the detail layers' noise reduction as
@@ -528,7 +528,7 @@ controls:
     kind: button
     default: ""
     effect: >-
-      Returns the chosen layer to ticked, a bias of 0, noise reduction off, **Threshold (σ)** at 0.150, **Amount** at
+      Returns the chosen layer to checked, a bias of 0, noise reduction off, **Threshold (σ)** at 0.150, **Amount** at
       0.50 and **Iterations** at 1.
     tradeoff: Its **Amount** of 0.50 is not the 1.00 the task opens with and **Reset** gives.
   - name: Bias
@@ -555,12 +555,12 @@ controls:
     effect: >-
       Shrinks the chosen detail layer's coefficients toward 0: those smaller than the threshold become 0 and the larger
       ones move closer to 0 by the threshold, once for each of the **Iterations**.
-    enabled: Disabled for the residual. Ticking it shows a dot in the layer's row.
+    enabled: Disabled for the residual. Checking it shows a dot in the layer's row.
     tradeoff: Weak real structure of that size goes with the noise.
     scope: >-
       The chosen layer, in the preview and Apply, before **k-Sigma Thresholding** and **Deringing**, weighed by **Linear
-      Mask** while that is ticked.
-    persistence: For each layer until the task closes. **Reset** and a finished Apply untick it on every layer.
+      Mask** while that is checked.
+    persistence: For each layer until the task closes. **Reset** and a finished Apply uncheck it on every layer.
   - name: Threshold (σ)
     kind: spinbox
     default: "0.150"
@@ -574,7 +574,7 @@ controls:
       transform that is mostly the layer's own noise. With the starlet and **B3 Spline (5)** it is the noise of Layer 1
       on every layer, from 4 to nearly 90 times the noise of Layers 2 to 6.
     tradeoff: The same value is therefore much stronger on the deep layers of the starlet than on its Layer 1.
-    scope: The chosen layer, weighed by **Linear Mask** while that is ticked.
+    scope: The chosen layer, weighed by **Linear Mask** while that is checked.
     persistence: For each layer until the task closes. **Reset** and a finished Apply return it to its default.
   - name: Amount
     object: nrAmountSpinBox
@@ -587,7 +587,7 @@ controls:
       The task opens with 1.00 on every layer and **Reset** gives 1.00, while **Reset Layer** and a layer added by
       raising **Detail Layers** start at 0.50.
     tradeoff: Lower it before you add **Iterations**. Lower keeps more of every coefficient.
-    scope: The chosen layer, multiplied by the mask of **Linear Mask** while that is ticked.
+    scope: The chosen layer, multiplied by the mask of **Linear Mask** while that is checked.
     persistence: For each layer until the task closes.
   - name: Iterations
     kind: spinbox
@@ -633,7 +633,7 @@ controls:
     default: "On"
     effect: Shows the result in the canvas, with **Amount** and the mask applied, or the view the **Preview** list chooses.
     range: >-
-      The canvas opens with a **Preview area** of 1200 by 1200 pixels in the middle of the image, labelled "Preview:
+      The canvas opens with a **Preview area** of 1200 by 1200 pixels in the middle of the image, labeled "Preview:
       Multiscale Linear Transform", or the whole image when it is smaller.
     tradeoff: >-
       The area is split into layers as an image of its own: its noise is measured inside it, and its deep layers see
@@ -652,11 +652,11 @@ controls:
       (All Changes)** as 0.5 + k × w, gray where the layer is 0, **Layer (Increasing Pixels)** its positive part on
       black and **Layer (Decreasing Pixels)** its negative part on black.
     range: >-
-      A layer view splits the image as it is and ignores the tick, the noise reduction, the thresholds, **Linear Mask**,
+      A layer view splits the image as it is and ignores the check mark, the noise reduction, the thresholds, **Linear Mask**,
       the deringing and the residual's curve. At a bias of 0 it is uniform gray or black. A negative bias turns **Layer
       (All Changes)** round and leaves the other two black.
     enabled: >-
-      While **Preview** is ticked. Disabled while Apply runs. **Preview Mask** comes before it, and with no row chosen
+      While **Preview** is checked. Disabled while Apply runs. **Preview Mask** comes before it, and with no row chosen
       the layer views show the processed image. Its tooltip reads "Select what the preview shows".
     tradeoff: >-
       A layer view is no result: **Amount** below 1 and the mask on the view mix the original into it. Read it with
@@ -667,7 +667,7 @@ controls:
     kind: button
     default: ""
     effect: >-
-      Returns every value of the task to its default: the transform, six rows ticked with a bias of 0 and no noise
+      Returns every value of the task to its default: the transform, six rows checked with a bias of 0 and no noise
       reduction, Layer 1 chosen, every group of **Global Settings** off and **Processed Image**. One preview follows.
     range: It leaves **Target Image**, **Channel** and **Preview** as they are.
   - name: Apply
@@ -726,12 +726,12 @@ cut at four deviations. Layer \(l\) holds \(w_l = c_{l-1} - c_l\), the residual 
 
 \[ c_0 = \sum_{l=1}^{n} w_l + c_n \tag{1} \]
 
-so the layers give the channel back when nothing is changed. A ticked layer of **Bias** \(b\) is added back with the
+so the layers give the channel back when nothing is changed. A checked layer of **Bias** \(b\) is added back with the
 weight
 
 \[ \beta = \begin{cases} 1 + b & b \le 0 \\ 1 + g\,b & b > 0 \end{cases} \tag{2} \]
 
-where \(g\) is 8 on Layer 1 of the multiscale linear transform and 6 elsewhere. An unticked layer weighs 0.
+where \(g\) is 8 on Layer 1 of the multiscale linear transform and 6 elsewhere. An unchecked layer weighs 0.
 
 The noise of Layer 1 is \(\sigma_1 = \operatorname{median}|w_1| / 0.6745\). The task splits a single bright pixel with
 the same transform, and \(\rho_l\) is the root of the sum of squares of layer \(l\)'s response. Then
@@ -760,13 +760,13 @@ sum of the weighted layers, and \(L\) and \(H\) the values of **Low Range** and 
 - The transform works in single precision on every pixel type, so a 64-bit floating-point image gets a result of
   single precision.
 - A sample that is no finite number, or that the image marks as invalid, does not stop the run. It counts as 0 for its
-  neighbours, and the result keeps it as it was.
+  neighbors, and the result keeps it as it was.
 - **Cancel** stops the run at its next check, and nothing is written and no map opens.
 
 ### Worked example
 
 The image is a 1,100 by 820 crop of the middle of the linear master. The task keeps its defaults, with **k-Sigma
-Thresholding** ticked and its **Amount** at 0.70. Each channel is thresholded by its own noise, which in this master
+Thresholding** checked and its **Amount** at 0.70. Each channel is thresholded by its own noise, which in this master
 is about 0.0003 in red, 0.001 in green and 0.0007 in blue from one pixel to the next.
 
 Suppose the task measures the green channel's noise at 0.001. Equation (3) then gives its six layers a noise of
@@ -790,7 +790,7 @@ images:
     label: After
 caption: >-
   A 1,100 by 820 crop of the middle of the linear Carina master, before and after Apply with k-Sigma Thresholding
-  ticked and its Amount at 0.70. Both are stretched alike with Histogram Transformation, Shadows and Midtones at 0.02,
+  checked and its Amount at 0.70. Both are stretched alike with Histogram Transformation, Shadows and Midtones at 0.02,
   and shown at 100 % in the Linear display mode.
 ```
 
@@ -819,7 +819,7 @@ Noise Reduction on Layer 1 changes almost nothing
 :   **Fix.** Reduce the noise of Layers 2 and 3, or choose **Starlet Transform**, whose Layer 1 holds most of the grain.
 
 Linear Mask changes nothing, or takes the noise reduction away
-:   **Cause.** It weighs only the thresholds, and with **Inverted** ticked at an **Amplification** of 100 its weight is
+:   **Cause.** It weighs only the thresholds, and with **Inverted** checked at an **Amplification** of 100 its weight is
     0 on every sample above 0.01.
 :   **Fix.** Turn on a noise reduction, then lower **Amplification** until **Preview Mask** shows the faint areas light.
 

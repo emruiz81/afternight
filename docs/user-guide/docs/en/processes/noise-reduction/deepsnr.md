@@ -42,12 +42,12 @@ channels and header, and adds one step to its [history](../../reference/glossary
 image: ../../assets/images/processes/noise-reduction/deepsnr.webp
 alt: >-
   The DeepSNR task's column, with no readout at its top. Under the column's header, Target Image at RGB, the
-  Pre-Stretch linear image box ticked, Stride with a box reading Default (480) and a grayed box reading 480 beside it,
+  Pre-Stretch linear image box checked, Stride with a box reading Default (480) and a grayed box reading 480 beside it,
   Weights, an empty field whose gray hint names the default weights file, cut short, with a Browse button, and the
   line DeepSNR is configured and ready to use, with a Configure button under it. The rest of the column is empty down
   to Close and OK in the footer.
 caption: >-
-  DeepSNR on the linear Carina master with Pre-Stretch linear image ticked, Stride at Default (480) and Weights empty,
+  DeepSNR on the linear Carina master with Pre-Stretch linear image checked, Stride at Default (480) and Weights empty,
   once AfterNight knows where the program is. The column has no readout, since the task has no preview.
 ```
 
@@ -55,7 +55,7 @@ caption: >-
 
 - Install DeepSNR 1.2.0 or newer from its author's site, and keep its package together as it comes. AfterNight does
   not include it, and the network is needed only to download it.
-- DeepSNR has a licence of its own, not AfterNight's. It allows astrophotography only, forbids using the program, its
+- DeepSNR has a license of its own, not AfterNight's. It allows astrophotography only, forbids using the program, its
   parts or its results to build commercial software, and limits sharing full-size raw images that show what it does.
   Read `LICENSE.txt` in its package.
 - Denoise a calibrated and stacked [master](../../reference/glossary.md#master) whose noise is random. Its author
@@ -75,7 +75,7 @@ caption: >-
 2. **Point AfterNight at DeepSNR.** When the line names a problem, click **Configure**, then **Detect** beside
    **DeepSNR:** and the settings' **OK**. The line reads "DeepSNR is configured and ready to use."
 3. **Check the target.** **Target Image** names the image or sequence **OK** replaces.
-4. **Choose the pre-stretch.** Tick **Pre-Stretch linear image** for a
+4. **Choose the pre-stretch.** Check **Pre-Stretch linear image** for a
    [linear image](../../reference/glossary.md#linear-image), so the program sees a visible picture. Leave it off for a
    stretched one.
 5. **Leave the stride.** Keep **Stride** at **Default (480)** for the first run.
@@ -111,7 +111,7 @@ controls:
     kind: combo
     default: Default (480)
     options: [Default (480), Conservative (256), Custom]
-    effect: Sets how many pixels apart the program places its windows of 512 pixels. **Default (480)**, the program's own default, overlaps neighbours by 32 pixels, **Conservative (256)** by 256, and **Custom** takes the box beside it.
+    effect: Sets how many pixels apart the program places its windows of 512 pixels. **Default (480)**, the program's own default, overlaps neighbors by 32 pixels, **Conservative (256)** by 256, and **Custom** takes the box beside it.
     enabled: Once the line above **Configure** says DeepSNR is ready. Disabled while a run works.
     tradeoff: More overlap can hide the seams between windows, and repeats work. **Conservative (256)** evaluates more than three times as many windows as **Default (480)**. Less overlap is faster and leaves the program fewer shared pixels where it merges the windows.
     scope: The whole image, or every frame of a sequence, all channels together. The program receives it as `--stride`.
@@ -121,7 +121,7 @@ controls:
     kind: spinbox
     default: "480"
     widget: {min: 2, max: 512, step: 2}
-    effect: Sets the stride when **Custom** is chosen. Lower overlaps the windows more, and 512 leaves no overlap between neighbours.
+    effect: Sets the stride when **Custom** is chosen. Lower overlaps the windows more, and 512 leaves no overlap between neighbors.
     range: Even values only. An odd value you type is lowered to the even value below it.
     enabled: With **Custom** chosen, once the line above **Configure** says DeepSNR is ready. Disabled while a run works.
     tradeoff: Halving the stride roughly quadruples the windows the model evaluates, and the time with them, and a very small stride need not look better. 512 does the least work and gives the merge no shared pixels.
@@ -131,17 +131,17 @@ controls:
     default: ""
     effect: Names a model file for the program to run instead of its own. Empty runs the program's default, model 2, which takes grayscale and RGB images.
     range: >-
-      The empty field shows "Default DeepSNR_weights_v2.onnx" in grey. A path is passed to the program after
+      The empty field shows "Default DeepSNR_weights_v2.onnx" in gray. A path is passed to the program after
       `--weights` as you typed it, without the spaces around it, and a relative path is read from the program's own
       folder.
     enabled: Once the line above **Configure** says DeepSNR is ready. Disabled while a run works.
     tradeoff: >-
-      AfterNight does not check the file, its model, the channels it takes or its licence. A file the program cannot
+      AfterNight does not check the file, its model, the channels it takes or its license. A file the program cannot
       use makes the run fail, and another model gives another result. Weights are no strength control. A larger model
       takes longer to load and more memory.
     scope: The whole image, or every frame of a sequence, with the channels the model takes.
     persistence: Until the task closes. It is not saved, and the history step leaves it out. The lineage keeps it among the program's arguments.
-    note: The package's folder of models holds `DeepSNR_weights_v1.onnx` and `DeepSNR_weights_v2.onnx`. Model 1 is the older model and takes RGB images only. Change the weights only after a run with the default model to compare with, and with a model whose origin, channels and licence you know.
+    note: The package's folder of models holds `DeepSNR_weights_v1.onnx` and `DeepSNR_weights_v2.onnx`. Model 1 is the older model and takes RGB images only. Change the weights only after a run with the default model to compare with, and with a model whose origin, channels and license you know.
   - name: Browse
     kind: button
     default: ""
@@ -151,7 +151,7 @@ controls:
       empty, it opens in the package's folder of models, `lib\deepsnr` beside the program's `bin` folder when there
       is one, such as `C:\Program Files\DeepSNR\lib\deepsnr`, and in the program's own folder otherwise.
     enabled: Once the line above **Configure** says DeepSNR is ready. Disabled while a run works.
-    tradeoff: A model of unknown origin can fail, give an unsuitable result or come under another licence.
+    tradeoff: A model of unknown origin can fail, give an unsuitable result or come under another license.
     persistence: The dialog's folder is remembered for the next time. The path stays in **Weights** until the task closes.
   - name: Target Image
     kind: combo
@@ -186,7 +186,7 @@ controls:
     persistence: The program's path is kept in the settings, as `tools/deepsnrPath`, for every session and every DeepSNR task. The line is worked out again each time. After a run it reads ready again without asking the program.
     note: >-
       For a path that is not found or not executable, click **Configure** and choose the program itself. Keep the
-      program, its runtime files, its models, its README and its licence where its installer or archive put them, and
+      program, its runtime files, its models, its README and its license where its installer or archive put them, and
       do not mix files of different packages. For a version that cannot be read, run `deepsnr --machine-info` or
       `deepsnr --version` in a terminal to see what the program answers.
   - name: Configure
@@ -305,7 +305,7 @@ and a value at or below \(S_j\) becomes 0. When every channel's median is above 
 [Histogram Transformation](../stretching/histogram-transformation.md). The program's answer \(p'\) comes back as
 \(S_j + (1 - S_j)\,f_{1 - m_j}(p')\), and then through equation (1) the other way.
 
-The program places a window of 512 pixels every \(s\) pixels, the stride, so two neighbours share
+The program places a window of 512 pixels every \(s\) pixels, the stride, so two neighbors share
 
 \[ o = 512 - s \tag{3} \]
 
@@ -323,7 +323,7 @@ pixels. Where it places the last windows and how it blends them is not published
   validity admits": replace it, or mark it invalid, first. A channel without a valid sample cannot be pre-stretched.
 - How the trained model treats the edges, invalid pixels and the meeting of its windows is the program's own, and
   not published.
-- A failed, crashed or cancelled run leaves the target as it was.
+- A failed, crashed or canceled run leaves the target as it was.
 
 ### Worked example
 
@@ -332,7 +332,7 @@ median absolute deviation is 0.0026. Its samples run from about -0.02 to 1.84, s
 and \(H = 1.84\). One code of the handed file is then 0.000028, and that spread covers about 90 codes.
 The median is handed as 0.0256, near code 1,680: without the pre-stretch the program sees a nearly black picture.
 
-Tick **Pre-Stretch linear image**, leave **Stride** at **Default (480)** and **Weights** empty, and click **OK**. For
+Check **Pre-Stretch linear image**, leave **Stride** at **Default (480)** and **Weights** empty, and click **OK**. For
 each channel, equation (2) gives \(S \approx 0.0217\) and \(m \approx 0.0116\). The median is handed at about 0.254,
 near code 16,650, and the spread at about 0.07: the program sees a gray, grainy background. On the way back, the
 inverse returns the background near 0.0277. The history reads
@@ -342,10 +342,10 @@ inverse returns the background near 0.0277. The history reads
 
 | Situation | Start | Then adjust |
 | --- | --- | --- |
-| A linear master | **Pre-Stretch linear image** ticked, **Default (480)**, **Weights** empty | Compare at 100 %. If the tones look wrong, try the pre-stretch off on a duplicate. |
+| A linear master | **Pre-Stretch linear image** checked, **Default (480)**, **Weights** empty | Compare at 100 %. If the tones look wrong, try the pre-stretch off on a duplicate. |
 | A stretched image | **Pre-Stretch linear image** off, **Default (480)** | Compare at 100 %, under the same display. |
 | Squares or seams in the result | Undo, then **Conservative (256)** with the same **Weights** | **Custom** below 256 only if 256 still shows them. |
-| The result looks too smooth | **Weights** empty, since nothing sets the strength | Blend it with a duplicate of the original afterwards. |
+| The result looks too smooth | **Weights** empty, since nothing sets the strength | Blend it with a duplicate of the original afterward. |
 
 ## When it goes wrong
 
@@ -371,7 +371,7 @@ inverse returns the background near 0.0277. The history reads
 :   **Cause.** The image is smaller than the program's window on a side.
 :   **Fix.** Use a larger image or another denoiser, rather than enlarge the image.
 
-"DeepSNR takes a grey or colour picture, not a colour filter array mosaic; demosaic the image first"
+"DeepSNR takes a gray or color picture, not a color filter array mosaic; demosaic the image first"
 :   **Cause.** The image is a raw mosaic. "DeepSNR supports grayscale and RGB images only." means it has neither one
     channel nor three.
 :   **Fix.** Debayer the mosaic, or make a grayscale or RGB copy.
@@ -393,7 +393,7 @@ The result shows a pattern of squares
 Faint structure, small stars or the tones changed
 :   **Cause.** The model smoothed what it took for noise, or the pre-stretch ran on a stretched image, which the
     task does not check.
-:   **Fix.** Undo the step, tick the pre-stretch only for a linear image, and blend the result with a duplicate of the
+:   **Fix.** Undo the step, check the pre-stretch only for a linear image, and blend the result with a duplicate of the
     original to keep part of it.
 
 ## Related
@@ -420,7 +420,7 @@ Faint structure, small stars or the tones changed
   and channels it suits and its limits with correlated noise such as walking noise.
 - The [locations of the command-line installers](https://starnetastro.com/documentation/cli-installers/), for the
   versions, hashes, runtimes and installed paths of each platform.
-- [ONNX Runtime](https://onnxruntime.ai), by Microsoft, under the MIT licence, which the Windows package of DeepSNR
+- [ONNX Runtime](https://onnxruntime.ai), by Microsoft, under the MIT license, which the Windows package of DeepSNR
   carries with its notices to run the model.
 - DeepSNR names NAFNet as the basis of its network: the
   [official NAFNet implementation](https://github.com/megvii-research/NAFNet), and Liangyu Chen, Xiaojie Chu, Xiangyu
@@ -431,5 +431,5 @@ Faint structure, small stars or the tones changed
   deviation of zero taken as 0.001, and the shadows and midtones they give - is derived from the automatic stretch
   of [Siril](https://gitlab.com/free-astro/siril/-/blob/72503e4be1b1cc355272fc61da2f1cb603d0c47d/src/filters/mtf.c),
   by Francois Meyer and team free-astro, Copyright (C) 2005-2011 Francois Meyer and Copyright (C) 2012-2024 team
-  free-astro, under the GNU General Public License, version 3 or later, and is distributed under that licence.
+  free-astro, under the GNU General Public License, version 3 or later, and is distributed under that license.
   **About > About AfterNight** credits it.

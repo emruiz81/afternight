@@ -1150,7 +1150,7 @@ bool writeAckMessage(QLocalSocket* socket, const int timeout_ms, const an::ui::e
     {
         if (error)
         {
-            *error = "Extension host acknowledgement socket is null";
+            *error = "Extension host acknowledgment socket is null";
         }
         return false;
     }
@@ -1171,7 +1171,7 @@ bool writeAckMessage(QLocalSocket* socket, const int timeout_ms, const an::ui::e
     {
         if (error)
         {
-            *error = "Failed to write the extension host handshake acknowledgement";
+            *error = "Failed to write the extension host handshake acknowledgment";
         }
         return false;
     }

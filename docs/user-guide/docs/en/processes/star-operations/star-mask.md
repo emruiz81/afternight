@@ -44,10 +44,10 @@ image: ../../assets/images/processes/star-operations/star-mask.webp
 alt: >-
   The Star Mask task's column. At its top the compact readout of the preview: the plate solution's scale, a small
   grayscale histogram near the left edge, the clipped fractions, and Min, Max, Mean, Median and StdDev with their
-  change from the image, the median at 0.0276. Below it the column's header, the Preview box ticked, Preview area
-  unticked and the Processed button, Target Image at RGB, and the Detection section with Radius at 5 and Threshold at
-  1.00, the unticked Amplitude Range group grayed at 0.00 and 1.00, Roundness Threshold at 0.50, the unticked
-  Roundness Range group grayed at 1.00, Convergence at 1 beside the unticked Relax PSF Checks, and Profile Type at
+  change from the image, the median at 0.0276. Below it the column's header, the Preview box checked, Preview area
+  unchecked and the Processed button, Target Image at RGB, and the Detection section with Radius at 5 and Threshold at
+  1.00, the unchecked Amplitude Range group grayed at 0.00 and 1.00, Roundness Threshold at 0.50, the unchecked
+  Roundness Range group grayed at 1.00, Convergence at 1 beside the unchecked Relax PSF Checks, and Profile Type at
   Gaussian beside a grayed Minimum Beta at 1.50, where the column is cut. Reset, Close and Apply stand in its footer.
 caption: >-
   Star Mask on the linear Carina master with the detection at its defaults and the preview area off, as the worked
@@ -79,13 +79,13 @@ caption: >-
    **Autostretch** the mask's soft edges look brighter than they are.
 3. **Find the stars.** Match **Radius** to the size of the stars. Lower **Threshold** to find fainter stars, or raise
    it to leave out noise.
-4. **Leave out what is not a star.** Raise **Roundness Threshold** to refuse elongated fits, and tick **Amplitude
+4. **Leave out what is not a star.** Raise **Roundness Threshold** to refuse elongated fits, and check **Amplitude
    Range** to keep only stars of some brightness.
-5. **Choose the footprint.** Leave **Shaped Areas** ticked for a soft disc on each star, or untick it for solid
+5. **Choose the footprint.** Leave **Shaped Areas** checked for a soft disc on each star, or uncheck it for solid
    ellipses.
 6. **Size the discs.** Raise **Size Factor** to cover each star, add **Pixel Increase** for its halo, and choose
    a **Star Shape**.
-7. **Check the whole image.** Untick **Preview area** in the column's toggles row, and hold ++space++ over the canvas
+7. **Check the whole image.** Uncheck **Preview area** in the column's toggles row, and hold ++space++ over the canvas
    to compare with the original.
 8. **Apply.** Choose **Apply** in the column's footer, or press ++ctrl+enter++. The column's run row shows while the
    run works, then the mask opens as `<target> - STARMASK` in a [workspace](../../reference/glossary.md#workspace), and the task closes.
@@ -123,17 +123,17 @@ controls:
   - name: Amplitude Range
     kind: check
     default: "Off"
-    effect: Ticked, keeps only the stars whose fitted peak above the local sky lies between **Minimum** and **Maximum**, in fractions of full scale.
-    enabled: Its two boxes are disabled while it is unticked. Disabled while Apply runs.
+    effect: Checked, keeps only the stars whose fitted peak above the local sky lies between **Minimum** and **Maximum**, in fractions of full scale.
+    enabled: Its two boxes are disabled while it is unchecked. Disabled while Apply runs.
     tradeoff: It can leave out faint fits on noise, or saturated stars. A narrow window can leave no star. On a linear image whose brightest stars peak above 1, those stars are above any **Maximum**.
     scope: Every fit, after it is made.
-    persistence: Until the task closes. **Reset** unticks it.
+    persistence: Until the task closes. **Reset** unchecks it.
   - name: Minimum
     kind: spinbox
     default: "0.00"
     widget: {min: 0, max: 0.99, step: 0.05, decimals: 2}
     effect: Sets the smallest fitted peak a star may have. Higher leaves out the fainter stars, and the noise fitted as stars.
-    enabled: With **Amplitude Range** ticked.
+    enabled: With **Amplitude Range** checked.
     persistence: Until the task closes. **Reset** returns it to its default.
   - name: Maximum
     object: amplitudeMaximumValue
@@ -142,7 +142,7 @@ controls:
     widget: {min: 0.01, max: 1, step: 0.05, decimals: 2}
     effect: Sets the largest fitted peak a star may have. Lower leaves out the brighter stars.
     range: Below **Minimum**, the run is refused with the reason.
-    enabled: With **Amplitude Range** ticked.
+    enabled: With **Amplitude Range** checked.
     persistence: Until the task closes. **Reset** returns it to its default.
   - name: Roundness Threshold
     kind: spinbox
@@ -156,10 +156,10 @@ controls:
   - name: Roundness Range
     kind: check
     default: "Off"
-    effect: Ticked, sets an upper limit on the same ratio with its **Maximum**. Unticked, the limit is 1, a perfectly round star.
-    enabled: Its box is disabled while it is unticked. Disabled while Apply runs.
+    effect: Checked, sets an upper limit on the same ratio with its **Maximum**. Unchecked, the limit is 1, a perfectly round star.
+    enabled: Its box is disabled while it is unchecked. Disabled while Apply runs.
     tradeoff: It keeps the elongated stars and leaves out the round ones, which is rarely wanted. A narrow band can leave no star.
-    persistence: Until the task closes. **Reset** unticks it.
+    persistence: Until the task closes. **Reset** unchecks it.
   - name: Maximum
     object: roundnessMaximumValue
     kind: spinbox
@@ -167,7 +167,7 @@ controls:
     widget: {min: 0.01, max: 1, step: 0.05, decimals: 2}
     effect: Sets the largest ratio of the two widths a star may have. Lower leaves out the roundest stars.
     range: Below **Roundness Threshold**, the run is refused with the reason.
-    enabled: With **Roundness Range** ticked.
+    enabled: With **Roundness Range** checked.
     persistence: Until the task closes. **Reset** returns it to its default.
   - name: Convergence
     kind: spinbox
@@ -184,7 +184,7 @@ controls:
     range: The roundness and amplitude windows, **Minimum Beta**, and the tests of a finite position and width and a positive brightness still apply.
     enabled: Disabled while Apply runs.
     tradeoff: It keeps more of the difficult stars, and also pairs of stars, edges and poor fits. More candidates reach the fit, which costs time.
-    persistence: Until the task closes. **Reset** unticks it.
+    persistence: Until the task closes. **Reset** unchecks it.
   - name: Profile Type
     kind: combo
     default: Gaussian
@@ -205,27 +205,27 @@ controls:
   - name: Use Lightness
     kind: check
     default: "Off"
-    effect: Ticked, finds the stars of an RGB image in its CIE lightness, L*, which combines the three channels. Unticked, in its green channel. A grayscale image is searched in its one channel either way.
+    effect: Checked, finds the stars of an RGB image in its CIE lightness, L*, which combines the three channels. Unchecked, in its green channel. A grayscale image is searched in its one channel either way.
     enabled: Disabled while Apply runs.
     tradeoff: The lightness costs a conversion and a plane of its own. It is not proportional to the light, so on a linear image it compresses the cores of bright stars, which then measure wider. Green is often the sharpest channel of a one-shot-color camera, which samples it twice.
     scope: Only the plane the stars are searched in. The mask has one channel either way.
-    persistence: Until the task closes. **Reset** unticks it.
+    persistence: Until the task closes. **Reset** unchecks it.
     note: Searched in green, a star fitted 1 pixel wide or less on either axis is not accepted. Searched in the lightness, or in a grayscale image, it can be. In the lightness, a pixel the image marks as invalid reads as black instead of taking the sky's value. The red, green and blue are read as linear when the image is described as linear RGB, and as sRGB-encoded otherwise. On a grayscale image the box only adds `, on the lightness` to the history text.
   - name: Shaped Areas
     kind: check
     default: "On"
-    effect: Ticked, paints each star as a disc whose value falls from its center by the **Star Shape**, with the group's size and growth. Unticked, paints each star as a solid ellipse at full value, from its fitted widths and angle.
-    enabled: Unticked, the five controls of the group are disabled and have no effect. Disabled while Apply runs.
+    effect: Checked, paints each star as a disc whose value falls from its center by the **Star Shape**, with the group's size and growth. Unchecked, paints each star as a solid ellipse at full value, from its fitted widths and angle.
+    enabled: Unchecked, the five controls of the group are disabled and have no effect. Disabled while Apply runs.
     tradeoff: A disc is round even for an elongated star, since its radius comes from the wider width. An ellipse keeps the star's shape and angle, but its edges are hard and no control here grows or softens it.
     scope: The painting only. The same stars are found either way.
-    persistence: Until the task closes. **Reset** ticks it.
+    persistence: Until the task closes. **Reset** checks it.
   - name: Size Factor
     kind: spinbox
     default: "0.50"
     widget: {min: 0.01, max: 1, step: 0.05, decimals: 2}
     effect: Multiplies the star's wider fitted width to give the disc's radius, by equation (3). At 1.00 the radius is the full width at half maximum, and the default halves it. Higher makes every disc larger in proportion to its star.
     range: The box's step grows and shrinks with the value.
-    enabled: With **Shaped Areas** ticked.
+    enabled: With **Shaped Areas** checked.
     tradeoff: Low values cover only the cores. High values on a dense field merge the discs.
     persistence: Until the task closes. **Reset** returns it to its default.
   - name: Pixel Increase
@@ -233,8 +233,8 @@ controls:
     default: "0"
     widget: {min: 0, max: 99, step: 1}
     effect: Adds this many pixels to every disc's radius, after **Size Factor**.
-    enabled: With **Shaped Areas** ticked.
-    tradeoff: It is the same for every star, so it matters most for the small ones, and it merges neighbouring discs sooner.
+    enabled: With **Shaped Areas** checked.
+    tradeoff: It is the same for every star, so it matters most for the small ones, and it merges neighboring discs sooner.
     persistence: Until the task closes. **Reset** returns it to its default.
   - name: Min Size
     kind: spinbox
@@ -242,7 +242,7 @@ controls:
     widget: {min: 0, max: 99, step: 1}
     effect: Leaves out every star whose wider fitted width, doubled, is below this number of pixels. Higher leaves out small stars and hot pixels.
     range: It tests twice the full width at half maximum, as its tooltip says. Above **Max Size**, the run is refused with the reason.
-    enabled: With **Shaped Areas** ticked. Solid ellipses are painted whatever their size.
+    enabled: With **Shaped Areas** checked. Solid ellipses are painted whatever their size.
     persistence: Until the task closes. **Reset** returns it to its default.
   - name: Max Size
     kind: spinbox
@@ -250,7 +250,7 @@ controls:
     widget: {min: 0, max: 99, step: 1}
     effect: Leaves out every star whose wider fitted width, doubled, is above this number of pixels. At the default, a star fitted more than 12.5 pixels wide is left out. Lower leaves out more of the large stars.
     range: It tests twice the full width at half maximum, as its tooltip says.
-    enabled: With **Shaped Areas** ticked.
+    enabled: With **Shaped Areas** checked.
     tradeoff: High values keep large, saturated stars, and any broad structure the detector took for a star.
     persistence: Until the task closes. **Reset** returns it to its default.
   - name: Star Shape
@@ -258,7 +258,7 @@ controls:
     default: Truncated Bell
     options: [Bell, Truncated Bell, Linear, Truncated Linear, Cubic, Quartic]
     effect: "Chooses how a disc's value falls from its center to its edge at three radii, by equation (4). **Bell** falls smoothly from the center. **Truncated Bell** is white out to one radius, then falls as the bell. **Linear** is a cone, and **Truncated Linear** a cone that is white over its inner third. **Cubic** and **Quartic**, the third and the fourth power, stay near white longer and fall more steeply at the edge."
-    enabled: With **Shaped Areas** ticked.
+    enabled: With **Shaped Areas** checked.
     tradeoff: The two bells still hold a little value where the disc ends, which leaves a faint square step around a large star. The truncated shapes cover the star's core fully and leave a narrower soft edge.
     persistence: Until the task closes. **Reset** returns it to **Truncated Bell**.
   - name: Target Image
@@ -273,7 +273,7 @@ controls:
     default: "On"
     effect: Shows the mask in the canvas.
     range: >-
-      The canvas opens with a **Preview area** of 600 by 600 pixels in the middle of the image, labelled "Preview: Star
+      The canvas opens with a **Preview area** of 600 by 600 pixels in the middle of the image, labeled "Preview: Star
       Mask", or the image's size when it is smaller.
     enabled: It stands in the column's toggles row, beside **Preview area**, and is disabled while Apply runs.
     tradeoff: Every change runs the whole detection again over the area, or over the whole image, never over a reduced copy, since the sky and the ranking of the stars are measured on all of it. A preview of the whole image does the work of an Apply, and holds a copy of the image, the mask and the detector's working planes while it runs.
@@ -283,7 +283,7 @@ controls:
   - name: Reset
     kind: button
     default: ""
-    effect: Returns every control of the **Detection** and **Shaped Areas** groups to its default, unticks the two range groups and ticks **Shaped Areas**. One preview follows.
+    effect: Returns every control of the **Detection** and **Shaped Areas** groups to its default, unchecks the two range groups and checks **Shaped Areas**. One preview follows.
     range: It leaves **Target Image**, **Preview**, the preview area and the canvas's floating toolbar as they are.
     enabled: Disabled while Apply runs.
   - name: Apply
@@ -320,7 +320,7 @@ controls:
    takes the value of the sky, so it stops nothing and becomes no star.
 2. The detector measures the sky and the noise of the plane and smooths it with a Gaussian of about 1.83 pixels.
    Candidates are the points of the smoothed plane above the threshold of equation (1) that are the brightest of their
-   box, are backed by enough bright neighbours and are symmetric enough.
+   box, are backed by enough bright neighbors and are symmetric enough.
 3. Each candidate is fitted with a rotated, elliptical Gaussian or Moffat
    [PSF](../../reference/glossary.md#psf), brightest first, until 20,000 stars are accepted. A fit outside the roundness
    or amplitude window, below **Minimum Beta**, wider than the scan's estimate, with too large a residual, or that
@@ -339,13 +339,13 @@ controls:
 
 ### Model
 
-With \(B\) the median of the plane, \(n\) its noise, measured from the differences between neighbouring pixels of each
+With \(B\) the median of the plane, \(n\) its noise, measured from the differences between neighboring pixels of each
 row, and \(s\) the value of **Threshold**, a candidate's peak in the smoothed plane must exceed
 
 \[ T = B + 5\,s\,n \tag{1} \]
 
 With \(w_1 \ge w_2\) a star's fitted full widths at half maximum, its roundness \(w_2 / w_1\) must lie between
-**Roundness Threshold** and the **Maximum** of **Roundness Range**, which is 1 while that group is unticked. With
+**Roundness Threshold** and the **Maximum** of **Roundness Range**, which is 1 while that group is unchecked. With
 \(m_1\) and \(m_2\) the values of **Min Size** and **Max Size**, a disc is painted only when
 
 \[ m_1 \le 2\,w_1 \le m_2 \tag{2} \]
@@ -393,7 +393,7 @@ The image is the linear Carina [master](../../reference/glossary.md#master), sho
 Increase** to 1.00. For a star the detector fits 3 pixels wide, equation (3) gives a radius of 3 pixels instead of 1.5.
 With **Truncated Bell**, equation (4) keeps the mask at 1 out to 3 pixels from the center, where the star has fallen
 to a sixteenth of its peak. The mask is 0.22 at 6 pixels and 0.02 at 9, where the disc ends. At the default 0.50 the
-same star is white only out to 1.5 pixels, where it is at half its peak. In the preview, choose **Linear** and untick
+same star is white only out to 1.5 pixels, where it is at half its peak. In the preview, choose **Linear** and uncheck
 **Preview area**. **Apply** opens `RGB - STARMASK`, a grayscale image in 32-bit floating point of 7246 × 5429 pixels.
 
 ```figure
@@ -418,8 +418,8 @@ caption: >-
 | --- | --- | --- |
 | A mask that covers whole stars, to protect them | **Size Factor** at 1.00, the rest at its defaults | **Pixel Increase** by 1 or 2 until the halos are white at 100 %. |
 | A dense field over bright nebula | **Threshold** at 2, **Min Size** at 4 | **Roundness Threshold** up in steps of 0.1, until the nebula stays black. |
-| Elongated or trailed stars | **Roundness Threshold** at 0.2 | Untick **Shaped Areas** to keep their shape and angle. |
-| A hard selection of the stars | **Shaped Areas** unticked | Grow or soften it afterwards with Morphological Transformation. |
+| Elongated or trailed stars | **Roundness Threshold** at 0.2 | Uncheck **Shaped Areas** to keep their shape and angle. |
+| A hard selection of the stars | **Shaped Areas** unchecked | Grow or soften it afterward with Morphological Transformation. |
 
 ## When it goes wrong
 
@@ -429,7 +429,7 @@ caption: >-
 
 "the searched rectangle is too small for the search radius"
 :   **Cause.** The image, or the preview area, is not more than 4 × **Radius** + 8 pixels wide and tall.
-:   **Fix.** Lower **Radius**, enlarge the preview area, or untick **Preview area**. Nothing was made.
+:   **Fix.** Lower **Radius**, enlarge the preview area, or uncheck **Preview area**. Nothing was made.
 
 "the amplitude window's upper bound is at or above its lower bound", "the largest roundness lies within the unit interval and at or above the smallest" or "the size window is finite, not negative and ordered"
 :   **Cause.** A **Maximum** is below **Minimum** or **Roundness Threshold**, or **Max Size** is below **Min Size**.
@@ -437,11 +437,11 @@ caption: >-
 
 The mask is black
 :   **Cause.** No fit was accepted: **Threshold** is too high, or a window refuses every star.
-:   **Fix.** Press **Reset**, untick **Amplitude Range** and **Roundness Range**, and lower **Threshold** step by step.
+:   **Fix.** Press **Reset**, uncheck **Amplitude Range** and **Roundness Range**, and lower **Threshold** step by step.
 
 Noise, hot pixels or knots of nebula are in the mask
 :   **Cause.** **Threshold** is low, **Relax PSF Checks** is on, or **Min Size** admits fits narrower than a star.
-:   **Fix.** Raise **Threshold**, untick **Relax PSF Checks** and raise **Min Size**, checking at 100 %.
+:   **Fix.** Raise **Threshold**, uncheck **Relax PSF Checks** and raise **Min Size**, checking at 100 %.
 
 The discs cover only the cores of the stars
 :   **Cause.** **Size Factor** multiplies the star's width, and the default halves it.
@@ -450,16 +450,16 @@ The discs cover only the cores of the stars
 The brightest stars are missing from the mask
 :   **Cause.** They are fitted wider than half of **Max Size**, or their peak is above the **Maximum** of **Amplitude
     Range**.
-:   **Fix.** Raise **Max Size**, and untick **Amplitude Range**.
+:   **Fix.** Raise **Max Size**, and uncheck **Amplitude Range**.
 
 Min Size, Max Size, Size Factor or Star Shape change nothing
-:   **Cause.** **Shaped Areas** is unticked, and solid ellipses ignore them.
-:   **Fix.** Tick **Shaped Areas**.
+:   **Cause.** **Shaped Areas** is unchecked, and solid ellipses ignore them.
+:   **Fix.** Check **Shaped Areas**.
 
 The mask Apply made differs from the preview
 :   **Cause.** The preview area is searched as an image of its own, or the **Autostretch** display brightened the
     soft edges.
-:   **Fix.** Untick **Preview area** and choose **Linear** in **Display Mode** before you judge the mask.
+:   **Fix.** Uncheck **Preview area** and choose **Linear** in **Display Mode** before you judge the mask.
 
 ## Related
 
@@ -475,7 +475,7 @@ The mask Apply made differs from the preview
 
 - The star detector is a derived work of the star finder and point-spread-function fit of
   [Siril](https://gitlab.com/free-astro/siril), by Francois Meyer and team free-astro, under the GNU General Public
-  License, version 3 or later, and is distributed under that licence.
+  License, version 3 or later, and is distributed under that license.
   Siril's are the candidate scan and its checks, the saturated plateau, the duplicate radius, and the Gaussian and
   Moffat models with their starting point. The banded scan, the sky put in place of invalid samples and the counted
   refusals are AfterNight's.
@@ -483,4 +483,4 @@ The mask Apply made differs from the preview
   adapted from the star mask of [DeepSkyStacker](https://github.com/deepskystacker/DSS), by Luc Coiffier and the
   DeepSkyStacker contributors, under the BSD 3-Clause License. The radius from the wider width, the
   solid ellipse and its rule for a pixel's area are AfterNight's.
-- **About > About AfterNight** credits both works and reproduces the DeepSkyStacker licence's notice.
+- **About > About AfterNight** credits both works and reproduces the DeepSkyStacker license's notice.

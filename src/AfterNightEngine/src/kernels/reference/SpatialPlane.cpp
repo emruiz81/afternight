@@ -172,7 +172,7 @@ Status checkSpatialImage(const ExecutionContext& execution, SampleType sampleTyp
     if (!execution.valid())
     {
         return spatialFailure(ErrorCode::NotInitialized, operation,
-                              "a neighbourhood filter needs an execution holding an engine-context lease");
+                              "a neighborhood filter needs an execution holding an engine-context lease");
     }
     const Status running = execution.checkCancellation();
     if (running.failed())
@@ -214,7 +214,7 @@ Status checkSpatialImage(const ExecutionContext& execution, SampleType sampleTyp
     if (output.writeBack.domain != DomainMapping::CodeValue)
     {
         return spatialFailure(ErrorCode::InvalidArgument, operation,
-                              "a neighbourhood filter carries its samples across as the numbers they are; a "
+                              "a neighborhood filter carries its samples across as the numbers they are; a "
                               "full-scale domain mapping would make it a filter and a domain change at once");
     }
 
@@ -280,7 +280,7 @@ Status checkSpatialImages(const ExecutionContext& execution, SampleType sampleTy
     if (rangesOverlap(source, sourceLayout.totalBytes(), destination, destinationLayout.totalBytes()))
     {
         return spatialFailure(ErrorCode::IncompatibleArguments, operation,
-                              "the destination shares memory with the source, so a neighbourhood read after a "
+                              "the destination shares memory with the source, so a neighborhood read after a "
                               "partial write would depend on the order the rows were scheduled in");
     }
     return Status::success();

@@ -282,7 +282,7 @@ constexpr std::array<Feature, 6> kFeatures = {{
      QT_TRANSLATE_NOOP("an::ui::DashboardOnboardingPanel", "Sigma clipping, averaging and drizzle"),
      ":/AfterNight/icons/SVG/stack.svg"},
     {QT_TRANSLATE_NOOP("an::ui::DashboardOnboardingPanel", "Background Extraction"),
-     QT_TRANSLATE_NOOP("an::ui::DashboardOnboardingPanel", "Gradient removal and sky modelling"),
+     QT_TRANSLATE_NOOP("an::ui::DashboardOnboardingPanel", "Gradient removal and sky modeling"),
      ":/AfterNight/icons/SVG/area_chart.svg"},
     {QT_TRANSLATE_NOOP("an::ui::DashboardOnboardingPanel", "Enhancement"),
      QT_TRANSLATE_NOOP("an::ui::DashboardOnboardingPanel", "Noise reduction, sharpening and curves"),

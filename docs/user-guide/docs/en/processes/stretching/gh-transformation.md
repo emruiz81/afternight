@@ -43,10 +43,10 @@ image: ../../assets/images/processes/stretching/gh-transformation.webp
 alt: >-
   The Generalized Hyperbolic Transformation task's column, scrolled down to its settings. At its top the compact
   readout of the preview: a small histogram, the clipped fractions, and Min, Max, Mean, Median and StdDev with their
-  change from the image. Below it the column's header, the Preview box ticked, Preview area unticked and the Processed
+  change from the image. Below it the column's header, the Preview box checked, Preview area unchecked and the Processed
   button. The body shows the foot of the lower histogram, a spike at its left edge under a white curve that rises
   steeply, beside a dotted diagonal, then the histogram's toolbar, Channel at RGB, Transformation type at Generalized
-  Hyperbolic with Invert unticked, Stretch factor at 2.5000, Local intensity at 5.0000, Symmetry point at 0.0250,
+  Hyperbolic with Invert unchecked, Stretch factor at 2.5000, Local intensity at 5.0000, Symmetry point at 0.0250,
   Protect shadows at 0.0000 and Protect highlights at 1.0000, each with its slider, and the SP picker's three buttons.
   Reset, Close and Apply stand in the footer.
 caption: >-
@@ -107,9 +107,9 @@ controls:
     kind: readout
     default: ""
     effect: Shows the result, which is the image's counts sent through the curve, with the curve drawn over it.
-    range: One line for a grayscale image and three for RGB. With **Red**, **Green** or **Blue** in **Channel** it draws that channel alone, and with **Lightness**, **Saturation** or **Colour** the component being stretched.
+    range: One line for a grayscale image and three for RGB. With **Red**, **Green** or **Blue** in **Channel** it draws that channel alone, and with **Lightness**, **Saturation** or **Color** the component being stretched.
     enabled: Always shown, and its curve cannot be hidden. Choosing one channel to display in **View Channel** of the canvas's floating toolbar changes the lines of both histograms only until the next change of a value.
-    tradeoff: For **RGB** and the single channels it is a prediction, each count moved to the bin nearest to where its value goes. For **Lightness**, **Saturation** and **Colour** the whole image is stretched and counted again, which takes longer. It leaves the mask out.
+    tradeoff: For **RGB** and the single channels it is a prediction, each count moved to the bin nearest to where its value goes. For **Lightness**, **Saturation** and **Color** the whole image is stretched and counted again, which takes longer. It leaves the mask out.
     scope: The task only. It is redrawn after every change of a value, of the type, of **Channel**, of the target and of **Plot resolution**.
     note: With **Pick from histogram point** on, a click here sets the symmetry point.
   - name: Lower histogram
@@ -148,19 +148,19 @@ controls:
   - name: Channel
     kind: combo
     default: RGB
-    options: [RGB, Red, Green, Blue, Lightness, Saturation, Colour]
-    effect: Chooses what the curve stretches. **RGB** gives the three channels the same curve, each on its own. **Red**, **Green** or **Blue** stretches that channel and keeps the other two exactly. **Lightness** stretches the CIE Lab lightness and keeps the two color coordinates. **Saturation** stretches the HSV saturation and then restores the lightness the pixel had. **Colour** stretches a weighted luminance and multiplies the three channels by one factor.
+    options: [RGB, Red, Green, Blue, Lightness, Saturation, Color]
+    effect: Chooses what the curve stretches. **RGB** gives the three channels the same curve, each on its own. **Red**, **Green** or **Blue** stretches that channel and keeps the other two exactly. **Lightness** stretches the CIE Lab lightness and keeps the two color coordinates. **Saturation** stretches the HSV saturation and then restores the lightness the pixel had. **Color** stretches a weighted luminance and multiplies the three channels by one factor.
     enabled: A grayscale image shows a disabled **Grayscale** instead.
-    tradeoff: One channel alone shifts the color balance. **Lightness**, **Saturation** and **Colour** convert every pixel, which takes longer and more memory, and colors at the edge of the range can round or clip.
-    scope: The preview, Apply and the lines both histograms draw. The mask is blended afterwards.
+    tradeoff: One channel alone shifts the color balance. **Lightness**, **Saturation** and **Color** convert every pixel, which takes longer and more memory, and colors at the edge of the range can round or clip.
+    scope: The preview, Apply and the lines both histograms draw. The mask is blended afterward.
     persistence: Until the task closes. **Reset** and Apply return it to **RGB**.
-    note: With **Linear Stretch** the choices **Lightness**, **Saturation** and **Colour** stretch the three channels, each on its own, as **RGB** does. With **STF Transformation** and **Linked STF** off, they stretch their component with the curve derived from the red channel.
-  - name: Colour clip
+    note: With **Linear Stretch** the choices **Lightness**, **Saturation** and **Color** stretch the three channels, each on its own, as **RGB** does. With **STF Transformation** and **Linked STF** off, they stretch their component with the curve derived from the red channel.
+  - name: Color clip
     kind: combo
     default: Clip
     options: [Clip, Rescale]
     effect: Decides what happens where the common factor would send a channel above 1. **Clip** cuts each channel at 1 on its own. **Rescale** lowers the factor of that pixel until its brightest channel ends at 1.
-    enabled: Shown only with **Channel** at **Colour**.
+    enabled: Shown only with **Channel** at **Color**.
     tradeoff: With **Clip** the ratios between the colors change in bright pixels. **Rescale** keeps them and brightens those pixels less.
     scope: The preview and Apply.
     persistence: Until the task closes. **Reset** and Apply return it to **Clip**. The history does not record it.
@@ -168,8 +168,8 @@ controls:
     kind: combo
     default: Equal weights
     options: [Equal weights, Rec. 709, Manual]
-    effect: Chooses the weights of red, green and blue in the luminance that **Colour** stretches. **Equal weights** weighs the three alike. **Rec. 709** weighs them 0.2126, 0.7152 and 0.0722, the human-weighted luminance of ArcSinh Stretch, so an **Arcsinh** stretch of **Colour** gives what ArcSinh Stretch gives at the same stretch. **Manual** takes the weights from the three **R/G/B** boxes.
-    enabled: Shown only with **Channel** at **Colour**.
+    effect: Chooses the weights of red, green and blue in the luminance that **Color** stretches. **Equal weights** weighs the three alike. **Rec. 709** weighs them 0.2126, 0.7152 and 0.0722, the human-weighted luminance of ArcSinh Stretch, so an **Arcsinh** stretch of **Color** gives what ArcSinh Stretch gives at the same stretch. **Manual** takes the weights from the three **R/G/B** boxes.
+    enabled: Shown only with **Channel** at **Color**.
     tradeoff: "**Rec. 709** follows the eye's sensitivity, so green weighs most and a blue star brightens least. No weights are read from the image or from a color profile."
     scope: The preview, Apply and the luminance both histograms show.
     persistence: Until the task closes. **Reset** and Apply return it to **Equal weights**. The history does not record it.
@@ -180,9 +180,9 @@ controls:
     widget: {min: 0, max: 10, step: 0.1, decimals: 4}
     effect: Sets the weight of red, the first of the three boxes. Higher gives red a larger share of the luminance, lower a smaller one.
     range: The three weights are divided by their sum, so only their proportions count. With all three at zero the channels are weighed equally.
-    enabled: Shown only with **Channel** at **Colour** and **Luminance coeffs** at **Manual**.
+    enabled: Shown only with **Channel** at **Color** and **Luminance coeffs** at **Manual**.
     tradeoff: Uneven weights change which colors drive the common factor, and so which pixels reach 1 first.
-    scope: The luminance of **Colour** only, in the preview and Apply.
+    scope: The luminance of **Color** only, in the preview and Apply.
     persistence: Until the task closes. **Reset** and Apply return it to its default. The history does not record it.
   - name: R/G/B
     object: lumCoeffGValue
@@ -346,7 +346,7 @@ controls:
   - name: Reset
     kind: button
     default: ""
-    effect: Returns every value, **Channel**, **Transformation type**, **Invert**, **Linked STF**, **Colour clip**, **Luminance coeffs** and the three weights to their defaults, turns off an SP picker and restores the zoom of both histograms.
+    effect: Returns every value, **Channel**, **Transformation type**, **Invert**, **Linked STF**, **Color clip**, **Luminance coeffs** and the three weights to their defaults, turns off an SP picker and restores the zoom of both histograms.
     range: It leaves the toolbar's choices, the target and **Preview** as they are.
     scope: The task only. The image is not changed, and Apply is disabled again at the defaults.
   - name: Apply
@@ -355,8 +355,8 @@ controls:
     effect: Stretches the image, or every frame of the sequence, with the type and the values shown, and then returns the controls to their defaults.
     enabled: "While the curve changes the image. It is disabled while the curve is the identity: **Generalized Hyperbolic**, **Histogram Transformation** or **Arcsinh** with the stretch factor at 0, as the task opens, or **Linear Stretch** from 0 to 1. **Image Inversion** and **STF Transformation** always enable it."
     range: While another process is working on the target, it only shows "Another process is executing for this image, please cancel that job first before running this process".
-    scope: The whole image or sequence, on what **Channel** selects, with the mask blended afterwards.
-    persistence: The image and its history keep the result. The history records the type, **Channel**, the stretch factor, the local intensity, the symmetry point, both protection points, and the black and the white point. It does not record the mask, **Colour clip**, the luminance weights, **Linked STF**, the curve an STF derived or the toolbar's choices. The image no longer states a transfer function.
+    scope: The whole image or sequence, on what **Channel** selects, with the mask blended afterward.
+    persistence: The image and its history keep the result. The history records the type, **Channel**, the stretch factor, the local intensity, the symmetry point, both protection points, and the black and the white point. It does not record the mask, **Color clip**, the luminance weights, **Linked STF**, the curve an STF derived or the toolbar's choices. The image no longer states a transfer function.
     note: Closing the task instead discards the values. Nothing of the task is saved between sessions, and it has no presets.
 ```
 
@@ -457,7 +457,7 @@ The bar is the mean over the channels, with **Linked STF** on. With it off, equa
 alone. When every median is above 0.5 the roles turn round, and a white point is derived instead of the black
 point.
 
-**Colour** forms the luminance \(Y = w_R R + w_G G + w_B B\), with weights that sum to 1, and multiplies the three
+**Color** forms the luminance \(Y = w_R R + w_G G + w_B B\), with weights that sum to 1, and multiplies the three
 channels by one factor \(k\). **Rescale** uses the second factor:
 
 \[ k = \frac{F(Y)}{Y}, \qquad k' = \frac{k}{\max\bigl(1,\ k \cdot \max(R, G, B)\bigr)} \tag{8} \]
@@ -470,7 +470,7 @@ channels by one factor \(k\). **Rescale** uses the second factor:
   preview then reports "The preview failed" and Apply "Error executing the process", and nothing is written.
 - A 64-bit floating-point or 32-bit integer image is computed in double precision, every other type in single
   precision. In the channels left alone, floating-point samples outside 0 to 1 are kept. After **Lightness**,
-  **Saturation** or **Colour**, all three channels lie between 0 and 1.
+  **Saturation** or **Color**, all three channels lie between 0 and 1.
 - The task is made for images of one or three channels, and opens on others without a warning.
 - A run that fails, or that **Cancel** stops, changes nothing.
 
@@ -501,7 +501,7 @@ caption: >-
 | Situation | Start | Then adjust |
 | --- | --- | --- |
 | A linear RGB master | **RGB** and **Generalized Hyperbolic**, the symmetry point at the histogram's peak | The stretch factor, then the local intensity, then the protection points, one at a time. |
-| Bright colors wash out or shift | **Channel** at **Colour** with **Colour clip** at **Rescale** | Compare **Clip**, **Lightness** and **RGB** at the same values, on the brightest stars at 100 %. |
+| Bright colors wash out or shift | **Channel** at **Color** with **Color clip** at **Rescale** | Compare **Clip**, **Lightness** and **RGB** at the same values, on the brightest stars at 100 %. |
 | A first look, or a quick result | **STF Transformation** with **Linked STF** on | Turn **Linked STF** off only to bring the channels' backgrounds together. Its curve cannot be tuned. |
 | Only the range needs trimming | **Linear Stretch** with both points at their defaults | Move one point at a time, and watch the clipping figures. |
 
@@ -528,7 +528,7 @@ A protection point seems to clip the image
     Stretch** or from rounding, never from a protection point.
 :   **Fix.** Read the clipping figures of the lower histogram, and check the result with Image Statistics.
 
-The colors of bright stars shift with Colour
+The colors of bright stars shift with Color
 :   **Cause.** **Clip** cuts each channel at 1 on its own, or uneven weights let one color drive the factor.
 :   **Fix.** Choose **Rescale**, check the three weights, and compare at 100 %.
 
@@ -571,7 +571,7 @@ The frames of a sequence come out unevenly bright
   of [Siril](https://siril.org), by Francois Meyer and team free-astro, Copyright (C) 2005-2011 Francois Meyer and
   Copyright (C) 2012-2024 team free-astro, under the GNU General Public License, version 3 or later.
 - The coefficients of **Histogram Transformation**, **Linear Stretch**, the **Lightness**, **Saturation** and
-  **Colour** channels with **Colour clip**, the order of **Transformation type** and the scale of
+  **Color** channels with **Color clip**, the order of **Transformation type** and the scale of
   **Stretch factor (ln(D+1))** are derived from
   [GeneralisedHyperbolicStretch 2.2.9](https://github.com/mikec1485/GHS/tree/9a2604c33d4271f366ecef588863bace60c01049),
   a PixInsight script by Mike Cranfield with equations by David Payne, Copyright (C) 2021-2024 Mike Cranfield,

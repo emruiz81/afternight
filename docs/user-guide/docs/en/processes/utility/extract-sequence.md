@@ -63,7 +63,7 @@ caption: >-
 - From an image list, each frame is written again as a [FITS](../../reference/glossary.md#fits) file of its own. The
   new sequence then stands alone, and can take much more temporary disk than the list it came from.
 - The frames are copied as recorded. A mosaic stays a mosaic: [debayer](../../reference/glossary.md#debayer), align or
-  stack the frames afterwards with the processes made for that.
+  stack the frames afterward with the processes made for that.
 
 ## Steps
 
@@ -203,7 +203,7 @@ The new sequence keeps the source's frame rate, or 1 frame per second when the s
 - Both boxes stay between 1 and the frame count, and **Start Frame** never ends after **End Frame**. A range of one
   frame is valid.
 - The range is one run of consecutive frames. No frame inside it can be skipped, and nothing ranks or rejects frames.
-- **Cancel** stops the run before the next frame and leaves nothing in the temporary folder. A failed or cancelled run
+- **Cancel** stops the run before the next frame and leaves nothing in the temporary folder. A failed or canceled run
   releases the source's view and enables its player again.
 - When the application lends no temporary files, the run does not start. The task's message strip says "Error
   running Extract Sequence: An error occurred when executing the Extract Sequence process:" and "the application
@@ -256,7 +256,7 @@ The file on disk is larger or smaller than **Sequence Size**
     the video's codec. Keep the original and try a smaller range.
 
 **Cancel** left no new sequence
-:   **Cause.** A cancelled run publishes nothing, on purpose.
+:   **Cause.** A canceled run publishes nothing, on purpose.
 :   **Fix.** Choose **OK** again and let the run finish.
 
 A video result differs in size or look from its source

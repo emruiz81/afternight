@@ -634,7 +634,7 @@ def load_shell_inventory(guide_dir):
 # data/ui/shell/shell.menu-bar.json, which ShellUiInventory writes beside the parts: every menu of the Observatory
 # window's menu bar from the bar down - the menu tree's, and what the window adds to it as it is built - one a line, its
 # path as a page's `menu` names it, and its entries, its actions and its submenus, by their texts as the menu shows
-# them. A menu whose entries follow what a person did - the files and processes used last, the favourites - states
+# them. A menu whose entries follow what a person did - the files and processes used last, the favorites - states
 # `varies: true` and lists none. A page's `menu` path is held to it as to the menu tree (check_user_guide.py, R4).
 
 _SHELL_MENU_KEYS = ('menu', 'entries', 'varies')
@@ -1224,7 +1224,7 @@ def _tiff_density(data):
 
 def image_density(path):
     """The dots per inch a PNG, WebP or JPEG file states for itself, or None when it states none: a PNG's pHYs chunk in
-    pixels per metre, a WebP's Exif chunk, a JPEG's JFIF header or Exif segment."""
+    pixels per meter, a WebP's Exif chunk, a JPEG's JFIF header or Exif segment."""
     with open(path, 'rb') as handle:
         data = handle.read(_DENSITY_READ)
     if data[:8] == b'\x89PNG\r\n\x1a\n':

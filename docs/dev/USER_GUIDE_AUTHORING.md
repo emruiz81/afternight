@@ -165,8 +165,8 @@ The guide is drawn by a theme of its own that wears the website's look: the temp
   website's, under the SIL Open Font License. No font, script or stylesheet comes from the network.
 - **The theme follows the reader.** An inline script in the head sets `data-theme` before the first paint, from the
   choice the toggle stored (read inside `try`, since a browser may keep no storage for a local file) or else from the
-  system's colour scheme; without a stored choice the page follows the system as it changes. The button in the footer
-  dispatches `an-themechange` for whatever draws in theme colours.
+  system's color scheme; without a stored choice the page follows the system as it changes. The button in the footer
+  dispatches `an-themechange` for whatever draws in theme colors.
 - **Breakpoints.** The menu and the page side by side from 960 px; below it the menu is a drawer the header's button
   opens, and below 640 px the search results take the window's width. Anything wider than the column - a table, a code
   block, an equation, a diagram - scrolls in its own box, and the page is never wider than the window.
@@ -425,7 +425,7 @@ A page states what the product does, and each statement is read from the product
 
 1. **Reachability and labels:** `src/AfterNightProcesses/app/ProcessRegistryBuiltins.cpp` with the table of channel and
    conversion commands it registers (`src/AfterNightProcesses/processes/ChannelActions.cpp`),
-   `src/AfterNightShellCore/actions/MenuTree.cpp`, `ActionCatalogue.cpp` and `ProcessMenuModel.cpp` (the favourite,
+   `src/AfterNightShellCore/actions/MenuTree.cpp`, `ActionCatalogue.cpp` and `ProcessMenuModel.cpp` (the favorite,
    recent and extensions' processes the process menus list), the Observatory shell's own actions
    (`src/AfterNightShellObservatory/ShellActions.cpp`), the action-state code and the registration of dialogs and
    pages - for Settings, `DialogOrchestrationCoordinator::openSettingsAt`.
@@ -436,7 +436,7 @@ A page states what the product does, and each statement is read from the product
    provenance notes.
 4. **Workflow behavior:** the Image Integration model, workflow, stages and reporting, the sequence
    implementations, the file manager and export code, and the integration tests.
-5. **Recommendations:** repeatable tests and maintainer-reviewed domain guidance. A recommendation is labelled as
+5. **Recommendations:** repeatable tests and maintainer-reviewed domain guidance. A recommendation is labeled as
    guidance, never presented as implementation fact.
 
 Existing guide prose and old plans help find what to read; they are not sources. The guide documents reachable
@@ -584,7 +584,7 @@ Source and focused tests come first; the running application is for what they ca
    route or a short manual inspection, and state nothing the inspection did not show.
 
 Opening a dialog does not show persistence, algorithm execution, output quality or the readiness of an external
-tool. A statement about an external tool's contract, a supported version, a standard or a licence is read from that
+tool. A statement about an external tool's contract, a supported version, a standard or a license is read from that
 tool's or standard's own documentation, which the page then credits. The pull request says which windows were
 observed, as it says which sources were read.
 
@@ -634,24 +634,24 @@ observed, as it says which sources were read.
 - **A process that works on a stretched image** is captured on the linear master after a stretch, which the capture
   script applies first (`-Prepare`): the guide's data stays one file.
 - **Provenance.** `docs/user-guide/MEDIA_PROVENANCE.md` has a row for every committed picture, by
-  its path under the docs folder: its creator or source, its licence or permission, its date, its SHA-256, how to
+  its path under the docs folder: its creator or source, its license or permission, its date, its SHA-256, how to
   update it and the data it shows. A captured window's row is the one the optimizing script prints - the picture,
   what it shows, the data in it, the day and the application commit it was captured from, and its SHA-256 - under
   the heading of its pages' group in "Captured windows", so that two groups of pages never edit the same lines.
-  The file records the vendored runtimes and fonts too, with their licences, and a retained inline diagram by the
+  The file records the vendored runtimes and fonts too, with their licenses, and a retained inline diagram by the
   SHA-256 of its source with LF line endings: the complete Mermaid fence and its trailing newline. A picture is
   committed with its row, in the same change.
 - **A page shows only a picture that exists,** in a `figure` block, with an alternative text written for a reader who
   cannot see it. A picture not yet taken states `owed: true` on its block, which keeps its alternative text for it: the page draws a frame that says the picture is to come and holds its description,
   `check_user_guide.py` counts it (`--owed` lists every one), and `--no-owed` refuses it, for a build that must
   show every picture. The block drops `owed` in the change that commits the picture. DeepSNR's page shows no pair on
-  purpose: the program's licence limits what its outputs may be used for.
+  purpose: the program's license limits what its outputs may be used for.
 - **Recapture with the window.** A change that alters a window, a task or a part of the main window recaptures its
   picture, from its recipe, in the same change.
 - **What may be committed.** Captures and processed examples made by the maintainer from data the project may
   publish. No third-party astrophotography images, catalog screenshots, captures of other applications or
   downloaded media unless redistribution in the repository and the installers is explicitly allowed; unknown
-  permission keeps an image out. A capture never shows credentials, tokens, licence secrets, private repositories
+  permission keeps an image out. A capture never shows credentials, tokens, license secrets, private repositories
   or endpoints, device serials or unrelated personal data.
 - **Diagrams.** Prefer a Mermaid diagram for a pipeline, a data flow, an algorithm or a decision. The render tool
   fails a page whose diagram does not render ([Checks](#checks)).
@@ -665,10 +665,10 @@ format or a behavior the product reproduces; it never compares AfterNight with o
 program says why it is named - "derived from", "ported from", "reads the files it writes".
 
 **Credits stay on the page.** The page of a derived process - one that states `derived: true`
-([Page metadata](#page-metadata)) - names the upstream work, its authors and its licence in a last line that opens with
+([Page metadata](#page-metadata)) - names the upstream work, its authors and its license in a last line that opens with
 `Credits:`, as "Credit for derived code" in `AGENTS.md` requires; rule R6 of `check_user_guide.py` refuses such a page
 without one. A page whose process draws on many works names them, and leads to **About > About AfterNight** for their
-authors and licences, where the application credits every one. An older page has a `## Credits` section instead. A page
+authors and licenses, where the application credits every one. An older page has a `## Credits` section instead. A page
 with nothing to credit has no such line.
 
 ## Scope of a change
@@ -735,12 +735,12 @@ coverage, the help table and unused images - then do not run.
 - R15 holds the application's help table to the guide: every page it names exists, every registered action opens
   one, and the page is one whose `menu` reaches the action ([Help from a process window](#help-from-a-process-window)).
 
-R7 to R14 hold a page to [USER_GUIDE_STYLE.md](USER_GUIDE_STYLE.md) and to its windows. An older page is held to R9, but
-for its spelling, to R11 and to the `controls` blocks of R14:
+R7 to R14 hold a page to [USER_GUIDE_STYLE.md](USER_GUIDE_STYLE.md) and to its windows. An older page is held to R9, to
+R11 and to the `controls` blocks of R14:
 
 - R7 holds a page to its shape: a sentence that says what it is for; on a process page the steps before the first
   section, then `## Settings` and `## Good to know` and no other; no empty section, no heading below `###`, no equation
-  and, on every page, no box to tick. The home page and the catalog have nothing below their H1.
+  and, on every page, no box to check. The home page and the catalog have nothing below their H1.
 - R8 holds the words a page shows, its tables and captions as well, to its budget in `data/limits.yml`.
 - R9 refuses the words of `data/vocabulary.yml` in what the page says: its prose, the sentences of its front matter,
   the captions of its figures and, on an older page, the facets of its `controls` blocks. Fenced code, math and the addresses of links

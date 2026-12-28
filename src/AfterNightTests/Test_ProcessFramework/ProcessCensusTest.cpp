@@ -103,7 +103,7 @@ constexpr const char* kShapesSection = "shapes";
 constexpr const char* kTargetName = "census target";
 
 /// The name of the grey view open beside it, which a selector that takes only a grey image lists.
-constexpr const char* kGreyName = "census grey";
+constexpr const char* kGreyName = "census gray";
 
 /// The widget a process window's own layout is moved into when the window is first shown.
 constexpr const char* kShellContentName = "anProcessShellContent";
@@ -130,8 +130,8 @@ constexpr const char* kShellContentName = "anProcessShellContent";
         QStringLiteral("                  item; `opens on` is added when the window opens with it checked."),
         QStringLiteral("button box        the standard buttons of the window's button boxes, by name; `custom` for"),
         QStringLiteral("                  each button that is not a standard one."),
-        QStringLiteral("image selectors   how many combo boxes list the open images: the colour view the window"),
-        QStringLiteral("                  is opened on or the grey view open beside it."),
+        QStringLiteral("image selectors   how many combo boxes list the open images: the color view the window"),
+        QStringLiteral("                  is opened on or the gray view open beside it."),
         QStringLiteral("channel selector  `yes` when a combo box lists the channels a process runs on."),
         QStringLiteral("menus             the titles of the window's own menu bar."),
         QStringLiteral("window            `resizable` or `fixed size`, then each window hint the window adds to or"),

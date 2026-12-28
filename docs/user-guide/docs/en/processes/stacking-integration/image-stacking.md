@@ -44,7 +44,7 @@ alt: >-
   completed with warnings, and that the group Broadband was read whole once for each of 3 tiles. On the left, the
   preview of the first bias of NGC 253, black in the Linear display mode, with its statistics: Min 1090, Max 3023,
   Median 1896. On the right, the Stacking Settings card with Method Average, Normalization None, Weighting None, a
-  greyed Scale Estimator at IKSS, Comet Mode Stars and the folded Rejection Settings, then the Output card
+  grayed Scale Estimator at IKSS, Comet Mode Stars and the folded Rejection Settings, then the Output card
   with the Name Template master_bias.fit, the masters folder in Directory, 64-bit, Open after stacking and Sum exposure
   times unchecked, and the Stack Images button. Across the bottom, the Frames card: a table of the biases with the
   columns File, Date, Size, Filter, ISO/Gain, Offset, Exposure, CFA and Depth, its first three rows showing and the
@@ -75,7 +75,7 @@ caption: >-
 1. **Open the task.** Choose **Process > Preprocess > Image Stacking**, find it in the
    [command palette](../../interface/command-palette.md) with ++ctrl+k++, or choose **Image Stacking** under **Single
    steps** in the [Integration hub](../../interface/integration-hub.md). The task opens as a page that fills the
-   centre. It needs no open image, and it opens with the values and the list it had when it last closed.
+   center. It needs no open image, and it opens with the values and the list it had when it last closed.
 2. **List the frames.** Choose **Add Files** and select the frames, or **Add Folder** to take a folder's files by
    frame type and filter. The rows appear in date order, and the selected file shows in the preview.
 3. **Check the list.** Compare **Size**, **Exposure**, **CFA** and **Depth** down the rows, and remove every file
@@ -182,7 +182,7 @@ controls:
     kind: spinbox
     default: "3.000"
     widget: {min: 0.001, max: 1000, step: 0.1, decimals: 3}
-    effect: Sets how far below the centre a sample may lie and stay. Lower leaves out more dark samples, higher fewer.
+    effect: Sets how far below the center a sample may lie and stay. Lower leaves out more dark samples, higher fewer.
     range: "Its label and meaning follow **Rejection Method**, in deviations for the sigma methods. It reads **Linear Low**, in residuals of the line, for **Linear Fit**, set to 5 when you choose it. It reads **Low Fraction of Median** for **Percentile**, set to 0.2, which means 20 % of the median and not a percentile. It reads **ESD Outliers** for **GESDT**, the largest share of samples tested, set to 0.30 and kept below 1."
     enabled: With a rejection other than **None**.
     tradeoff: Too low removes dark real signal and leaves too few samples. Too high leaves dark defects, such as cold pixels.
@@ -191,7 +191,7 @@ controls:
     kind: spinbox
     default: "3.000"
     widget: {min: 0.001, max: 1000, step: 0.1, decimals: 3}
-    effect: Sets how far above the centre a sample may lie and stay. Lower leaves out more bright samples, higher fewer.
+    effect: Sets how far above the center a sample may lie and stay. Lower leaves out more bright samples, higher fewer.
     range: "**Linear High** for **Linear Fit**, set to 4. **High Fraction of Median** for **Percentile**, set to 0.1. **ESD Significance** for **GESDT**, the test's significance, set to 0.05 and kept below 1."
     enabled: With a rejection other than **None**.
     tradeoff: Too low removes star cores and bright signal. Too high leaves satellite trails, cosmic rays and hot pixels.
@@ -330,7 +330,7 @@ controls:
   - name: Clear All
     kind: button
     default: ""
-    effect: Empties the list and the preview, and stops the files still being read, none of which is added afterwards.
+    effect: Empties the list and the preview, and stops the files still being read, none of which is added afterward.
     enabled: While the list holds a file. It does nothing while a run works.
     tradeoff: The files stay on disk.
 ```
@@ -591,7 +591,7 @@ controls:
     kind: spinbox
     default: "1"
     widget: {min: 0, max: 10}
-    effect: Smooths the background nodes over this many neighbours. 0 does not smooth.
+    effect: Smooths the background nodes over this many neighbors. 0 does not smooth.
     tradeoff: More smoothing calms noisy nodes and misses small changes.
   - name: Mode
     kind: combo
@@ -654,7 +654,7 @@ controls:
     kind: spinbox
     default: "1"
     widget: {min: 0, max: 10}
-    effect: Smooths the scale's grid over this many neighbours.
+    effect: Smooths the scale's grid over this many neighbors.
     enabled: With **Use local scale k(x,y)** checked.
     tradeoff: More smoothing prints less noise and follows the frame less.
   - name: Reset to Defaults
@@ -681,7 +681,7 @@ controls:
     kind: readout
     default: ""
     effect: Starts from "stacking", then names the group being stacked, as "Stacking group 'Broadband' (30 frames), 1 of 1", and moves from 0 to 100 percent over all the groups. A line under it reads "The task keeps running if you leave this page."
-    enabled: Shown while a run works, in the place of the page's banner. No progress window opens. The task header and its item in the rail show the run too, and a run that ends while another place is shown says so at the foot of the centre, with **Show**.
+    enabled: Shown while a run works, in the place of the page's banner. No progress window opens. The task header and its item in the rail show the run too, and a run that ends while another place is shown says so at the foot of the center, with **Show**.
   - name: Cancel
     kind: button
     default: ""

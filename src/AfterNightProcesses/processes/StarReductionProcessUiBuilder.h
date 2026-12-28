@@ -134,7 +134,7 @@ inline StarReductionProcessUiElements buildStarReductionProcessUi(QWidget* paren
     auto* maskGroup = new QGroupBox(QStringLiteral("Small star protection"), controlsPanel);
     maskGroup->setObjectName(QStringLiteral("smallStarProtectionGroup"));
     auto* maskLayout = configureGroupLayout(maskGroup);
-    ui.initializeSmallStarProtection = new QPushButton(QStringLiteral("Initialise small star protection"), maskGroup);
+    ui.initializeSmallStarProtection = new QPushButton(QStringLiteral("Initialize small star protection"), maskGroup);
     ui.initializeSmallStarProtection->setObjectName(QStringLiteral("initializeSmallStarProtection"));
     maskLayout->addWidget(ui.initializeSmallStarProtection, 0, 0, 1, 3);
     ui.enableSmallStarProtection = new QCheckBox(QStringLiteral("Enable small star protection"), maskGroup);

@@ -1530,7 +1530,7 @@ void setOperationCancelledError(std::string* error)
 {
     if (error)
     {
-        *error = "Operation cancelled.";
+        *error = "Operation canceled.";
     }
 }
 
@@ -3866,7 +3866,7 @@ ExtensionEnvironmentManager::inspectEnvironment(const ExtensionManifest& manifes
         }
 
         snapshot.state = ExtensionEnvironmentState::Missing;
-        snapshot.diagnostic = "Extension environment inspection cancelled.";
+        snapshot.diagnostic = "Extension environment inspection canceled.";
         return true;
     };
     if (stop_if_cancelled())

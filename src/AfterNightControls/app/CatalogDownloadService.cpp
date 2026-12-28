@@ -1938,7 +1938,7 @@ void CatalogDownloadService::continueAfterSpccChunkSelection(const an::Result<QS
         CatalogDownloadResult result;
         result.packId = m_impl->activePack.id;
         result.cancelled = true;
-        result.errorMessage = tr("Catalog download cancelled.");
+        result.errorMessage = tr("Catalog download canceled.");
         finishWithResult(std::move(result));
         return;
     }
@@ -1995,7 +1995,7 @@ void CatalogDownloadService::processPendingChunkVerifications()
         CatalogDownloadResult result;
         result.packId = m_impl->activePack.id;
         result.cancelled = true;
-        result.errorMessage = tr("Catalog download cancelled.");
+        result.errorMessage = tr("Catalog download canceled.");
         finishWithResult(std::move(result));
         return;
     }
@@ -2047,7 +2047,7 @@ void CatalogDownloadService::continueChunkVerification()
         CatalogDownloadResult result;
         result.packId = m_impl->activePack.id;
         result.cancelled = true;
-        result.errorMessage = tr("Catalog download cancelled.");
+        result.errorMessage = tr("Catalog download canceled.");
         finishWithResult(std::move(result));
         return;
     }
@@ -2132,7 +2132,7 @@ void CatalogDownloadService::processNextChunk()
         CatalogDownloadResult result;
         result.packId = m_impl->activePack.id;
         result.cancelled = true;
-        result.errorMessage = tr("Catalog download cancelled.");
+        result.errorMessage = tr("Catalog download canceled.");
         finishWithResult(std::move(result));
         return;
     }
@@ -2313,7 +2313,7 @@ void CatalogDownloadService::handleReplyFinished()
         CatalogDownloadResult result;
         result.packId = m_impl->activePack.id;
         result.cancelled = true;
-        result.errorMessage = tr("Catalog download cancelled.");
+        result.errorMessage = tr("Catalog download canceled.");
         finishWithResult(std::move(result));
         reply->deleteLater();
         return;

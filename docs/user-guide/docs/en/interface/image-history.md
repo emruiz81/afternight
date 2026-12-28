@@ -20,7 +20,7 @@ save the states you need to keep. An image of a [project](../reference/glossary.
 ```figure
 image: ../assets/images/interface/image-history.webp
 alt: >-
-  The centre of the main window with the Carina Nebula master in its view, stretched, its tab named RGB with an
+  The center of the main window with the Carina Nebula master in its view, stretched, its tab named RGB with an
   asterisk, and the floating toolbar near the bottom with Linear selected. Under the view, the history strip reads
   HISTORY, then three chips joined by chevrons: Initial state, Histogram Transformation, and Gamma Correction with a
   check on an accent ground. At its right are the undo, redo and history buttons.

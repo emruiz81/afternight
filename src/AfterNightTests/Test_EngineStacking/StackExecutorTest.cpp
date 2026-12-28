@@ -3724,7 +3724,7 @@ TEST(StackExecutorTest, HandsTheOutputToASinkTileByTileWithTheBitsOfAWholeRun)
         request.combination = an::StackCombination::Median;
         request.output.sampleType = an::SampleType::Float64;
         request.output.coverageMap = true;
-        cases.push_back({"colour median written as Float64", request, an::StackSourceAccess::Region,
+        cases.push_back({"color median written as Float64", request, an::StackSourceAccess::Region,
                          makeFrames(kFrames, an::SampleType::Float32, 3u)});
     }
 

@@ -491,7 +491,7 @@ void configureMapper(QWidget& window, const Targets& targets, std::string_view m
     }
     if (mode != "-")
     {
-        failUnknownMode("the narrowband colour mapper", mode);
+        failUnknownMode("the narrowband color mapper", mode);
     }
 }
 

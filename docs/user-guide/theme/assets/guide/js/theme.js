@@ -1,6 +1,6 @@
 // The theme toggle. The inline script in the page's head has already set data-theme from the reader's stored choice,
-// or else from the system's colour scheme; the toggle flips it, stores the choice when it can, and tells the page
-// (an-themechange) so that whatever draws in theme colours - the diagrams - can redraw. Without a stored choice the
+// or else from the system's color scheme; the toggle flips it, stores the choice when it can, and tells the page
+// (an-themechange) so that whatever draws in theme colors - the diagrams - can redraw. Without a stored choice the
 // page follows the system's scheme as it changes.
 (function () {
   "use strict";

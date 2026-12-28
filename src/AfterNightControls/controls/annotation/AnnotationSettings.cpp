@@ -559,17 +559,15 @@ QString annotationDetailDescription(const AnnotationDetail detail)
     case AnnotationDetail::Essential:
         return translated("The Messier and Caldwell objects and the named ones, and the brightest stars by name");
     case AnnotationDetail::Standard:
-        return translated(
-            "Every catalogue to magnitude 12, objects large enough to show, and stars to magnitude 4.5 by "
-            "name and designation");
+        return translated("Every catalog to magnitude 12, objects large enough to show, and stars to magnitude 4.5 by "
+                          "name and designation");
     case AnnotationDetail::Detailed:
         return translated(
-            "Every catalogue to magnitude 14 and smaller objects, and stars to magnitude 6, the unnamed ones "
+            "Every catalog to magnitude 14 and smaller objects, and stars to magnitude 6, the unnamed ones "
             "marked");
     case AnnotationDetail::Complete:
-        return translated(
-            "Every galaxy, nebula and cluster the catalogues hold in the field, and every bright star, by "
-            "catalogue number when it has no name");
+        return translated("Every galaxy, nebula and cluster the catalogs hold in the field, and every bright star, by "
+                          "catalog number when it has no name");
     case AnnotationDetail::Custom:
         break;
     }

@@ -320,7 +320,7 @@ Status checkState(const ProcessingStateRecord& record, const char* operation)
     if (!isRecordedChannelBasis(record.channelBasis))
         return invalidArgument(operation, "the recorded channel basis is outside its enumeration", "channelBasis");
     if (!isRecordedColorCalibration(record.colorCalibration))
-        return invalidArgument(operation, "the recorded colour calibration is outside its enumeration",
+        return invalidArgument(operation, "the recorded color calibration is outside its enumeration",
                                "colorCalibration");
     if (!isStateAssignmentSource(record.assignmentSource))
         return invalidArgument(operation, "the assignment source is outside its enumeration", "assignmentSource");
@@ -334,15 +334,15 @@ Status checkState(const ProcessingStateRecord& record, const char* operation)
 Status checkCalibration(const ColorCalibrationRecord& record, const char* operation)
 {
     if (!isRecordedColorCalibration(record.calibration))
-        return invalidArgument(operation, "the colour calibration is outside its enumeration", "calibration");
+        return invalidArgument(operation, "the color calibration is outside its enumeration", "calibration");
     if (!isRecordedLinearity(record.inputLinearity))
         return invalidArgument(operation, "the input linearity is outside its enumeration", "inputLinearity");
     if (!isRecordedChannelBasis(record.inputChannelBasis))
         return invalidArgument(operation, "the input channel basis is outside its enumeration", "inputChannelBasis");
     if (!allFinite(record.gains))
-        return invalidArgument(operation, "a colour calibration gain is not finite", "gains");
+        return invalidArgument(operation, "a color calibration gain is not finite", "gains");
     if (!allFinite(record.offsets))
-        return invalidArgument(operation, "a colour calibration offset is not finite", "offsets");
+        return invalidArgument(operation, "a color calibration offset is not finite", "offsets");
     return Status::success();
 }
 

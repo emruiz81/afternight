@@ -1136,7 +1136,7 @@ TEST_F(SpectrophotometricWindowTest, AWhiteReferenceChosenByHandIsTheOneCalibrat
     const std::array<double, 3u> flat = expectedSpectrophotometricGains(kRedCast, kBlueCast);
     const double flatRatio = flat[0] / flat[2];
     const double warmRatio = reading.record.gains[0] / reading.record.gains[2];
-    EXPECT_GT(std::abs(std::log(warmRatio / flatRatio)), std::log(1.2)) << "the white's colour moves the gains";
+    EXPECT_GT(std::abs(std::log(warmRatio / flatRatio)), std::log(1.2)) << "the white's color moves the gains";
 }
 
 // response profile: an image that names no camera leaves the choice to the person each time - the profile chosen is the

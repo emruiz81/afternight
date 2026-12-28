@@ -54,7 +54,7 @@ workingCopyAs(const an::EngineContext& engine, const an::ExecutionContext& execu
     }
     if (!isCalibrationRgb(*descriptor))
     {
-        return refusal(an::ErrorCode::Unsupported, "a colour calibration reads three-channel RGB images");
+        return refusal(an::ErrorCode::Unsupported, "a color calibration reads three-channel RGB images");
     }
     // The samples are fractions of full scale in a linear RGB basis: the window decided from what the image declares
     // that they may be calibrated, which a decoded file's description rarely states itself.

@@ -21,7 +21,7 @@ glance:
     The image the view shows, unsaved edits included, the position and optics its header states or you type, and the
     solvers, catalog and limits chosen in the settings.
   outputs: >-
-    The solution's figures in the window. With Write WCS to the current image metadata ticked, the same view with the
+    The solution's figures in the window. With Write WCS to the current image metadata checked, the same view with the
     solution in its header and one history step: its pixels, size and pixel type are kept. No file, report or new
     image is written.
   state: >-
@@ -37,7 +37,7 @@ center, its [pixel scale](../../reference/glossary.md#pixel-scale), its rotation
 reads a [Gaia](../../reference/glossary.md#gaia) catalog pack installed on your computer. ASTAP, astrometry.net's
 `solve-field` and the astrometry.net web service can solve in its place.
 
-With **Write WCS to the current image metadata** ticked, **Solve** writes the solution into the image's
+With **Write WCS to the current image metadata** checked, **Solve** writes the solution into the image's
 [header cards](../../reference/glossary.md#header-card) as [WCS](../../reference/glossary.md#wcs) and adds one step to
 its [history](../../reference/glossary.md#history). The pixels are not changed, and nothing reaches a file until you
 save the image.
@@ -49,7 +49,7 @@ alt: >-
   saying what it does. The Acquisition Hints section is open: RA at 10h 44m 30.671s, Dec at S 59 degrees 53 minutes
   31.732 seconds, a Find object button, Focal length at 434.44 mm and Pixel size at 2.31 µm. Below it the Solved
   Field card lists the field center, an image scale of 1.097 arcsec/px, a rotation of 107.75 deg, the field of view,
-  Internal Gaia as the solver and the SIP distortion of order 4/4. Then the Clear Astrometry button, the ticked Write
+  Internal Gaia as the solver and the SIP distortion of order 4/4. Then the Clear Astrometry button, the checked Write
   WCS to the current image metadata check box, and a footer with Reset Hints at its left and Close and Solve at its
   right.
 caption: >-
@@ -86,8 +86,8 @@ caption: >-
    hold the target's position and your optics. The section opens by itself when the header lacks one of them.
 4. **Find the target if no position shows.** Press **Find object...**, search for the target's name and press **OK**
    on the right result. **RA** and **Dec** take its coordinates.
-5. **Choose whether to write.** Leave **Write WCS to the current image metadata** ticked to put the solution into the
-   image. Untick it to see the solution without changing the image.
+5. **Choose whether to write.** Leave **Write WCS to the current image metadata** checked to put the solution into the
+   image. Uncheck it to see the solution without changing the image.
 6. **Solve.** Press **Solve**. A bar runs above **Acquisition Hints**, **Close** reads **Cancel** and the status line
    reads "Plate solving...".
 7. **Read the result.** **Solved Field** shows the field's center, scale, rotation and size, the solver and the
@@ -117,12 +117,12 @@ controls:
     effect: >-
       Reads "Plate solving..." while a solve runs, then "Solved with" the solver "in" the time in milliseconds, with
       "— focal length updated to" the derived focal length when **Focal length** changed. It also says
-      "Cancelling plate solve...", "Plate solve cancelled.", "Filled RA/Dec hints from" an object, "Astrometry data has
+      "Canceling plate solve...", "Plate solve canceled.", "Filled RA/Dec hints from" an object, "Astrometry data has
       been removed." and "Plate solve finished, but the active image changed.".
     range: The time covers every solver tried, the failed ones included.
     enabled: >-
       Emptied at every change of the view's image. A solution written into the image is such a change, so with **Write
-      WCS to the current image metadata** ticked the result shows only for a moment. Unticked, it stays.
+      WCS to the current image metadata** checked the result shows only for a moment. Unchecked, it stays.
     tradeoff: >-
       It is not the solve's log. The Session Console lists each solver tried, its arguments and its answer. A failed
       solve leaves it empty and opens a message instead.
@@ -149,7 +149,7 @@ controls:
     effect: >-
       Shows the blind-solve warning, "No RA/Dec coordinates provided. Blind solving a narrow-field image is very slow
       and may fail. Consider filling in RA and Dec hints, or use “Find object…” to resolve the target name.", the
-      solver's words after a cancelled solve, "Plate solve finished for an image that is no longer active. The result
+      solver's words after a canceled solve, "Plate solve finished for an image that is no longer active. The result
       was not applied.", and "Failed to create a temporary path for plate solving.".
     enabled: >-
       The warning shows when **Solve** starts with no position in the window and none in the header, and stays until
@@ -260,7 +260,7 @@ controls:
     default: The header's, else 0.00
     widget: {min: 0, max: 50000, decimals: 2}
     effect: >-
-      Sets the focal length the scale hint is computed from, in millimetres. With the pixel size, a shorter focal
+      Sets the focal length the scale hint is computed from, in millimeters. With the pixel size, a shorter focal
       length gives a larger scale, equation (1).
     range: >-
       Read from `FOCALLEN`, else `FOCAL`. At 0 it gives no hint of its own: the solve then takes a focal length the
@@ -272,13 +272,13 @@ controls:
       already states.
     persistence: >-
       A solve whose answer gives a scale, with a pixel size known, writes the derived focal length into the box,
-      equation (2). With **Write WCS to the current image metadata** ticked it is written to `FOCALLEN`, to six
+      equation (2). With **Write WCS to the current image metadata** checked it is written to `FOCALLEN`, to six
       decimals. The focal length stored in the settings is not changed.
   - name: Pixel size
     kind: spinbox
     default: The header's, else 0.00
     widget: {min: 0, max: 100, decimals: 2}
-    effect: Sets the camera's pixel size, in micrometres. With the focal length, larger pixels give a larger scale.
+    effect: Sets the camera's pixel size, in micrometers. With the focal length, larger pixels give a larger scale.
     range: >-
       Read from `XPIXSZ`, else `PIXSIZE`, else `PIXSIZE1`, and rounded to two decimals: a header's 2.315 shows and is
       used as 2.31. At 0 the solve takes a pixel size the settings store, as for the focal length, else the header's.
@@ -287,7 +287,7 @@ controls:
       scale, `D001SCAL`, is used in place of the optics' when it is there. For the derived focal length, the pixel
       size is first divided by the header's `DRIZMULT`, or by how much finer `D001SCAL` is than the optics' scale.
     persistence: >-
-      With **Write WCS to the current image metadata** ticked, a value above 0 is written to `XPIXSZ` and `YPIXSZ`, to
+      With **Write WCS to the current image metadata** checked, a value above 0 is written to `XPIXSZ` and `YPIXSZ`, to
       six decimals, rounded as the box shows it.
   - name: Focal length and pixel size are needed...
     kind: readout
@@ -373,7 +373,7 @@ controls:
     kind: check
     default: "On"
     effect: >-
-      Ticked, a solve writes its solution into the image as one history step. Unticked, the window only shows the
+      Checked, a solve writes its solution into the image as one history step. Unchecked, the window only shows the
       solution, and the image is not changed.
     enabled: Disabled while a solve runs.
     range: >-
@@ -386,7 +386,7 @@ controls:
       and every other card kept in its order, whichever solver answered.
     persistence: >-
       The history lists **Plate Solve**, described "Plate solved with" the solver, the lineage gains a `plateSolve`
-      entry, and **Undo** brings the image back. The image then has unsaved changes. The box is ticked again in every
+      entry, and **Undo** brings the image back. The image then has unsaved changes. The box is checked again in every
       new window, and the file keeps the solution only once you save it.
     note: >-
       The view then starts detecting the image's stars for its **Detected Stars** overlay, but the update that shows
@@ -425,7 +425,7 @@ controls:
     kind: button
     default: ""
     effect: >-
-      Closes the window. While a solve runs it reads **Cancel**: the status line reads "Cancelling plate solve...", and
+      Closes the window. While a solve runs it reads **Cancel**: the status line reads "Canceling plate solve...", and
       no further solver is tried.
     range: >-
       The window's own close button, during a solve, stops it too and closes the window once the solve has stopped. A
@@ -512,7 +512,7 @@ controls:
   - name: Show Astrometry
     kind: toolbutton
     default: "Off"
-    effect: On the view's floating toolbar, draws the overlays the Astrometry card's chips and its **Astrometry Settings** menu tick over the image, the coordinate grid until you choose others. ++ctrl+shift+w++ toggles it.
+    effect: On the view's floating toolbar, draws the overlays the Astrometry card's chips and its **Astrometry Settings** menu check over the image, the coordinate grid until you choose others. ++ctrl+shift+w++ toggles it.
     enabled: Shown once the image has a solution.
     tradeoff: The overlays draw the solution as it is. They show a wrong one as readily as a right one.
   - name: Info
@@ -674,13 +674,13 @@ controls:
    On a stretched channel, where that height lies above half the channel's range over the sky, the search is made
    again at half. The solver matches up to 256 of the stars against up to 512 Gaia stars around a trial center by the
    shapes of star triangles. A channel with fewer than 3 stars, or no match, passes to the next.
-5. The window shows the solution. With **Write WCS to the current image metadata** ticked, the solution replaces the
+5. The window shows the solution. With **Write WCS to the current image metadata** checked, the solution replaces the
    header's world-coordinate cards as one history step, with `PLTSOLVR`, `FOCALLEN`, `XPIXSZ` and `YPIXSZ`, and the
    image's [lineage](../../reference/glossary.md#lineage) gains an entry.
 
 ### Model
 
-With \(p\) the pixel size in micrometres and \(f\) the focal length in millimetres, the scale hint in arcseconds per
+With \(p\) the pixel size in micrometers and \(f\) the focal length in millimeters, the scale hint in arcseconds per
 pixel is
 
 \[ s = 206.264806\,\frac{p}{f} \tag{1} \]
@@ -762,7 +762,7 @@ grid as before the solve: on this master the solve changes the header, not what 
 ## When it goes wrong
 
 !!! warning "A solve replaces the old solution"
-    With **Write WCS to the current image metadata** ticked, every world-coordinate card is replaced, whichever program
+    With **Write WCS to the current image metadata** checked, every world-coordinate card is replaced, whichever program
     wrote it. The history keeps the step before, but the file does not once you save over it. Save a copy first when
     the old header matters.
 
@@ -833,9 +833,9 @@ grid as before the solve: on this master the solve changes the header, not what 
 :   **Fix.** Leave the image alone and press **Solve** again.
 
 Other windows, or the saved file, still have no plate solution after a solve
-:   **Cause.** **Write WCS to the current image metadata** was unticked, or the image was not saved after the solve, or
+:   **Cause.** **Write WCS to the current image metadata** was unchecked, or the image was not saved after the solve, or
     was saved in a format that drops the header.
-:   **Fix.** Tick it and solve again, then save as FITS or XISF, open the file again and check **Astrometry Info**.
+:   **Fix.** Check it and solve again, then save as FITS or XISF, open the file again and check **Astrometry Info**.
 
 ## Related
 

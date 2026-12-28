@@ -194,7 +194,7 @@ def commit_image(image_or_array,
 
 #: The names of the entries ``tokens()`` answers, in the order the application states them: the choices in force -
 #: whether the theme is dark, the style profile, the contrast profile, the accent, the surface tint, its strength, the
-#: preset they make, the density and Night - and the tokens they resolve to - the colours, the surface ladder, the
+#: preset they make, the density and Night - and the tokens they resolve to - the colors, the surface ladder, the
 #: sizes, the spacing, the radii and the type. A host that was sent no theme answers none of them.
 THEME_STATE_NAMES = (
     "is_dark",
@@ -269,7 +269,7 @@ def _color_text(color):
         return color
     values = [int(value) for value in color]
     if len(values) not in (3, 4) or any(value < 0 or value > 255 for value in values):
-        raise ValueError("a colour is '#rrggbb', '#rrggbbaa' or (r, g, b[, a]) of 0 to 255")
+        raise ValueError("a color is '#rrggbb', '#rrggbbaa' or (r, g, b[, a]) of 0 to 255")
     return "#" + "".join(f"{value:02x}" for value in values)
 
 
@@ -337,8 +337,8 @@ def set_selection(rect=None, enabled=True):
 
 
 def set_display(*, zoom=None, center=None, fit=False, mode=None):
-    """Set how the view is shown: ``zoom`` in percent, ``center`` a point of the image to centre, ``fit`` the whole image
-    fitted to the view (never with a zoom or a centre), ``mode`` a display mode by the name the view's state reports
+    """Set how the view is shown: ``zoom`` in percent, ``center`` a point of the image to center, ``fit`` the whole image
+    fitted to the view (never with a zoom or a center), ``mode`` a display mode by the name the view's state reports
     (``"linear"``, ``"autostretch"``). Returns the zoom the view took, in percent; None with no host."""
     fields = {}
     if zoom is not None:

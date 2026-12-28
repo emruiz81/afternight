@@ -140,7 +140,7 @@ bool manageFavoriteProcesses(ApplicationCore& core, QWidget* parent)
     QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     layout->addWidget(buttons);
     an::ui::headWindow(dialog, text("Manage Favorite Processes"),
-                       text("The processes ticked are listed first: in the Favorite Processes menu and in the command "
+                       text("The checked processes are listed first: in the Favorite Processes menu and in the command "
                             "palette."),
                        text("Processes"));
     an::ui::holdWithinAvailableAreaWhenFirstShown(dialog);

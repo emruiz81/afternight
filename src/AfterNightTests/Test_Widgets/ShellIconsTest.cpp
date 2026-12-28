@@ -73,7 +73,7 @@ TEST(ShellIcons, EachIsLoadedAndTintedInTheNormalColour)
         }
         EXPECT_GE(opaque, 20) << "the icon draws too little to be read at 20 px";
         EXPECT_LE(opaque, 300) << "the icon fills its square instead of drawing a mark";
-        EXPECT_EQ(foreign, 0) << "a pixel is not the normal colour";
+        EXPECT_EQ(foreign, 0) << "a pixel is not the normal color";
 
         const QImage off = manager.getIcon(name)
                                .pixmap(QSize(20, 20), QIcon::Disabled)
@@ -89,6 +89,6 @@ TEST(ShellIcons, EachIsLoadedAndTintedInTheNormalColour)
                                std::abs(pixel.blue() - disabled.blue()) <= 8;
             }
         }
-        EXPECT_TRUE(disabledSeen) << "the disabled form is not in the disabled colour";
+        EXPECT_TRUE(disabledSeen) << "the disabled form is not in the disabled color";
     }
 }

@@ -532,7 +532,7 @@ TEST(CosmeticCorrectionTest, AValidityRejectedCentreKeepsItsDestinationAndReject
     // The rejected unmarked neighbour also kept its destination sample.
     EXPECT_FLOAT_EQ(destination[hotY * kWidth + hotX + 1u], -1.0f);
     EXPECT_EQ(corrected->filter.run.outputsWritten, source.size() - 2u)
-        << "the two rejected centres were left untouched";
+        << "the two rejected centers were left untouched";
 }
 
 TEST(CosmeticCorrectionTest, AWindowThatKeepsNothingLeavesTheSourceValueAndIsCounted)
@@ -1072,7 +1072,7 @@ TEST(CosmeticCorrectionTest, ALocalDetectionStatesItsThresholdsItsWindowAndItsSh
     EXPECT_EQ(codeOf({.hotSigma = 5.0}, nullptr, nullptr), an::ErrorCode::IncompatibleArguments) << "no hot map";
     EXPECT_EQ(codeOf({.hotSigma = 5.0}, &map, &map), an::ErrorCode::IncompatibleArguments) << "a cold map unasked";
     EXPECT_EQ(codeOf({.hotSigma = 5.0, .radius = 16u}, nullptr, &map), an::ErrorCode::OutOfRange)
-        << "radius sixteen holds 1,088 neighbours";
+        << "radius sixteen holds 1,088 neighbors";
     EXPECT_EQ(
         codeOf({.hotSigma = 5.0, .radius = 65u, .spacing = an::CosmeticSiteSpacing::SameCfaFilter}, nullptr, &map),
         an::ErrorCode::OutOfRange)

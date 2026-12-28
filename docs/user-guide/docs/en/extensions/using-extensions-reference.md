@@ -37,7 +37,7 @@ AfterNight's data folder is `%LOCALAPPDATA%\AfterNight` on Windows and `~/.local
   tagged **extension**. A process of the category `non_interactive`, which runs with no window, is in its
   extension's menu and the palette only: the **Process** menu has no category of that name.
 - **At start,** AfterNight fills the menus from the packages that were ready when it last ran, then looks at every
-  package in the background and updates the menus. A process that is still loading is greyed, with
+  package in the background and updates the menus. A process that is still loading is grayed, with
   "This extension action is still loading and cannot be launched yet." Adding or removing a package folder in the
   repository or user folder, and closing the Extensions window, make AfterNight look again.
 
@@ -50,8 +50,8 @@ AfterNight's data folder is `%LOCALAPPDATA%\AfterNight` on Windows and `~/.local
 | **Install Needed** | The environment does not exist yet: "Extension environment has not been provisioned yet." A changed list of requirements, or another minor version of Python, names a new environment, which starts here. | Available. Choosing one installs the environment first. | Choose a process, or **Install Environment**. |
 | **Repair Needed** | The environment was prepared for another build of AfterNight or another revision of the package, or the package's dependencies changed: "Extension dependency fingerprint changed and the environment must be rebuilt." | Available. Choosing one refreshes or rebuilds it first. | Choose a process, or **Repair Environment**. |
 | **Validation Failed** | Preparing the environment failed or was interrupted. The card keeps the reason. | Available. Choosing one prepares it again. | Read the reason, then repair or reinstall. |
-| **Incompatible** | The package does not suit this AfterNight. | Greyed, with the reason as their tooltip. | Install a release that suits it. No setting overrides it. |
-| **Unavailable** | No state of its environment was reported. | Greyed. | Choose **Refresh Status**. |
+| **Incompatible** | The package does not suit this AfterNight. | Grayed, with the reason as their tooltip. | Install a release that suits it. No setting overrides it. |
+| **Unavailable** | No state of its environment was reported. | Grayed. | Choose **Refresh Status**. |
 
 An environment out of date for this build reads "Extension environment was prepared for another build of AfterNight;
 it is refreshed in place before its next launch, without installing anything again." One whose preparation stopped
@@ -68,7 +68,7 @@ The reasons a package is **Incompatible**, the first that applies:
 - "Extensions in shared_group '...' declare conflicting dependency fingerprints and cannot share one environment.",
   for every package of the group.
 
-A process that fits its package can still be greyed for the [active image](../reference/glossary.md#active-image):
+A process that fits its package can still be grayed for the [active image](../reference/glossary.md#active-image):
 with no image, with "This process requires an RGB image." or "This process requires a mono image.", or with
 "This process supports still images only, not sequences."
 
@@ -143,7 +143,7 @@ Its heartbeat
     stops it.
 
 Its cancel
-:   A host has 1 second to honour a cancel. After that it fails with
+:   A host has 1 second to honor a cancel. After that it fails with
     "Extension host did not honor cooperative cancel within the configured grace period", and AfterNight ends it with
     the programs it started.
 
@@ -204,7 +204,7 @@ Bytecode
     it first starts. The package's own modules must compile.
 
 Removed
-:   At start, while **Automatically remove unused extension environments** on the **Browse** tab is ticked, an
+:   At start, while **Automatically remove unused extension environments** on the **Browse** tab is checked, an
     environment that a ready one of the same package or shared set replaced goes at once. One no installed package
     uses goes once nobody has written to it for 24 hours. One awaiting repair or being prepared stays. **Clean unused
     environments** removes the unused ones without the wait. Uninstalling a package leaves its environment.
@@ -223,14 +223,14 @@ Images in shared memory
     or also write it. AfterNight checks the sizes and steps, and removes the buffers when the session ends.
 
 What the image is
-:   A grey image is `grayscale`. A one-channel image that still carries its
+:   A gray image is `grayscale`. A one-channel image that still carries its
     [Bayer pattern](../reference/glossary.md#bayer-pattern) is sent as that pattern, `bayer_rggb`, `bayer_bggr`,
     `bayer_grbg` or `bayer_gbrg`, as seen from the top-left pixel of the part lent, rather than as `mono`. A color
     image is `linear` while it is linear and `srgb` once it is stretched, once another process has recorded it as
     nonlinear, or when it was read from display values, such as a PNG or JPEG file.
 
 What can be lent
-:   Grey and RGB images of 8 or 16-bit unsigned integers, or of 32 or 64-bit floating point. Any other image is
+:   Gray and RGB images of 8 or 16-bit unsigned integers, or of 32 or 64-bit floating point. Any other image is
     refused, and the message names what the connection carries: "the shared-buffer protocol carries UInt8, UInt16,
     Float32 and Float64 samples, not ..." for signed and 32-bit integers, "the shared-buffer protocol names the four
     Bayer patterns and no X-Trans mosaic", and "the shared-buffer protocol carries mono and RGB images, not ..." for an
@@ -244,7 +244,7 @@ The image's record
     whole from a result.
 
 The [plate solution](../reference/glossary.md#plate-solution)
-:   The record's `astrometry` entry gives the centre of the field as the engine computes it, the rotation as the
+:   The record's `astrometry` entry gives the center of the field as the engine computes it, the rotation as the
     position angle of celestial north, the scale as the geometric mean of the two axes' scales, and the solver, read
     from `PLTSOLVR`, then `PLTSLVR`.
 
@@ -276,8 +276,8 @@ Copied before it shows
     accordingly.
 
 Nothing half-done
-:   A cancelled run commits nothing and leaves its image as it was. A preview a newer one replaces shows nothing. A
-    cancelled workflow opens nothing. Closing a package's own dialog without committing commits nothing.
+:   A canceled run commits nothing and leaves its image as it was. A preview a newer one replaces shows nothing. A
+    canceled workflow opens nothing. Closing a package's own dialog without committing commits nothing.
 
 Waiting for the image
 :   A preview asked for while another process writes the image waits for that edit and is asked for again. An
@@ -293,7 +293,7 @@ What stays after a session
 
 ## Processes an extension adds
 
-An extension that keeps a catalogue of its own can state, while it runs, processes it adds beside its package's. It
+An extension that keeps a catalog of its own can state, while it runs, processes it adds beside its package's. It
 states its whole list each time, so an empty list takes every one of them away.
 
 The list AfterNight takes
@@ -315,7 +315,7 @@ How one runs
 Where it is listed
 :   As [Extensions in the Window](extension-tasks.md) says. Its summary is its tooltip in the menus, and the palette
     finds it by its name, its extension, its group and its summary. One the extension takes away leaves the menus at
-    once, and the recent and favourite processes the next time they are read.
+    once, and the recent and favorite processes the next time they are read.
 
 ## What an extension may do to its view
 
@@ -324,10 +324,10 @@ each is refused whole, with its reason told to the extension, when any part of i
 names no view: it acts on the one the session is bound to.
 
 Shapes
-:   Lines, and closed outlines filled or not, given in the image's pixels, each in a colour of its own and with a
+:   Lines, and closed outlines filled or not, given in the image's pixels, each in a color of its own and with a
     label of at most 120 characters when it has one. A session keeps at most 4,096 shapes, holding at most 262,144
     points together. A label is drawn beside its shape in the size of the view's other labels. The shapes follow the
-    view's zoom and scroll, take no click, and under Night are drawn red as every colour is. In a task AfterNight draws
+    view's zoom and scroll, take no click, and under Night are drawn red as every color is. In a task AfterNight draws
     they lie on the canvas, and otherwise on the target's view.
     They are in no saved image, no [project](../reference/glossary.md#project) and no annotated picture.
 
@@ -339,8 +339,8 @@ The selection area
     runs over a part moves that part instead.
 
 How the view is shown
-:   A zoom from 1 % to 6,400 %, a point to centre, fit to window, and **Linear** or **Autostretch**, all checked before
-    any is done. A zoom with no centre keeps the middle of the view where it is. In a task AfterNight draws, this acts
+:   A zoom from 1 % to 6,400 %, a point to center, fit to window, and **Linear** or **Autostretch**, all checked before
+    any is done. A zoom with no center keeps the middle of the view where it is. In a task AfterNight draws, this acts
     on the canvas.
 
 Undo and Redo
@@ -354,7 +354,7 @@ What goes with the session
 ## The look an extension is given
 
 A Full host starts in AfterNight's look and is told every choice in force - the theme, its contrast, the accent, the
-surface tint and its strength, the preset, the density and Night - with the colours, surfaces, sizes, spacing,
+surface tint and its strength, the preset, the density and Night - with the colors, surfaces, sizes, spacing,
 corners and type they give. Each change is told again, so its window follows at once. A Lite host keeps the same and
 answers it to an extension that draws its own window.
 
@@ -419,7 +419,7 @@ Writing a package
   from a crash, nothing more. On Windows, every host ends when AfterNight ends.
 - **A signature names the author.** A package that checks out against its signature comes from its publisher. That
   says nothing of whether its code is safe, correct or private, or suits your data.
-- **Each package is its own.** Its settings, its results, the data it accepts, its licence, the tools it calls and
+- **Each package is its own.** Its settings, its results, the data it accepts, its license, the tools it calls and
   the quality of its work follow its own documentation, beyond what AfterNight's connection fixes.
 - **Tools and models.** A package that uses a program or a model of its own needs it in place, at the path the
   package asks for, before its first run.
@@ -454,7 +454,7 @@ The card shows **Validation Failed**
 :   **Cause.** Preparing or checking the environment failed, and the card kept the reason.
 :   **Fix.** Open **Details**, deal with the package, dependency or disk the reason names, then repair or reinstall.
 
-A process of an extension is greyed, or missing from the **Process** menu
+A process of an extension is grayed, or missing from the **Process** menu
 :   **Cause.** Its package is **Incompatible** or **Unavailable**, the process is still loading, it does not fit the
     active image, it runs with no window, or its package is for developers only.
 :   **Fix.** Read its tooltip and the card, make an image it fits active, or install a release that suits this
@@ -475,7 +475,7 @@ An extension's shapes, selection area or zoom do not appear
 :   **Cause.** The environment is not ready, or the package declares no settings, or reading them failed.
 :   **Fix.** Bring the card to **Available**, choose **Refresh Status**, and read the banner in **Details**.
 
-**Reveal Package** is greyed
+**Reveal Package** is grayed
 :   **Cause.** The package's folder no longer exists.
 :   **Fix.** Choose **Refresh Status**, and reinstall or remove the package.
 
@@ -497,8 +497,8 @@ An extension's shapes, selection area or zoom do not appear
 
 A preview or a run is refused with a message that begins "the shared-buffer protocol"
 :   **Cause.** The image cannot be lent: a signed or 32-bit integer image, an X-Trans mosaic, or an image with alpha
-    or in a color model other than grey or RGB.
-:   **Fix.** Convert the image to a type the message names, demosaic it, or make it grey or RGB, then run again.
+    or in a color model other than gray or RGB.
+:   **Fix.** Convert the image to a type the message names, demosaic it, or make it gray or RGB, then run again.
 
 The run ends and the view does not change
 :   **Cause.** The extension never committed a result. Writing into its buffer is not one.

@@ -45,10 +45,10 @@ alt: >-
   The Image Blend task's column, scrolled to its Blend Image group. At its top the compact readout of the preview: the
   image's plate solution, a small histogram peaking near a quarter of the range, the clipped fractions, and Min, Max,
   Mean, Median and StdDev with their change from the image, the median down 0.0055 to 0.2729. Below it the column's
-  header, Preview ticked, Preview area unticked and the Processed button. Under Blend Image, the Image box names
+  header, Preview checked, Preview area unchecked and the Processed button. Under Blend Image, the Image box names
   RGB-linear, its Black Point, Highlights and Midtones stand at 0.0200, 1.0000 and 0.0200 with their sliders, Filter
   Type at High Pass with Radius at 10.000, and Opacity at 1.0000. Under Blend Parameters, Blend mode reads Overlay and
-  Preserve lightness is unticked. The rest of the column is empty down to Reset, Close and OK in its footer.
+  Preserve lightness is unchecked. The rest of the column is empty down to Reset, Close and OK in its footer.
 caption: >-
   Image Blend on the stretched Carina master, with the linear master as the blend image, stretched alike with Black
   Point and Midtones at 0.02, filtered by High Pass and blended in Overlay. The column is scrolled to the blend image's
@@ -236,8 +236,8 @@ controls:
     default: "Off"
     effect: Gives the result the CIE lightness of the stretched base after the mode, so the result keeps the base's brightness and takes its color from the blend.
     enabled: With a blend image, when the base or the blend image is color, and with a mode other than **Color** and **Lightness**, which settle the lightness themselves.
-    tradeoff: Two color conversions of the whole image for each preview, so while it is ticked a dragged slider updates the preview only when you let go. Colors outside the range are held at full scale.
-    scope: A color result only. **Opacity** and the mask act afterwards, and can move the lightness again.
+    tradeoff: Two color conversions of the whole image for each preview, so while it is checked a dragged slider updates the preview only when you let go. Colors outside the range are held at full scale.
+    scope: A color result only. **Opacity** and the mask act afterward, and can move the lightness again.
     persistence: Until the task closes. **Reset** and a finished OK return it to off.
   - name: Preview
     kind: check

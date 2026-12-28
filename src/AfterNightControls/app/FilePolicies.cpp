@@ -492,7 +492,7 @@ an::Result<an::OutputIntent> buildExportIntent(const ExportSettings& settings, c
                            "six-by-six filter array; write it as XISF or TIFF, or demosaic it first");
         }
         return refusal(an::ErrorCode::Unsupported,
-                       "a colour filter array mosaic cannot be written as PNG or JPEG, which cannot state its filter "
+                       "a color filter array mosaic cannot be written as PNG or JPEG, which cannot state its filter "
                        "array; write it as FITS, XISF or TIFF, or demosaic it first");
     }
     const std::optional<an::CodecCapabilities> capabilities = registry.capabilities(container);

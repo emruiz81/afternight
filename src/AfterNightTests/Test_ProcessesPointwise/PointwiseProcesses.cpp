@@ -426,7 +426,7 @@ void configureSaturation(ImageRTPreviewControl& window, std::string_view mode)
     }
     else
     {
-        failUnknownMode("the colour saturation", mode);
+        failUnknownMode("the color saturation", mode);
     }
 }
 

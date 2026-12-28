@@ -953,7 +953,7 @@ struct StageResult
     /** @brief Create a cancellation result. */
     [[nodiscard]] static StageResult cancelled()
     {
-        return StageResult{Status::Cancelled, QStringLiteral("Cancelled"), {}, IntegrationError::cancelled(), {}, {}};
+        return StageResult{Status::Cancelled, QStringLiteral("Canceled"), {}, IntegrationError::cancelled(), {}, {}};
     }
 
     /**

@@ -226,13 +226,13 @@ std::vector<StackingNumericsCase> build()
 
     StackingNumericsCase offCentre = starLayer;
     offCentre.operation = "comet.split-star-layer-between-pixels";
-    offCentre.text = splitText + "; the star layer, the aperture between pixel centres";
+    offCentre.text = splitText + "; the star layer, the aperture between pixel centers";
     offCentre.apertures = {{.x = 30.25, .y = 22.75, .radius = 5.5}};
     cases.push_back(offCentre);
 
     StackingNumericsCase colourSplit =
         base("comet.split-comet-layer", "comet-field-rgb-uint16", StackingNumericsCaseKind::CometSplit,
-             splitText + "; the comet layer of a sixteen-bit colour frame, converted "
+             splitText + "; the comet layer of a sixteen-bit color frame, converted "
                          "to Float32 first",
              at(kCometSource, 558));
     colourSplit.apertures = {{.x = 24.5, .y = 20.5, .radius = 5.0}};
@@ -272,8 +272,8 @@ std::vector<StackingNumericsCase> build()
     drizzledMask.classification = kAccepted;
     drizzledMask.absoluteTolerance = 0.0;
     drizzledMask.acceptedReason =
-        "the record enlarges an integer-centred aperture centre by the scale and the engine enlarges a "
-        "half-centred one, so on a drizzled plane every circle sits half a pixel times one less than the scale away";
+        "the record enlarges an integer-centered aperture center by the scale and the engine enlarges a "
+        "half-centered one, so on a drizzled plane every circle sits half a pixel times one less than the scale away";
     drizzledMask.acceptedBound = 0.2;
     drizzledMask.note = "a half-pixel shift moves a weight by at most half a pixel over the feather, which on this "
                         "track is more than five drizzled pixels wide";
@@ -306,12 +306,12 @@ std::vector<StackingNumericsCase> build()
     drizzledBlend.classification = kAccepted;
     drizzledBlend.absoluteTolerance = 0.0;
     drizzledBlend.acceptedReason =
-        "the record divides an integer pixel position by the scale and the engine divides a half-centred one, so "
+        "the record divides an integer pixel position by the scale and the engine divides a half-centered one, so "
         "on drizzled stacks the comet stack is read half a pixel times one less than the scale away, and the mask "
         "moves with it";
     drizzledBlend.acceptedBound = 0.02;
     drizzledBlend.note = "a half-pixel shift of a bilinear read moves a sample by at most half the largest step "
-                         "between neighbours, which on this comet's enlarged core is under a hundredth";
+                         "between neighbors, which on this comet's enlarged core is under a hundredth";
     cases.push_back(drizzledBlend);
 
     // ---- What the workflow counted from the rejection maps, and the spatial statistics beside it.
@@ -382,8 +382,8 @@ std::vector<StackingNumericsCase> build()
     rotated.canvasFrames = {
         {.dx = 0.0, .dy = 0.0}, {.dx = 6.5, .dy = -3.25, .degrees = 2.0}, {.dx = -4.0, .dy = 5.5, .degrees = -5.0}};
     rotated.classification = kAccepted;
-    rotated.acceptedReason = "the record maps a frame's edge as integer-centred numbers and the engine as "
-                             "half-centred ones, so a rotated frame's rectangle moves by half a pixel through the "
+    rotated.acceptedReason = "the record maps a frame's edge as integer-centered numbers and the engine as "
+                             "half-centered ones, so a rotated frame's rectangle moves by half a pixel through the "
                              "rotation and an extent can round to the next pixel";
     rotated.acceptedBound = 0.1;
     rotated.note = "a rotation of five degrees moves a corner by under a tenth of a pixel; on these frames no extent "

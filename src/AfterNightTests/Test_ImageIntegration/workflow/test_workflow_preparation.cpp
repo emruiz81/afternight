@@ -218,7 +218,7 @@ TEST(WorkflowPreparation, APlannedPreparationStopsBeforeBuildingWhenCancelled)
 
     EXPECT_FALSE(execution.success);
     EXPECT_EQ(built, 0);
-    EXPECT_EQ(execution.errorMessage, QStringLiteral("Workflow preparation cancelled"));
+    EXPECT_EQ(execution.errorMessage, QStringLiteral("Workflow preparation canceled"));
 }
 
 TEST(WorkflowPreparation, ADirectPreparationValidatesWithoutAPlan)
@@ -249,7 +249,7 @@ TEST(WorkflowPreparation, ADirectPreparationStopsAfterBuildingWhenCancelled)
 
     EXPECT_FALSE(execution.success);
     EXPECT_EQ(built, 1);
-    EXPECT_EQ(execution.errorMessage, QStringLiteral("Workflow preparation cancelled"));
+    EXPECT_EQ(execution.errorMessage, QStringLiteral("Workflow preparation canceled"));
     EXPECT_EQ(ImageIntegration::directDisposition(execution), PreparedWorkflowDisposition::Failed);
 }
 

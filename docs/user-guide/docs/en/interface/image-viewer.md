@@ -17,7 +17,7 @@ in the same kind of view.
 ```figure
 image: ../assets/images/interface/image-viewer.webp
 alt: >-
-  The centre of the main window with one image view, its tab named RGB. The whole Carina Nebula fills the view, red
+  The center of the main window with one image view, its tab named RGB. The whole Carina Nebula fills the view, red
   and white clouds and dark lanes among many stars, with the word AUTOSTRETCH in a dark box at the top left. A dark
   floating toolbar near the bottom holds a fit button, a zoom-out button, 11.79 %, a zoom-in button, a 100 % button
   and a maximize button, a box reading RGB, the segments Linear and Autostretch with Autostretch selected, a gear, a
@@ -91,7 +91,7 @@ alt: >-
   The Autostretch Settings window, titled Autostretch Settings and RGB. Under the eyebrow DISPLAY and RGB, the heading
   Autostretch Settings and a line saying that the image is not changed until the stretch is applied. A Pre Processing
   group holds Target Background at 0.25 and Shadows Clipping at -2.80, each a value box and a slider, then the Linked
-  channels check box, off, and the greyed Neutralize Background and Color Calibration check boxes. A Post Processing
+  channels check box, off, and the grayed Neutralize Background and Color Calibration check boxes. A Post Processing
   group holds Saturation at 0.00, Sat Bg. at 1.00, Brightness and Contrast at 0. At the foot, the Print Autostretch
   Banner check box, on, the Apply Stretch button, Reset, and a Close button.
 caption: >-
@@ -415,7 +415,7 @@ The image is almost black
 :   **Cause.** It is linear, and **Linear** shows its samples as they are.
 :   **Fix.** Choose **Autostretch** in **Display Mode** to look at it, and a stretch process to change it.
 
-The gear of Autostretch Settings is greyed
+The gear of Autostretch Settings is grayed
 :   **Cause.** **Display Mode** is **Linear**, or the view's settings window is already open.
 :   **Fix.** Choose **Autostretch**, or bring the open window forward.
 
@@ -423,7 +423,7 @@ The mouse wheel scrolls instead of zooming
 :   **Cause.** **Hold Ctrl key to zoom with mouse wheel** is on in Settings.
 :   **Fix.** Hold ++ctrl++ while you turn the wheel, or turn the setting off.
 
-**Neutralize Background** and **Color Calibration** are greyed
+**Neutralize Background** and **Color Calibration** are grayed
 :   **Cause.** The image is grayscale, the view shows a sequence, or **Linked channels** is off.
 :   **Fix.** Turn **Linked channels** on for an RGB image. Leave both off for a sequence.
 
@@ -432,7 +432,7 @@ The mouse wheel scrolls instead of zooming
 :   **Fix.** Solve a still image with **Plate Solve** in the
     [readout](../reference/glossary.md#readout)'s Astrometry card.
 
-++f11++ does nothing, and **Maximize image view** is greyed
+++f11++ does nothing, and **Maximize image view** is grayed
 :   **Cause.** The image floats in a window of its own, or a task's page is shown.
 :   **Fix.** Dock the image in its workspace, or go back to the workspace.
 

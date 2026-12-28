@@ -745,10 +745,10 @@ public:
         transformationTypeSelector->setToolTip(QCoreApplication::translate(
             "GHTransformationProcess", "Select the stretch model to apply to the selected channel.", nullptr));
 #endif // QT_CONFIG(tooltip)
-        colourClipLabel->setText(QCoreApplication::translate("GHTransformationProcess", "Colour clip", nullptr));
+        colourClipLabel->setText(QCoreApplication::translate("GHTransformationProcess", "Color clip", nullptr));
 #if QT_CONFIG(tooltip)
         colourClipSelector->setToolTip(QCoreApplication::translate(
-            "GHTransformationProcess", "Choose whether Colour stretches clip highlights or rescale RGB together.",
+            "GHTransformationProcess", "Choose whether Color stretches clip highlights or rescale RGB together.",
             nullptr));
 #endif // QT_CONFIG(tooltip)
         lumCoeffSourceLabel->setText(
@@ -756,7 +756,7 @@ public:
 #if QT_CONFIG(tooltip)
         lumCoeffSourceSelector->setToolTip(QCoreApplication::translate(
             "GHTransformationProcess",
-            "The weights the Colour channel's luminance takes of red, green and blue: the three alike, the Rec. 709 "
+            "The weights the Color channel's luminance takes of red, green and blue: the three alike, the Rec. 709 "
             "weights 0.2126, 0.7152 and 0.0722, or the ones you state.",
             nullptr));
 #endif // QT_CONFIG(tooltip)

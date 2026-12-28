@@ -590,8 +590,8 @@ void fillFromResult(ReportBuild& build, const IntegrationGroupResult& group,
             cancelledPhase != master.finalization.end())
         {
             master.state = ReportMasterState::Cancelled;
-            master.failure = reportText("The run was cancelled while this master was in its phase \"%1\".")
-                                 .arg(cancelledPhase->name);
+            master.failure =
+                reportText("The run was canceled while this master was in its phase \"%1\".").arg(cancelledPhase->name);
             return;
         }
         // The phase a failed stack stopped in is the one record of why; the run's own words are among its messages.
@@ -774,7 +774,7 @@ void fillMasters(ReportBuild& build, ReportModel& model)
         else if (stopped)
         {
             master.state = result.cancelled ? ReportMasterState::Cancelled : ReportMasterState::NotReached;
-            master.failure = result.cancelled ? reportText("The run was cancelled before it reached this master.")
+            master.failure = result.cancelled ? reportText("The run was canceled before it reached this master.")
                                               : reportText("The run stopped before it reached this master.");
         }
         else

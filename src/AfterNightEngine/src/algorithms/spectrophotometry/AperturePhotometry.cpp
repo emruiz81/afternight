@@ -129,7 +129,7 @@ struct ApertureGeometry
     }
     if (!std::isfinite(request.neighborMaskRadiusPixels) || request.neighborMaskRadiusPixels < 0.0)
     {
-        return failure(ErrorCode::InvalidArgument, "the neighbour mask radius is finite and not negative", operation);
+        return failure(ErrorCode::InvalidArgument, "the neighbor mask radius is finite and not negative", operation);
     }
     if (!std::isfinite(request.minimumSignalToNoise) || request.minimumSignalToNoise < 0.0)
     {
@@ -741,8 +741,7 @@ Result<AperturePhotometryBatchResult> measureAperturePhotometryBatch(const Execu
     }
     if (!isApertureNeighborPolicy(neighborPolicy))
     {
-        return failure(ErrorCode::InvalidArgument, "the neighbour policy is one this build implements",
-                       kBatchOperation);
+        return failure(ErrorCode::InvalidArgument, "the neighbor policy is one this build implements", kBatchOperation);
     }
     if (targets.empty())
     {

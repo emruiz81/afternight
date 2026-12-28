@@ -261,7 +261,7 @@ Result<PlateSolvePlan> planPlateSolve(const PlateSolveRequest& request)
     if (request.initialCenter.has_value() && !isSkyCoordinate(*request.initialCenter))
     {
         return parameterFailure(plate_solver_detail::kPlanOperation, "initialCenter",
-                                "a plate-solve centre hint must be a finite sky direction");
+                                "a plate-solve center hint must be a finite sky direction");
     }
     if (request.approximateScaleArcsecPerPixel.has_value() && !finitePositive(*request.approximateScaleArcsecPerPixel))
     {
@@ -272,7 +272,7 @@ Result<PlateSolvePlan> planPlateSolve(const PlateSolveRequest& request)
         request.searchRadiusDegrees > 180.0)
     {
         return parameterFailure(plate_solver_detail::kPlanOperation, "searchRadiusDegrees",
-                                "the trial-centre search radius must be in [0, 180] degrees");
+                                "the trial-center search radius must be in [0, 180] degrees");
     }
     if (request.magnitudeLimit.has_value() && !std::isfinite(*request.magnitudeLimit))
     {
@@ -502,7 +502,7 @@ Result<PlateSolveCatalogSearchResult> searchPlateSolveCatalog(const ExecutionCon
     if (!isSkyCoordinate(trialCenter))
     {
         return parameterFailure(plate_solver_detail::kSearchOperation, "trialCenter",
-                                "the plate-solve trial centre must be a finite sky direction");
+                                "the plate-solve trial center must be a finite sky direction");
     }
 
     const CatalogRegionQuery query{.center = trialCenter,
@@ -564,7 +564,7 @@ Result<PlateSolveCatalogSearchResult> searchPlateSolveCatalog(const ExecutionCon
         if (result.stars.size() < 3u)
         {
             return failure(ErrorCode::EmptySelection, plate_solver_detail::kSearchOperation,
-                           "fewer than three catalog point sources project at this trial centre");
+                           "fewer than three catalog point sources project at this trial center");
         }
 
         // The catalog keeps the region the image's stars were kept over. A frame matched over its disc is set
@@ -580,7 +580,7 @@ Result<PlateSolveCatalogSearchResult> searchPlateSolveCatalog(const ExecutionCon
             if (result.stars.size() < 3u)
             {
                 return failure(ErrorCode::EmptySelection, plate_solver_detail::kSearchOperation,
-                               "fewer than three catalog point sources lie in the matching disc at this trial centre");
+                               "fewer than three catalog point sources lie in the matching disc at this trial center");
             }
             if (result.stars.size() > plan.request().maximumCatalogStars)
             {
@@ -648,7 +648,7 @@ Result<PlateSolveMatchResult> matchPlateSolveStars(const ExecutionContext& execu
     if (!isSkyCoordinate(catalogSearch.trialCenter))
     {
         return failure(ErrorCode::InvalidData, plate_solver_detail::kMatchOperation,
-                       "the projected catalog carries an invalid trial centre");
+                       "the projected catalog carries an invalid trial center");
     }
 
     try

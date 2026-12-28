@@ -91,9 +91,9 @@ TEST(AnKeyHint, PaintsItsBoxInBothSurfaces)
             expectColour(
                 picture.at(0.5, hint.height() / 2.0),
                 an::ui::compositeOver(an::ui::parts::atShare(onAccent, an::ui::parts::kKeyHintOnColourOutline), accent),
-                "the outline in the text's colour", 24);
+                "the outline in the text's color", 24);
         });
-        expectColour(recordedText(hint, QStringLiteral("Ctrl")).colour, onAccent, "the keys on a colour", 0);
+        expectColour(recordedText(hint, QStringLiteral("Ctrl")).colour, onAccent, "the keys on a color", 0);
     });
 }
 

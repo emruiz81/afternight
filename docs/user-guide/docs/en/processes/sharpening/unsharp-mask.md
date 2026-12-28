@@ -44,11 +44,11 @@ image: ../../assets/images/processes/sharpening/unsharp-mask.webp
 alt: >-
   The Unsharp Mask task's column, the narrow kind. At its top the compact readout of the preview: a small histogram
   beside the clipped fractions, and under them Min, Max, Mean, Median and StdDev. Below it the column's header, the
-  Preview and Preview area boxes both ticked and the Processed button, Target Image and Channel at RGB, and the Radius
+  Preview and Preview area boxes both checked and the Processed button, Target Image and Channel at RGB, and the Radius
   box at 2.00 and the Amount box at 1.00 with their sliders. The column is empty below them down to Reset, Close and
   Apply in its footer.
 caption: >-
-  Unsharp Mask on the stretched master with Radius at 2.00 and Amount at 1.00, the preview area ticked. The readout
+  Unsharp Mask on the stretched master with Radius at 2.00 and Amount at 1.00, the preview area checked. The readout
   at the top measures the preview.
 ```
 
@@ -61,7 +61,7 @@ caption: >-
   sharpened as one grayscale plane, which sharpens the sensor pattern with it. The frames of a sequence are read with
   the automatic debayer setting of its view, which can turn mosaic frames into RGB.
 - Bring the samples between 0 and 1, and replace any sample that is not a finite number.
-- A [mask](../../reference/glossary.md#mask) on the view blends the result with the original afterwards, so you can
+- A [mask](../../reference/glossary.md#mask) on the view blends the result with the original afterward, so you can
   sharpen the nebula and leave the background alone.
 - On a sequence, every frame gets the same **Radius**, **Amount**, **Channel** and mask.
 
@@ -79,7 +79,7 @@ caption: >-
 4. **Set the strength.** Raise **Amount** until the edges in the area gain contrast. Lower it again when rims appear
    around the stars.
 5. **Check at 100 %.** Zoom the canvas to 100 % where small stars, a bright edge and a smooth background meet, and
-   hold ++space++ to compare with the original. Move the area, or untick **Preview area** in the column's toggles
+   hold ++space++ to compare with the original. Move the area, or uncheck **Preview area** in the column's toggles
    row, to check the rest of the image.
 6. **Apply.** Choose **Apply** in the column's footer, or press ++ctrl+enter++. The column's run row follows the run,
    the view shows the sharpened image, and its history lists **Unsharp Mask** with the radius and the amount.
@@ -133,7 +133,7 @@ controls:
     default: "On"
     effect: Shows the sharpened image in the canvas, with the mask blended in.
     range: >-
-      The canvas opens with a **Preview area** of 1,200 by 1,200 pixels in the middle of the image, labelled "Preview:
+      The canvas opens with a **Preview area** of 1,200 by 1,200 pixels in the middle of the image, labeled "Preview:
       Unsharp Mask", or the whole image when it is smaller.
     enabled: It stands in the column's toggles row, beside **Preview area**, and is disabled while Apply runs.
     tradeoff: The area shortens each preview but can hide rims wider than the part it shows. Check the whole image before Apply.
@@ -190,7 +190,7 @@ separately, with no shared brightness and no protection of the hue.
   the samples to full scale.
 - Overshoot beyond full scale is lost before the mask blends: a star core pushed above 1 stays at 1, a dark rim below
   0 stays at 0.
-- A sample that is not a finite number is not refused. The blur spreads it into its neighbours, as far as four times
+- A sample that is not a finite number is not refused. The blur spreads it into its neighbors, as far as four times
   the radius.
 - A 64-bit floating-point image is computed in single precision and written back in its own type. A negative
   **Amount** is computed on a single-precision copy of the image's
@@ -202,7 +202,7 @@ separately, with no shared brightness and no protection of the hue.
 The image is the linear [master](../../reference/glossary.md#master) after Histogram Transformation with **Shadows**
 and **Midtones** at 0.02, which leaves the background near 0.28. With **Channel** at **RGB**, **Radius** at 2.00 and **Amount** at 1.00, equation (1) adds
 the detail once. The smooth background stays near 0.28, with its grain almost doubled. A sample of 0.50 at the edge
-of a dust lane, whose blurred neighbourhood is 0.40, becomes 0.60. One of 0.30 on the dark side of that edge, under
+of a dust lane, whose blurred neighborhood is 0.40, becomes 0.60. One of 0.30 on the dark side of that edge, under
 the same blur, becomes 0.20. A star core of 0.95 whose blur is 0.60 would reach 1.30 and is held at 1.
 
 ```figure
@@ -255,7 +255,7 @@ The image is blurred instead of sharpened
 
 The applied image looks different from the preview
 :   **Cause.** The preview area showed only part of the image, or the canvas and the view use different display modes.
-:   **Fix.** Untick **Preview area** for the last check, and compare both under one display mode.
+:   **Fix.** Uncheck **Preview area** for the last check, and compare both under one display mode.
 
 Apply reports "An error occurred when running the process:" and names the memory budget
 :   **Cause.** The memory limit cannot hold the copies of the image the run needs, so nothing was written.

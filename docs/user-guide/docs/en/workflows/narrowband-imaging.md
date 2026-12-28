@@ -61,7 +61,7 @@ pins:
 
 Choose **Integration** in the [rail](../reference/glossary.md#rail), then **New quick integration**, or choose
 **Process > Preprocess > Image Integration Lite**. It opens as a [task](../reference/glossary.md#task) whose page
-fills the centre. Choose **Browse** beside **Output** and pick the new, empty folder. Leave **Add as** at **Auto-detect**, choose **Add Folder** and pick the folder of the lights, then choose it
+fills the center. Choose **Browse** beside **Output** and pick the new, empty folder. Leave **Add as** at **Auto-detect**, choose **Add Folder** and pick the folder of the lights, then choose it
 again for the flats. Each file's header gives its type and its filter. Leave the four lines of **Processing
 Settings** as they are.
 
@@ -84,7 +84,7 @@ registered onto one reference, then each filter is stacked on its own.
 
 !!! see "You should see"
     The run's view reads "Workflow Completed Successfully". The three masters open, each in its own view in a
-    [workspace](../reference/glossary.md#workspace), and **Show** in the message at the foot of the centre shows them:
+    [workspace](../reference/glossary.md#workspace), and **Show** in the message at the foot of the center shows them:
     `stacked_3008x3004_Ha_M_16.fit`, `stacked_3008x3004_Oiii_M_16.fit` and `stacked_3008x3004_Sii_M_16.fit`. On the
     guide's data the registration chose one OIII light as the reference of all 64.
 
@@ -111,10 +111,10 @@ Statistics card of the [readout](../reference/glossary.md#readout), at the right
 ### Remove the gradient of each master
 
 Make the Ha master active and choose **Process > Background Modelization > Auto Gradient Removal**. A gradient that
-runs smoothly across the whole frame, as on these masters, suits a polynomial: tick **Simplified polynomial model**
+runs smoothly across the whole frame, as on these masters, suits a polynomial: check **Simplified polynomial model**
 and leave **Polynomial degree** at 2. Choose **Preview**, set **Preview display** to **Gradient model**, and choose
 **Apply**. Then choose the OIII master in **Target image** and do the same, and the SII master after it. **Apply**
-returns the controls to their defaults, so tick the box again each time. Close the task when the three are done.
+returns the controls to their defaults, so check the box again each time. Close the task when the three are done.
 
 !!! see "You should see"
     The model is a smooth surface, without the clouds, the pillars or the stars. After **Apply** the
@@ -130,7 +130,7 @@ returns the controls to their defaults, so tick the box again each time. Close t
 
 Make each master active in turn and choose **Process > Noise Reduction > Non-Local Bayes Filter**. Move the framed
 [preview area](../reference/glossary.md#preview-area) over faint nebula and background. Keep **Automatic Sigma
-Estimation** ticked, lower **Amount** when small stars turn soft, and choose **Apply**. Use the same values on the
+Estimation** checked, lower **Amount** when small stars turn soft, and choose **Apply**. Use the same values on the
 three masters. They stay linear.
 
 !!! see "You should see"

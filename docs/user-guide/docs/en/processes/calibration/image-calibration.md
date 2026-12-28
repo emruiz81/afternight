@@ -82,7 +82,7 @@ caption: >-
 1. **Open the task.** Choose **Process > Preprocess > Image Calibration**, find it in the
    [command palette](../../interface/command-palette.md) with ++ctrl+k++, or choose **Image Calibration** under
    **Single steps** in the [Integration hub](../../interface/integration-hub.md). The task opens as a page that fills
-   the centre. It needs no open image, and its masters and output folder stay disabled until the list holds a file.
+   the center. It needs no open image, and its masters and output folder stay disabled until the list holds a file.
 2. **List the lights.** Choose **Add Files** and select the lights, or **Add Folder** to take a folder's files by
    frame type and filter. The rows appear in date order, and the first light shows in the preview.
 3. **Check the list.** Compare **Size**, **Exposure**, **ISO/Gain**, **CFA** and **Depth** down the rows. Remove
@@ -352,7 +352,7 @@ controls:
   - name: Clear All
     kind: button
     default: ""
-    effect: Empties the list, its statuses and the preview, and stops the files still being read, none of which is added afterwards.
+    effect: Empties the list, its statuses and the preview, and stops the files still being read, none of which is added afterward.
     enabled: While the list holds a file. It does nothing while a run works.
     tradeoff: The files stay on disk.
   - name: Close
@@ -498,7 +498,7 @@ controls:
     default: ""
     effect: Reads "calibrating" with a bar, and moves from 0 to 100 percent as each light is done. A line under it reads "The task keeps running if you leave this page."
     enabled: Shown while a run works, in the place of the page's banner. No progress window opens. The task header and its item in the rail show the run too.
-    note: A run that was stopped ends without a message. One that ends while another place is shown says "Image Calibration finished", or failed or stopped, at the foot of the centre, with **Show**.
+    note: A run that was stopped ends without a message. One that ends while another place is shown says "Image Calibration finished", or failed or stopped, at the foot of the center, with **Show**.
   - name: Cancel
     kind: button
     default: ""
@@ -547,8 +547,8 @@ dark. With \(s_h\) and \(s_c\) the values of **Hot sigma** and **Cold sigma**, a
 \[ x \ge m + s_h\,\sigma \tag{3} \]
 
 and otherwise cold when \(x \le m - s_c\,\sigma\). Each marked sample of a calibrated light becomes the median of its
-neighbours, without itself and without a neighbour outside the frame: those within 1 pixel of a hot one and within 2
-of a cold one. In a mosaic the neighbours are the sites of the same color, at twice those distances.
+neighbors, without itself and without a neighbor outside the frame: those within 1 pixel of a hot one and within 2
+of a cold one. In a mosaic the neighbors are the sites of the same color, at twice those distances.
 
 ### Boundaries
 
@@ -595,7 +595,7 @@ images:
   - image: ../../assets/images/processes/calibration/image-calibration-before.webp
     alt: >-
       The whole raw light in color under the label AUTOSTRETCH, NGC 253 small and tilted in the middle among many
-      stars, the background green and brighter around the centre, and a pale glow at the right edge. The top of the
+      stars, the background green and brighter around the center, and a pale glow at the right edge. The top of the
       view's toolbar shows at the foot, at 18.29 %.
     label: Before
   - image: ../../assets/images/processes/calibration/image-calibration-after.webp

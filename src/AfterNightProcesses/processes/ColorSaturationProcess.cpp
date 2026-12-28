@@ -271,7 +271,7 @@ an::Status ColorSaturationProcess::executeTypedProcessImpl(const an::ui::Process
     if (described->channelSchema() != an::ChannelSchema::Rgb)
     {
         return an::Status::failure(an::ErrorCode::IncompatibleArguments,
-                                   "the colour saturation needs an image of red, green and blue");
+                                   "the color saturation needs an image of red, green and blue");
     }
     an::Result<process_utils::NormalizedSamples> samples =
         process_utils::openNormalizedDestination(scope, source, destination);

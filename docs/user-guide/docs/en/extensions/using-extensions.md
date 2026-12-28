@@ -82,7 +82,7 @@ looked again.
    [task](../reference/glossary.md#task)'s column or in a window titled **Preparing** and the process's name.
 3. Work in the task, or in the extension's own window.
 4. Apply the result. It reaches the image, as one step of its [history](../reference/glossary.md#history), only when
-   the extension hands it over: a run that is cancelled or fails leaves the image as it was.
+   the extension hands it over: a run that is canceled or fails leaves the image as it was.
 5. Close the task. Its session ends, its host stops, and the extension can be started on the same image again.
 
 ### Change an extension's settings
@@ -155,7 +155,7 @@ controls:
     range: >-
       A process of a package that shows **Install Needed**, **Repair Needed**, **Validation Failed** or
       **Bootstrapping** stays available in the menus and the command palette, and choosing it prepares the environment
-      first. The processes of an **Incompatible** or **Unavailable** package are greyed, with the reason as their
+      first. The processes of an **Incompatible** or **Unavailable** package are grayed, with the reason as their
       tooltip, and dimmed in the palette with the reason beside them.
     note: Its tooltip says what the state means. Using Extensions Reference lists each state's causes.
   - name: Version
@@ -210,7 +210,7 @@ controls:
     kind: button
     default: ""
     effect: Shows the package's folder in your file manager.
-    enabled: Greyed when the folder no longer exists.
+    enabled: Grayed when the folder no longer exists.
     tradeoff: The folder's path holds your user name.
   - name: Details
     kind: toolbutton
@@ -395,7 +395,7 @@ controls:
     kind: button
     default: ""
     effect: Ends the extension's session and stops its host.
-    enabled: While a run goes on, it reads **Cancel** and the other controls are disabled. A cancelled run changes nothing.
+    enabled: While a run goes on, it reads **Cancel** and the other controls are disabled. A canceled run changes nothing.
     note: >-
       A package that closes its window after **Apply** still delivers that result first. One that hides its window
       to show a dialog of its own ends its session when that dialog closes.

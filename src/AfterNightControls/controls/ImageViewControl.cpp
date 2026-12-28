@@ -4407,7 +4407,7 @@ namespace
     }
     if (maskChannels == 3u && imageChannels < 3u)
     {
-        return QObject::tr("a colour mask cannot mask a grey image");
+        return QObject::tr("a color mask cannot mask a gray image");
     }
     return std::nullopt;
 }

@@ -541,7 +541,7 @@ template <an::ResidentSample SampleT>
             }
             return refusal(an::ErrorCode::Unsupported,
                            std::string(an::codecFormatName(format)) +
-                               " cannot state a colour filter array, and the input is the mosaic its sensor recorded; "
+                               " cannot state a color filter array, and the input is the mosaic its sensor recorded; "
                                "write a .fits, .xisf or .tif file");
         }
         run.report.inputSampleType = *resident;

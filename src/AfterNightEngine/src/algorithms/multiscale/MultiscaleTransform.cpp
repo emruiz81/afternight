@@ -340,12 +340,12 @@ Result<MultiscaleTransformPlan> planMultiscaleTransform(const MultiscaleTransfor
     if (request.borders.border == KernelBorderMode::NotApplicable || !isKernelBorderMode(request.borders.border))
     {
         return multiscaleFailure(ErrorCode::InvalidArgument, kPlanOperation,
-                                 "the border must be one of the modes that supply a neighbour");
+                                 "the border must be one of the modes that supply a neighbor");
     }
     if (!std::isfinite(request.borders.constantBorder) || !std::isfinite(request.borders.invalidNeighbor))
     {
         return multiscaleFailure(ErrorCode::InvalidArgument, kPlanOperation,
-                                 "the border and invalid-neighbour substitutes must be finite");
+                                 "the border and invalid-neighbor substitutes must be finite");
     }
     if (!isOutputPrecisionContract(request.output.contract))
     {

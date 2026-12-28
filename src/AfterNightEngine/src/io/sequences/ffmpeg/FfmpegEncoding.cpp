@@ -221,7 +221,7 @@ Result<EncodePlan> planEncode(const SequenceDescriptor& descriptor, const Ffmpeg
     if (format.sampleClass != RawSampleClass::UnsignedInteger || format.sizeBytes != 1u)
         return unsupported("an eight-bit video stream is encoded from one unsigned byte per sample", "sampleFormat");
     if (frame.channelSchema() != ChannelSchema::Mono && frame.channelSchema() != ChannelSchema::Rgb)
-        return unsupported("a video stream is encoded from grey and RGB frames", "channelSchema");
+        return unsupported("a video stream is encoded from gray and RGB frames", "channelSchema");
     if (frame.isMosaiced() && request.mosaicFrames == FfmpegMosaicPolicy::Refuse)
         return unsupported("a video stream cannot state a filter array", "cfa");
     if (frame.pixelAspectRatio() != 1.0)

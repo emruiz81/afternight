@@ -649,8 +649,8 @@ TEST_F(IntegrationPage, ImportShowsProgressInPlace)
     QCoreApplication::sendEvent(process, &escape);
     ASSERT_TRUE(an::tests::app::processEventsUntil([&]() { return importPanelOf(*process) == nullptr; }, kWaitMs));
     settle();
-    EXPECT_EQ(framesOf(*process), files.size()) << "a cancelled import adds nothing";
-    EXPECT_TRUE(process->isPresentedAsPage()) << "Esc cancelled the import, not the task";
+    EXPECT_EQ(framesOf(*process), files.size()) << "a canceled import adds nothing";
+    EXPECT_TRUE(process->isPresentedAsPage()) << "Esc canceled the import, not the task";
     EXPECT_TRUE(stages->isEnabled());
 }
 

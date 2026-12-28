@@ -827,7 +827,7 @@ TEST_F(Workspaces, AWorkspacesOwnWindowAnswersTheWindowsShortcuts)
     QTest::keyClick(focused, Qt::Key_0, Qt::ControlModifier);
     QTest::keyClick(focused, Qt::Key_Return, Qt::ControlModifier);
     settle();
-    EXPECT_EQ(zoomed.count(), 1) << "Ctrl+0 of the catalogue did not act in the workspace's window";
+    EXPECT_EQ(zoomed.count(), 1) << "Ctrl+0 of the catalog did not act in the workspace's window";
     EXPECT_EQ(applied.count(), 1) << "Ctrl+Enter of the shell did not act in the workspace's window";
 
     ASSERT_TRUE(an::tests::app::activateWindow(window()));
@@ -1048,7 +1048,7 @@ TEST_F(Workspaces, ANewViewLandsInTheWorkspaceOnScreenOrItsNeighbours)
     ImageViewControl* const beside = openBeside(QStringLiteral("workspaces-beside"), neighbour);
     ASSERT_NE(beside, nullptr);
     EXPECT_EQ(host().workspaceOf(*beside), first);
-    EXPECT_EQ(groupOf(beside), groupOf(neighbour)) << "the view is not its neighbour's tab";
+    EXPECT_EQ(groupOf(beside), groupOf(neighbour)) << "the view is not its neighbor's tab";
     EXPECT_EQ(host().shown(), first);
 }
 

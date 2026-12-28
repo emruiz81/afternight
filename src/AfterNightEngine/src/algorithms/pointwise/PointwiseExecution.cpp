@@ -856,7 +856,7 @@ detail::executePointwiseProgramImpl(const ExecutionContext& execution, const Poi
     {
         return pointwiseFailure(
             ErrorCode::IncompatibleArguments,
-            "a lower-neighbour curve is a real-time-preview approximation and cannot run through the production "
+            "a lower-neighbor curve is a real-time-preview approximation and cannot run through the production "
             "pointwise executor");
     }
 

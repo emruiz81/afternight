@@ -253,7 +253,7 @@ TEST_F(PageLayout, ImageIntegrationLiteFillsItsPage)
     EXPECT_EQ(page->runBanner(), nullptr) << "it shows its run in itself";
     EXPECT_EQ(page->cancelButton(), nullptr);
     EXPECT_TRUE(m_page.host.isAncestorOf(&process));
-    EXPECT_EQ(page->page()->size(), m_page.host.size()) << "the page fills the centre";
+    EXPECT_EQ(page->page()->size(), m_page.host.size()) << "the page fills the center";
 
     int inTheArea = 0;
     for (QAbstractButton* button : process.findChildren<QAbstractButton*>())
@@ -284,12 +284,12 @@ TEST_F(PageLayout, ImageIntegrationLiteFillsItsPage)
     m_page.host.resize(least);
     pump();
     EXPECT_FALSE(scrolls(*area->horizontalScrollBar()))
-        << "a centre of the process's least size, " << least.width() << " x " << least.height() << ", holds it whole";
+        << "a center of the process's least size, " << least.width() << " x " << least.height() << ", holds it whole";
     EXPECT_FALSE(scrolls(*area->verticalScrollBar()))
-        << "a centre of the process's least size, " << least.width() << " x " << least.height() << ", holds it whole";
+        << "a center of the process's least size, " << least.width() << " x " << least.height() << ", holds it whole";
     m_page.host.resize(least.width() / 2, least.height() / 2);
     pump();
-    EXPECT_TRUE(scrolls(*area->horizontalScrollBar())) << "a smaller centre scrolls sideways";
+    EXPECT_TRUE(scrolls(*area->horizontalScrollBar())) << "a smaller center scrolls sideways";
     EXPECT_TRUE(scrolls(*area->verticalScrollBar())) << "and up and down";
     EXPECT_GE(area->widget()->width(), least.width()) << "the process keeps its least size";
 }

@@ -165,7 +165,7 @@ template <typename LeaseT> [[nodiscard]] an::PlaneView<const float> maskPlane(co
             if (schema != an::ChannelSchema::Rgb && schema != an::ChannelSchema::Rgba)
             {
                 return an::Status::failure(an::ErrorCode::IncompatibleArguments,
-                                           "an imported mask is grey or colour; this one is neither");
+                                           "an imported mask is gray or color; this one is neither");
             }
             // A colour file's samples state no full scale; its luma is taken from them read as fractions of full
             // scale, as the view shows them.

@@ -29,7 +29,7 @@ image: ../assets/images/interface/workspaces.webp
 alt: >-
   The AfterNight main window with Workspace 1 selected in the rail. The top bar reads No project, then Workspace 1 and
   the name of a master flat, the field Search or run a command, and at its right a lock, two arrangement icons, a fit
-  icon, Night, help, information and a menu button. The centre holds two images split side by side, each in a tab
+  icon, Night, help, information and a menu button. The center holds two images split side by side, each in a tab
   group of its own: at the left the Carina master, dark but for its stars in its linear display, and at the right a
   gray master flat with dust shadows under an AUTOSTRETCH banner. The flat's floating toolbar lies across the foot of
   both, and under them a strip reads HISTORY and Initial state. The readout column at the right shows the flat's
@@ -108,7 +108,7 @@ image left closes when it has no docked image left.
 ### Give a workspace a window of its own
 
 Choose **Move to New Window** in its menu, or **Window > Move Workspace to New Window**. The workspace opens in a window
-titled with its name, as large as the centre of the main window, with the layout icons in its header. The main window
+titled with its name, as large as the center of the main window, with the layout icons in its header. The main window
 shows another workspace, or Home when every workspace has a window. A click on the workspace's icon in the rail brings
 its window to the front, and files dropped on the window open in that workspace.
 
@@ -185,11 +185,11 @@ The layout icons are missing from the top bar
 :   **Cause.** Home, the Integration place or a [task](../reference/glossary.md#task) is shown, and the icons belong to a workspace.
 :   **Fix.** Click a workspace's icon in the rail.
 
-**Close Workspace** is greyed
+**Close Workspace** is grayed
 :   **Cause.** The workspace is the only one.
 :   **Fix.** Close its images with **Close** instead, or make another workspace first.
 
-**Move to New Window** is greyed
+**Move to New Window** is grayed
 :   **Cause.** The workspace already has a window of its own.
 :   **Fix.** Click its icon in the rail to bring that window to the front.
 

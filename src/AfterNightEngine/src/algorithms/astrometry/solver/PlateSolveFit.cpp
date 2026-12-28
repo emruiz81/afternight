@@ -631,7 +631,7 @@ struct FitChoices
     if (matches.matches.size() < plan.request().minimumMatchedStars)
     {
         return failure(ErrorCode::EmptySelection, plate_solver_detail::kFitOperation,
-                       "the fixed-centre fit has fewer correspondences than the requested minimum");
+                       "the fixed-center fit has fewer correspondences than the requested minimum");
     }
     MemoryResource* const memoryResource = execution.memoryResource();
     if (memoryResource == nullptr)
@@ -810,7 +810,7 @@ Result<PlateSolveRefinementResult> refineAtCenter(const ExecutionContext& execut
     if (!isSkyCoordinate(initialCenter))
     {
         return parameterFailure(kRefineOperation, "initialCenter",
-                                "the refinement centre must be a finite sky direction");
+                                "the refinement center must be a finite sky direction");
     }
 
     SkyCoordinate currentCenter = initialCenter;
@@ -882,7 +882,7 @@ Result<PlateSolveRefinementResult> refineAtCenter(const ExecutionContext& execut
     }
     if (!best.has_value())
     {
-        return failure(ErrorCode::EmptySelection, kRefineOperation, "the trial centre produced no plate-solve fit");
+        return failure(ErrorCode::EmptySelection, kRefineOperation, "the trial center produced no plate-solve fit");
     }
 
     Result<PlateSolveFitResult> recentered = fitAtCurrent();

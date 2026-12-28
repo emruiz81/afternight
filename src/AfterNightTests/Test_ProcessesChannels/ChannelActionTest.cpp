@@ -410,7 +410,7 @@ TEST_P(ChannelActionTest, OnAGreyImageAnExtractionSaysWhyAndOpensNothing)
     EXPECT_EQ(context().messages.back(), QStringLiteral("error:Extract channel"));
     EXPECT_TRUE(context().errorTexts.back().startsWith(QStringLiteral("Could not extract ")))
         << context().errorTexts.back().toStdString();
-    EXPECT_TRUE(context().errorTexts.back().contains(QStringLiteral("not a colour image")))
+    EXPECT_TRUE(context().errorTexts.back().contains(QStringLiteral("not a color image")))
         << context().errorTexts.back().toStdString();
     EXPECT_EQ(context().madeViews.size(), made);
     dropView(context(), target);

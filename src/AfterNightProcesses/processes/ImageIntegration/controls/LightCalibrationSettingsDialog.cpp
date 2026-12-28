@@ -97,7 +97,7 @@ void LightCalibrationSettingsDialog::setupUi()
         {tr("What it does:\nFinds hot and cold pixels in the master dark - samples further above or below their "
             "channel's median than the sigma thresholds allow, the median and standard deviation taken over the "
             "whole channel - and replaces those pixels in each calibrated light with the median of the pixels around "
-            "them, of the same colour in a colour-filter mosaic. A light with no dark has nothing corrected."),
+            "them, of the same color in a color-filter mosaic. A light with no dark has nothing corrected."),
          tr("When to enable:\n%1")
              .arg(an::ui::imageintegration::tooltipBullets(
                  {tr("Your sensor has known hot or cold pixels."),
@@ -118,7 +118,7 @@ void LightCalibrationSettingsDialog::setupUi()
         tr("Cold pixel sigma threshold"),
         {tr("What it does:\nA pixel of the master dark this many standard deviations or more below its channel's "
             "median is flagged as cold and replaced in each light. The median and the deviation are the whole "
-            "channel's, not a neighbourhood's; only the replacement is local."),
+            "channel's, not a neighborhood's; only the replacement is local."),
          tr("Adjust it when:\n%1")
              .arg(an::ui::imageintegration::tooltipBullets(
                  {tr("Lower it (e.g. 2.0) to catch more cold pixels — may clip faint real detail."),
@@ -139,7 +139,7 @@ void LightCalibrationSettingsDialog::setupUi()
         tr("Hot pixel sigma threshold"),
         {tr("What it does:\nA pixel of the master dark this many standard deviations or more above its channel's "
             "median is flagged as hot and replaced in each light. The median and the deviation are the whole "
-            "channel's, not a neighbourhood's; only the replacement is local."),
+            "channel's, not a neighborhood's; only the replacement is local."),
          tr("Adjust it when:\n%1")
              .arg(an::ui::imageintegration::tooltipBullets(
                  {tr("Lower it (e.g. 2.0) to catch more hot pixels — may clip bright stars."),
@@ -165,7 +165,7 @@ void LightCalibrationSettingsDialog::setupUi()
             "it "
             "is subtracted: the one that leaves the least variation over the light's central 512 by 512 square. This "
             "compensates for differences in sensor temperature or exposure time between the dark and light captures. A "
-            "colour light, or one smaller than that square, is scaled by the multiplication factor instead."),
+            "color light, or one smaller than that square, is scaled by the multiplication factor instead."),
          tr("When to enable:\n%1")
              .arg(an::ui::imageintegration::tooltipBullets(
                  {tr("Your darks were taken at a different temperature than the lights."),
@@ -187,7 +187,7 @@ void LightCalibrationSettingsDialog::setupUi()
         tr("Dark multiplication factor"),
         {tr("What it does:\nMultiplies the master dark frame by this factor before subtracting it from each light. A "
             "value of 1.0 subtracts the dark as-is. With dark optimization on, it scales only the lights the "
-            "optimization cannot measure: colour lights and lights smaller than 512 by 512."),
+            "optimization cannot measure: color lights and lights smaller than 512 by 512."),
          tr("Adjust it when:\n%1")
              .arg(an::ui::imageintegration::tooltipBullets(
                  {tr("Values > 1.0 subtract more dark signal (useful if darks are cooler than lights)."),
@@ -207,9 +207,9 @@ void LightCalibrationSettingsDialog::setupUi()
     m_FlatAutoLevelCheck = new QCheckBox(tr("Enable flat auto-level"));
     m_FlatAutoLevelCheck->setToolTip(an::ui::imageintegration::formatTooltip(
         tr("Flat auto-level"),
-        {tr("What it does:\nDivides each channel of the master flat - each colour of a colour-filter mosaic - by its "
+        {tr("What it does:\nDivides each channel of the master flat - each color of a color-filter mosaic - by its "
             "mean over the central third of the frame, so the correction factor is 1.0 there and the light keeps its "
-            "brightness, and its colour balance, after flat-field division."),
+            "brightness, and its color balance, after flat-field division."),
          tr("When to enable:\n%1")
              .arg(an::ui::imageintegration::tooltipBullets(
                  {tr("Almost always — keep this enabled unless your master flat is already normalized."),

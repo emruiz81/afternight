@@ -1127,7 +1127,7 @@ namespace
     {
         return spatialFailure(ErrorCode::InvalidArgument, operation,
                               "a border or substitute value that is not finite would spread through the whole "
-                              "neighbourhood it touches");
+                              "neighborhood it touches");
     }
     if (!isOutputPrecisionContract(request.output.contract))
     {

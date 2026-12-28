@@ -195,7 +195,7 @@ makeCometGuidedAutoTrackingFitOptions(const RegistrationSettings::CometFitOption
 
 static_assert(ImageIntegration::RegistrationSettingsUtils::kLargestCometSearchRadius ==
                   static_cast<int>(an::kMaximumCometCenterRadius),
-              "the Track Comet dialog offers the search radii the engine's centre refinement measures");
+              "the Track Comet dialog offers the search radii the engine's center refinement measures");
 
 /// The refinement the saved tracking options state: the search radius, at most the engine's largest, and the
 /// signal-to-noise threshold.
@@ -329,7 +329,7 @@ inline void markCometGuidedAutoTrackingCancelled(CometGuidedAutoTrackingResult& 
 {
     result.succeeded = false;
     result.cancelled = true;
-    result.message = QStringLiteral("Comet guided auto-tracking was cancelled.");
+    result.message = QStringLiteral("Comet guided auto-tracking was canceled.");
 }
 
 [[nodiscard]] inline CometGuidedAutoTrackingDiagnostic

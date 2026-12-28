@@ -651,7 +651,7 @@ TEST(GeometryRotateRecordTest, EveryRotationRecordIsTheTurnAboutTheRecordsCentre
         EXPECT_LE(whole, codes ? 900.0 : 0.015) << "the record is not the turn about (w / 2, h / 2)";
         EXPECT_LE(inside, codes ? 200.0 : 0.007) << "the record is not the turn about (w / 2, h / 2)";
         EXPECT_LT(10.0 * whole, largestInteriorDifference(*trueCentre, record.result, 0u))
-            << "the record is as close to the turn about the image's centre";
+            << "the record is as close to the turn about the image's center";
 
         // The window's turn: about the image's centre, onto the engine's canvas.
         ViewHandle target = sceneView(context->engineSession(), record.inputName);
@@ -682,7 +682,7 @@ TEST(GeometryRotateRecordTest, EveryRotationRecordIsTheTurnAboutTheRecordsCentre
             interpolation);
         ASSERT_TRUE(centred.has_value());
         const double exact = made->sampleType() == fixtures::FixtureSampleType::UInt16 ? 1.0 : 1.0e-5;
-        EXPECT_LE(largestInteriorDifference(*centred, *made, 0u), exact) << "the window turns about the image's centre";
+        EXPECT_LE(largestInteriorDifference(*centred, *made, 0u), exact) << "the window turns about the image's center";
         window.reset();
         dropView(*context, target);
     }

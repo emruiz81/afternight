@@ -38,8 +38,8 @@ MaskOverlayCase overlay(std::string operation, std::string mask, MaskOverlayCase
 std::vector<MaskOverlayCase> buildOverlays()
 {
     std::vector<MaskOverlayCase> cases;
-    const std::string tint = "the viewer's tinted mask overlay: the colour, its alpha the mask's complement";
-    const std::string tintInverted = "the viewer's tinted overlay of the inverted mask: the colour, its alpha the mask";
+    const std::string tint = "the viewer's tinted mask overlay: the color, its alpha the mask's complement";
+    const std::string tintInverted = "the viewer's tinted overlay of the inverted mask: the color, its alpha the mask";
     const std::string replace = "the viewer's replace overlay: the mask as eight-bit samples";
     const std::string replaceInverted = "the viewer's replace overlay of the inverted mask: the negative of its bytes";
     const std::string multiply = "the viewer's multiply overlay: the image's samples times the mask's, as bytes";
@@ -75,7 +75,7 @@ std::vector<MaskOverlayCase> buildOverlays()
     colour.classification = ExpectationClass::Accepted;
     colour.absoluteTolerance = 0.0;
     colour.acceptedReason =
-        "the record writes one tinted layer per channel of a colour mask and the toolkit paints them stacked; the "
+        "the record writes one tinted layer per channel of a color mask and the toolkit paints them stacked; the "
         "operation writes one layer whose opacity is the stack's, one minus the product of the channels";
     colour.acceptedBound = 2.0;
     colour.note = "the record's three layers stacked exactly, one minus the product of their alphas' complements, "

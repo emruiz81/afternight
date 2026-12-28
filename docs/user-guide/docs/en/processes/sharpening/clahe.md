@@ -42,7 +42,7 @@ image: ../../assets/images/processes/sharpening/clahe.webp
 alt: >-
   The CLA Histogram Equalization task's column. At its top the compact readout of the preview: a small histogram, the
   clipped fractions, and Min, Max, Mean, Median and StdDev with their change from the image. Below it the column's
-  header, the Preview box ticked, Preview area unticked and the Processed button, Target Image and Channel at RGB, a
+  header, the Preview box checked, Preview area unchecked and the Processed button, Target Image and Channel at RGB, a
   histogram with three colored peaks and the lines Clipping Low and Clipping High in its corner, a toolbar, and Grid
   Size at 8, Contrast Limit at 1.50 and Amount at 1.00 with their sliders. Reset, Close and Apply stand in its footer.
 caption: >-
@@ -133,7 +133,7 @@ controls:
   - name: Preview
     kind: check
     default: "On"
-    effect: Shows the result in the canvas, with **Amount** and the mask applied. When the task opens it shows the whole image, with **Preview area** off. Ticked, the area frames 600 by 600 pixels in the middle of the image.
+    effect: Shows the result in the canvas, with **Amount** and the mask applied. When the task opens it shows the whole image, with **Preview area** off. Checked, the area frames 600 by 600 pixels in the middle of the image.
     enabled: It stands in the column's toggles row, beside **Preview area**, and is disabled while Apply runs.
     tradeoff: Every change equalizes the whole image again, with its color conversions and tile tables.
     scope: The task only. A preview area is equalized as an image of its own, cut into its own grid, so its tiles are smaller than those of Apply.

@@ -41,8 +41,8 @@ adds one step to its [history](../../reference/glossary.md#history) and closes t
 image: ../../assets/images/processes/geometry/rotate.webp
 alt: >-
   The Rotate task's column, headed Rotate. It holds Target Image at RGB, the master, the Rotation section with
-  Rotation Angle at 10.00, Resize image ticked, a slider and Interpolation at Auto (Lanczos4), and the Crop section,
-  its box ticked, with Pos X at 1040, Width at 6000, Pos Y at 1102 and Height at 4400, then Current Size at 450.19 MB
+  Rotation Angle at 10.00, Resize image checked, a slider and Interpolation at Auto (Lanczos4), and the Crop section,
+  its box checked, with Pos X at 1040, Width at 6000, Pos Y at 1102 and Height at 4400, then Current Size at 450.19 MB
   and New Size at 302.12 MB. Reset, Close and OK stand in its footer.
 caption: >-
   Rotate on the linear Carina master, turned 10 degrees on a larger canvas and cropped to a rectangle of 6000 by 4400
@@ -72,11 +72,11 @@ caption: >-
    the controls. **OK** stays disabled while the angle is 0 and no crop is set.
 2. **Set the angle.** Type **Rotation Angle**, positive to turn clockwise, or drag the slider for a first look. The
    canvas turns the image as the value changes.
-3. **Keep the corners.** Tick **Resize image**, so that the canvas grows to hold the whole turned image. Leave it off
+3. **Keep the corners.** Check **Resize image**, so that the canvas grows to hold the whole turned image. Leave it off
    only when the corners may be cut.
 4. **Choose the interpolation.** Leave **Interpolation** at **Auto (Lanczos4)**, or choose **Bilinear** where rings
    around stars matter more than sharpness.
-5. **Remove the black corners.** Tick **Crop** and type **Pos X**, **Pos Y**, **Width** and **Height** in the pixels
+5. **Remove the black corners.** Check **Crop** and type **Pos X**, **Pos Y**, **Width** and **Height** in the pixels
    of the turned canvas, or drag the frame on the canvas. **New Size** gives the memory the result will hold.
 6. **Rotate.** Choose **OK** in the column's footer, or press ++ctrl+enter++. The task closes, the image's view shows
    the turned image, and its history lists **Rotate** with the angle and the interpolation.
@@ -136,7 +136,7 @@ controls:
     widget: {min: 0, step: 1}
     effect: Sets the result's width, from the left edge **Pos X** places.
     range: Up to the canvas's width less **Pos X**. The box lets it reach 0, which the run refuses.
-    enabled: With **Crop** on. Ticking **Crop** keeps the image's own width here, even on a larger canvas.
+    enabled: With **Crop** on. Checking **Crop** keeps the image's own width here, even on a larger canvas.
     persistence: Until the task closes. **Reset** returns it to the image's width.
   - name: Pos Y
     kind: spinbox
@@ -152,7 +152,7 @@ controls:
     widget: {min: 0, step: 1}
     effect: Sets the result's height, from the top edge **Pos Y** places.
     range: Up to the canvas's height less **Pos Y**. The box lets it reach 0, which the run refuses.
-    enabled: With **Crop** on. Ticking **Crop** keeps the image's own height here, even on a larger canvas.
+    enabled: With **Crop** on. Checking **Crop** keeps the image's own height here, even on a larger canvas.
     persistence: Until the task closes. **Reset** returns it to the image's height.
   - name: Current Size
     kind: readout
@@ -296,8 +296,8 @@ samples, and a crop can remove signal. The noise of neighboring pixels becomes c
 ### Worked example
 
 The linear Carina [master](../../reference/glossary.md#master) is 7246 by 5429 pixels, shown in the view's
-[Autostretch](../../reference/glossary.md#autostretch) display. Set **Rotation Angle** to 10 and tick
-**Resize image**. By equation (1) the canvas is 8079 by 6605 pixels, with black corners. Tick **Crop** and type
+[Autostretch](../../reference/glossary.md#autostretch) display. Set **Rotation Angle** to 10 and check
+**Resize image**. By equation (1) the canvas is 8079 by 6605 pixels, with black corners. Check **Crop** and type
 **Pos X** 1040, **Pos Y** 1102, **Width** 6000 and **Height** 4400. That rectangle is centered on the canvas and lies
 inside the turned image, more than 25 pixels from its edges, so the result has no black corner. **New Size** reads
 302.12 MB. After **OK** the history reads
@@ -323,7 +323,7 @@ caption: >-
 
 | Situation | Start | Then adjust |
 | --- | --- | --- |
-| A small tilt of the framing | **Resize image** on, the angle, and Auto or **Bilinear** | Look at the corners on the canvas, then tick **Crop** and set a rectangle inside the turned image. |
+| A small tilt of the framing | **Resize image** on, the angle, and Auto or **Bilinear** | Look at the corners on the canvas, then check **Crop** and set a rectangle inside the turned image. |
 | A quarter or a half turn | **Image > Fast Geometry** | Use Rotate only to add another angle or a crop. |
 | Black corners to remove | **Resize image** on and the final angle first | **Crop** last, with a rectangle that stays inside the turned image on every side. |
 
@@ -339,7 +339,7 @@ caption: >-
 
 The corners of the image are cut
 :   **Cause.** **Resize image** was off, so the canvas kept the image's size.
-:   **Fix.** Undo the step, tick **Resize image**, and choose **OK** again.
+:   **Fix.** Undo the step, check **Resize image**, and choose **OK** again.
 
 Black triangles at the corners
 :   **Cause.** The turned image does not cover the whole canvas, and places outside it read black.

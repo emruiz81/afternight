@@ -25,7 +25,7 @@ glance:
     star mask alone, in the target's pixel type and recorded as nonlinear; a shaped mask has one channel. The target
     and its history are not changed, and no file is kept.
   state: >-
-    A stacked master, linear with Pre-Stretch linear image ticked, or stretched with it off. Star Reduction and
+    A stacked master, linear with Pre-Stretch linear image checked, or stretched with it off. Star Reduction and
     Starmask Recombination need a starless image of the stretched image.
 derived: true
 ---
@@ -46,7 +46,7 @@ image: ../../assets/images/processes/star-operations/starnet.webp
 alt: >-
   The Starnet++ task's column, with no readout at its top. Under the column's header it holds Target Image reading
   RGB, then the check boxes Upsample x2 and Pre-Stretch linear image, clear, and Highlight protection and Generate
-  Stars Output, ticked; Output reading Subtractive Mask; Stride reading Standard (256), with a grayed box reading 256
+  Stars Output, checked; Output reading Subtractive Mask; Stride reading Standard (256), with a grayed box reading 256
   beside it; Weights, an empty field whose gray text begins Default StarNet2_weights, with a Browse button; then the
   Star Mask group: Shape Star Mask, clear, a grayed Binary Mask, and Lower limit at 0.100000, Upper limit at 1.000000
   and Smoothness at 0.00, each with its slider. Under the group the green line StarNet2 is configured and ready to use,
@@ -59,14 +59,14 @@ caption: >-
 ## Before you start
 
 - Install StarNet2 2.5.3 or newer from its author's site, and keep its package together as it comes: the program,
-  its model, its runtime files, its README and its licence. AfterNight does not include it. A native installer may
+  its model, its runtime files, its README and its license. AfterNight does not include it. A native installer may
   put the program and the model in separate folders, as its README says.
-- StarNet2 has a licence of its own, not AfterNight's. It allows astrophotography only, forbids using the program, its
+- StarNet2 has a license of its own, not AfterNight's. It allows astrophotography only, forbids using the program, its
   parts or its results to build commercial software or to train other networks, and limits sharing full-size raw
   images that show what it does. Read `LICENSE.txt` in its package.
 - The image must be grayscale or RGB and not a raw mosaic: [debayer](../../reference/glossary.md#debayer) one first.
   StarNet2 asks for at least 512 by 512 pixels, which AfterNight does not check before the run.
-- Choose when the stars come out. On the linear [master](../../reference/glossary.md#master), tick the pre-stretch.
+- Choose when the stars come out. On the linear [master](../../reference/glossary.md#master), check the pre-stretch.
   For [Star Reduction](star-reduction.md) and [Starmask Recombination](starmask-recombination.md), make the starless
   image from the stretched image, with the pre-stretch off.
 - **OK** opens new views and leaves the target as it is. The mask on the view is not used, and the task has no
@@ -86,13 +86,13 @@ caption: >-
    **StarNet2:** and the settings' **OK**. The line reads "StarNet2 is configured and ready to use."
 3. **Check the target.** **Target Image** names the image or sequence StarNet2 receives. The new views take its
    name.
-4. **Choose the pre-stretch.** Tick **Pre-Stretch linear image** for a linear image, so the program sees a visible
+4. **Choose the pre-stretch.** Check **Pre-Stretch linear image** for a linear image, so the program sees a visible
    picture. Leave it off for a stretched image.
-5. **Choose the star output.** Leave **Generate Stars Output** ticked and choose in **Output**: **Subtractive Mask**
+5. **Choose the star output.** Leave **Generate Stars Output** checked and choose in **Output**: **Subtractive Mask**
    for stars you will add back, **Unscreen Star Layer** for stars you will screen back, **Star Mask Only** for a mask
-   without the starless image. Untick it for the starless image alone. Tick **Shape Star Mask** for a gray mask, and
+   without the starless image. Uncheck it for the starless image alone. Check **Shape Star Mask** for a gray mask, and
    **Binary Mask** to make it black and white between **Lower limit** and **Upper limit**.
-6. **Leave the rest for a first run.** Keep **Highlight protection** ticked, **Upsample x2** off, **Stride** at
+6. **Leave the rest for a first run.** Keep **Highlight protection** checked, **Upsample x2** off, **Stride** at
    **Standard (256)** and **Weights** empty.
 7. **Run.** Click **OK** in the column's footer. The column's run row follows the program, and **Cancel** in the
    footer stops it. The views `<target> - starless` and the star output open as tabs beside the target.
@@ -140,7 +140,7 @@ controls:
     kind: check
     default: "On"
     effect: On, the run also opens the star output that **Output** names. Off, it opens the starless image alone.
-    enabled: Once the line above **Configure** says StarNet2 is ready. Its tick enables **Output**.
+    enabled: Once the line above **Configure** says StarNet2 is ready. Its check mark enables **Output**.
     tradeoff: The program runs once either way. Each output adds a file the program writes, a read, a conversion and a new view, with the disk and memory they take.
     scope: New views only. A star mask it opens is an ordinary image until you attach it to a view as its mask.
     persistence: Until the task closes.
@@ -154,7 +154,7 @@ controls:
       layer to screen onto the starless image, by equation (4). **Both** opens the two, the mask first. **Star Mask
       Only** opens the star mask and no starless image.
     range: The program receives `--mask`, `--unscreen` or both.
-    enabled: With **Generate Stars Output** ticked, once the line above **Configure** says StarNet2 is ready.
+    enabled: With **Generate Stars Output** checked, once the line above **Configure** says StarNet2 is ready.
     tradeoff: >-
       The two are different images and are not interchangeable. Add the star mask back, with Starmask Recombination
       for example. Screen the star layer back: added, its stars return too bright. **Both** lets you compare them.
@@ -192,7 +192,7 @@ controls:
       it is started.
     enabled: Once the line above **Configure** says StarNet2 is ready.
     tradeoff: >-
-      AfterNight does not check the file, its model or its licence before the run. A missing or unsuitable file makes
+      AfterNight does not check the file, its model or its license before the run. A missing or unsuitable file makes
       the run fail when the program starts. Another model gives another result, and may take another time.
     scope: The whole image, or every frame of a sequence.
     persistence: Until the task closes. It is not saved. The lineage keeps it among the program's arguments.
@@ -212,7 +212,7 @@ controls:
     kind: check
     default: "Off"
     effect: For an RGB image, reduces the star mask to one gray channel, its CIE L* lightness divided by 100, by equation (6). Off keeps the mask as the program wrote it.
-    enabled: While **Output** asks for the star mask, once the line above **Configure** says StarNet2 is ready. Its tick enables **Binary Mask**.
+    enabled: While **Output** asks for the star mask, once the line above **Configure** says StarNet2 is ready. Its check mark enables **Binary Mask**.
     tradeoff: The differences between the mask's colors are lost. The mask of a grayscale image has one channel already, and is left as it is.
     scope: The star mask only, after the program's run. The starless image and the star layer are not shaped.
     persistence: Until the task closes. The mask's lineage records the extraction of the lightness.
@@ -220,7 +220,7 @@ controls:
     kind: check
     default: "Off"
     effect: Makes the lightness black and white by equation (6), 1 between **Lower limit** and **Upper limit** and 0 outside, then smooths it by **Smoothness**.
-    enabled: With **Shape Star Mask** ticked.
+    enabled: With **Shape Star Mask** checked.
     tradeoff: The edges are hard until **Smoothness** softens them. A mask of one channel, from a grayscale image, is not selected.
     persistence: Until the task closes. The mask's lineage records the limits and the smoothness.
   - name: Lower limit
@@ -229,7 +229,7 @@ controls:
     widget: {min: 0, max: 1, step: 0.01, decimals: 6}
     effect: Sets the faintest lightness the mask keeps. Higher leaves faint stars and the wings of stars out.
     range: The limit itself is kept. Raising it above **Upper limit** raises **Upper limit** with it.
-    enabled: With **Shape Star Mask** and **Binary Mask** ticked.
+    enabled: With **Shape Star Mask** and **Binary Mask** checked.
     persistence: Until the task closes.
   - name: Upper limit
     kind: spinbox
@@ -237,15 +237,15 @@ controls:
     widget: {min: 0, max: 1, step: 0.05, decimals: 6}
     effect: Sets the brightest lightness the mask keeps. Lower leaves the brightest parts of the mask out.
     range: The limit itself is kept. Lowering it below **Lower limit** lowers **Lower limit** with it.
-    enabled: With **Shape Star Mask** and **Binary Mask** ticked.
+    enabled: With **Shape Star Mask** and **Binary Mask** checked.
     persistence: Until the task closes.
   - name: Smoothness
     kind: spinbox
     default: "0.00"
     widget: {min: 0, max: 100, step: 1, decimals: 2}
     effect: Blurs the black and white mask with an exact Gaussian of this sigma, in pixels. 0 keeps the edges hard.
-    enabled: With **Shape Star Mask** and **Binary Mask** ticked.
-    tradeoff: A larger sigma spreads the mask beyond the stars, can join neighbouring stars and takes longer.
+    enabled: With **Shape Star Mask** and **Binary Mask** checked.
+    tradeoff: A larger sigma spreads the mask beyond the stars, can join neighboring stars and takes longer.
     persistence: Until the task closes.
   - name: Target Image
     kind: combo
@@ -364,7 +364,7 @@ controls:
 4. Each answer is read, held to the image's width, height and channels, and computed in double precision: the
    starless image by equation (3), the star layer by equation (4), and the star mask as the program wrote it, as a
    [fraction of full scale](../../reference/glossary.md#fraction-of-full-scale), then shaped by equation (6) when
-   **Shape Star Mask** is ticked. Each is written once in the target's pixel type, rounded and held to its range.
+   **Shape Star Mask** is checked. Each is written once in the target's pixel type, rounded and held to its range.
 5. Once every answer is back, the views open. Each keeps the target's acquisition data,
    [plate solution](../../reference/glossary.md#plate-solution) and [lineage](../../reference/glossary.md#lineage),
    and has no other [header card](../../reference/glossary.md#header-card) of the target. Its
@@ -433,7 +433,7 @@ With **Shape Star Mask**, a color mask becomes one channel \(\ell\), the CIE L* 
   validity admits". A channel without a valid sample cannot be pre-stretched.
 - Every answer is read before any view opens, so a failure of the program or of one answer opens nothing. Only a
   view the application itself cannot open leaves the views opened before it.
-- The temporary folder is removed however the run ends, and a failed or cancelled run leaves the target as it was.
+- The temporary folder is removed however the run ends, and a failed or canceled run leaves the target as it was.
 - How the network treats the image's edges, the meeting of its windows, the highlight protection and the star layer
   is the program's own, and not published.
 
@@ -463,7 +463,7 @@ caption: >-
   defaults. Both crops are shown in the Linear display mode.
 ```
 
-On the linear master instead, tick **Pre-Stretch linear image**. Its samples run from about -0.02 to 1.84, so
+On the linear master instead, check **Pre-Stretch linear image**. Its samples run from about -0.02 to 1.84, so
 equation (1) hands the median of 0.0277 as 0.0256, and equation (2) gives each channel \(S \approx 0.0217\) and
 \(m \approx 0.0116\). The program then sees the background near 0.25 instead of a nearly black picture. Where it
 leaves the background as it was, equation (3) brings it back near 0.0277.
@@ -472,7 +472,7 @@ leaves the background as it was, equation (3) brings it back near 0.0277.
 
 | Situation | Start | Then adjust |
 | --- | --- | --- |
-| A linear master, before the [stretch](../../reference/glossary.md#stretch) | **Pre-Stretch linear image** ticked, every other control as it opens | Compare at 100 %. If bright filaments are gone, try a darker stretched image with the pre-stretch off. |
+| A linear master, before the [stretch](../../reference/glossary.md#stretch) | **Pre-Stretch linear image** checked, every other control as it opens | Compare at 100 %. If bright filaments are gone, try a darker stretched image with the pre-stretch off. |
 | A stretched image, for Star Reduction or Starmask Recombination | **Pre-Stretch linear image** off, **Subtractive Mask** | Add the mask back to the starless image, and compare the sum with the image. |
 | A wide field of small stars | **Wide-field (384)** | Compare with **Standard (256)** on a duplicate: small stars left, seams and time. |
 | Very tight stars left behind, or marks around removed stars | **Standard (256)** with **Upsample x2** | Expect about four times the time, and check the largest stars. Change one control per run. |
@@ -506,7 +506,7 @@ leaves the background as it was, equation (3) brings it back near 0.0277.
 :   **Cause.** A run of this task is still working.
 :   **Fix.** Wait for the run row to leave the column, or click **Cancel**.
 
-"StarNet2 takes a grey or colour picture, not a colour filter array mosaic; demosaic the image first"
+"StarNet2 takes a gray or color picture, not a color filter array mosaic; demosaic the image first"
 :   **Cause.** The image is a raw mosaic. "StarNet2 supports grayscale and RGB images only." means it has neither one
     channel nor three.
 :   **Fix.** Debayer the mosaic, let the sequence's view debayer its frames, or make a grayscale or RGB copy.
@@ -564,11 +564,11 @@ The starless image looks stretched, or its tones are wrong
   stride, upsampling, color input and checking what the starless image lost.
 - The [locations of the command-line installers](https://starnetastro.com/documentation/cli-installers/), for the
   versions, runtimes and installed paths of each platform.
-- [ONNX Runtime](https://onnxruntime.ai), by Microsoft, under the MIT licence, which the Windows package of StarNet2
+- [ONNX Runtime](https://onnxruntime.ai), by Microsoft, under the MIT license, which the Windows package of StarNet2
   carries with its notices to run the model.
 - The automatic stretch of **Pre-Stretch linear image** - each channel's median and median absolute deviation, a
   deviation of zero taken as 0.001, and the shadows and midtones they give - is derived from the automatic stretch
   of [Siril](https://gitlab.com/free-astro/siril/-/blob/72503e4be1b1cc355272fc61da2f1cb603d0c47d/src/filters/mtf.c),
   by Francois Meyer and team free-astro, Copyright (C) 2005-2011 Francois Meyer and Copyright (C) 2012-2024 team
-  free-astro, under the GNU General Public License, version 3 or later, and is distributed under that licence.
+  free-astro, under the GNU General Public License, version 3 or later, and is distributed under that license.
   **About > About AfterNight** credits it.

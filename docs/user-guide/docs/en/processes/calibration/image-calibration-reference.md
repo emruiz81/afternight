@@ -94,7 +94,7 @@ so on when **Use source filename** is off, followed by **Suffix**. For a light `
     A flat that cannot be normalized:
     "one flat channel or CFA site has a zero or non-finite central mean".
     A format that cannot hold the mosaic:
-    "a colour filter array mosaic cannot be written as", or "an X-Trans mosaic cannot be written as FITS".
+    "a color filter array mosaic cannot be written as", or "an X-Trans mosaic cannot be written as FITS".
 
 "Image Calibration: Calibration completed with warnings. N of M images succeeded. First error:" and a reason
 :   Some lights failed and the others were written. The text shows in the banner at the head of the page and is
@@ -168,7 +168,7 @@ These are places to start from, not results measured on an image.
 ## What the task keeps
 
 - When the task closes, it keeps for the next task: every value, each master's check and path, the output folder
-  when one is chosen, and the list in its order. Its page has no size of its own: it fills the centre, or the
+  when one is chosen, and the list in its order. Its page has no size of its own: it fills the center, or the
   window it floats in.
 - A kept output folder that no longer exists is shown all the same, and created when a run starts. A kept file that
   can no longer be read is reported when the list is read again, and left out.

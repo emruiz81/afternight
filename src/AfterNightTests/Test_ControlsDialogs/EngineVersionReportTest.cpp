@@ -262,7 +262,7 @@ TEST_F(VersionDialogsTest, TheLicenceCreditsEachDerivedProcessAndDescribesTheOri
         EXPECT_TRUE(section.contains(QStringLiteral("is a derived work of"))) << section.toStdString();
         EXPECT_TRUE(section.contains(QString::fromLatin1(process.author))) << section.toStdString();
         EXPECT_TRUE(section.contains(QString::fromLatin1(process.licence))) << section.toStdString();
-        EXPECT_TRUE(section.contains(QStringLiteral("distributed under that licence"))) << section.toStdString();
+        EXPECT_TRUE(section.contains(QStringLiteral("distributed under that license"))) << section.toStdString();
     }
 
     // Local Contrast Enhancement derives from a filter whose file states no copyright line and places it under the

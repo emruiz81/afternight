@@ -105,7 +105,7 @@ constexpr const char* kOperation = "an::computeImagePhaseCorrelation";
     if (layout.extent().channelCount() != 1u)
     {
         return correlationFailure(ErrorCode::InvalidArgument,
-                                  "a phase correlation measures one channel against one channel; state the colour "
+                                  "a phase correlation measures one channel against one channel; state the color "
                                   "conversion you meant and hand it the result");
     }
     return Status::success();
@@ -335,7 +335,7 @@ Result<PhaseCorrelationResult> computeImagePhaseCorrelation(const ExecutionConte
     if (width < kMinPhaseCorrelationExtent || height < kMinPhaseCorrelationExtent)
     {
         return correlationLimitFailure(ErrorCode::OutOfRange,
-                                       "a frame this small is mostly its own refinement neighbourhood",
+                                       "a frame this small is mostly its own refinement neighborhood",
                                        (std::min)(width, height), kMinPhaseCorrelationExtent);
     }
 

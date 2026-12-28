@@ -6,7 +6,7 @@
     {"label": "Starless image", "kind": "combo", "object": "starlessImageSelector", "group": "Views", "visible": true, "default": "<--NO IMAGE-->", "options": ["<--NO IMAGE-->"]},
     {"label": "Generator", "kind": "combo", "object": "starlessGeneratorSelector", "group": "Views", "visible": true, "default": "actionStarnet", "options": ["actionStarnet"]},
     {"label": "Generate starless view", "kind": "button", "object": "generateStarlessView", "group": "Views", "visible": true, "default": ""},
-    {"label": "Initialise small star protection", "kind": "button", "object": "initializeSmallStarProtection", "group": "Small star protection", "visible": true, "default": ""},
+    {"label": "Initialize small star protection", "kind": "button", "object": "initializeSmallStarProtection", "group": "Small star protection", "visible": true, "default": ""},
     {"label": "Enable small star protection", "kind": "check", "object": "enableSmallStarProtection", "group": "Small star protection", "visible": true, "default": "Off"},
     {"label": "Reduction method", "kind": "combo", "object": "method", "group": "Star reduction parameters", "visible": true, "default": "Star Method", "options": ["Transfer Method", "Halo Method", "Star Method", "Lightness Method"]},
     {"label": "Stretch factor", "kind": "spinbox", "object": "stretchFactor", "group": "Star reduction parameters", "visible": true, "default": "0.20", "min": 0.01, "max": 0.99, "step": 0.01, "decimals": 2},

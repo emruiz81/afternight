@@ -45,7 +45,7 @@ image: ../../assets/images/processes/color-adjustment/color-saturation.webp
 alt: >-
   The Color Saturation task's column. At its top the compact readout of the preview: a small histogram, the clipped
   fractions, and Min, Max, Mean, Median and StdDev with their change from the image, the mean and the median nearly
-  unchanged. Below it the column's header, the Preview box ticked, Preview area unticked and the Processed button,
+  unchanged. Below it the column's header, the Preview box checked, Preview area unchecked and the Processed button,
   Target Image at RGB, a histogram with one broad peak about a quarter of the way across and the lines Clipping Low
   and Clipping High in its corner, its toolbar, then Hue at Global, and Amount at 0.50 and Background factor at 1.00
   with their sliders. Reset, Close and Apply stand in its footer.
@@ -62,7 +62,7 @@ caption: >-
 - The image is RGB without an alpha channel. A color image with alpha is offered but refused when the preview or
   Apply runs.
 - **Apply** replaces the image or sequence. Duplicate it first, or use its history, which keeps the step before.
-- A [mask](../../reference/glossary.md#mask) on the view blends the result with the original afterwards. Check that it
+- A [mask](../../reference/glossary.md#mask) on the view blends the result with the original afterward. Check that it
   is enabled, and whether it is inverted, before you Apply.
 - On a sequence, each frame gets the cutoff of its own green channel, with the same three values.
 
@@ -103,7 +103,7 @@ controls:
     range: "In degrees, with red at 0, green at 120 and blue at 240: **Global** 0 to 360, **Pink-Red / Red-Orange** 346 to 360 and 0 to 20, **Orange-Brown / Yellow** 21 to 60, **Yellow-Green / Green-Cyan** 61 to 169, **Cyan** 170 to 200, **Cyan-Blue / Blue-Magenta** 201 to 280 and **Magenta / Pink** 281 to 345. Both ends are included."
     enabled: Disabled while Apply runs.
     tradeoff: The edges are hard, with no feathering, so a smooth change of color can show a step where it crosses one. A hue between two ranges, such as 20.5 degrees, is in neither, and no hue is in two. The names label the ranges and are not calibrated bands of the spectrum.
-    scope: The preview and Apply, on the pixels above the cutoff, all three channels together, for images and sequences. A mask is blended afterwards.
+    scope: The preview and Apply, on the pixels above the cutoff, all three channels together, for images and sequences. A mask is blended afterward.
     persistence: Until the task closes. **Reset** and a finished Apply return it to **Global**.
   - name: Amount
     kind: spinbox
@@ -113,7 +113,7 @@ controls:
     range: The slider beside the box moves the same value.
     enabled: Disabled while Apply runs. **Apply** is enabled at 0 too.
     tradeoff: A positive value strengthens colored noise and color halos as much as the signal, and colors that are already strong reach the limit and flatten. A negative value mutes the chosen colors.
-    scope: The preview and Apply, on the pixels above the cutoff whose hue is chosen. A mask is blended afterwards.
+    scope: The preview and Apply, on the pixels above the cutoff whose hue is chosen. A mask is blended afterward.
     persistence: Until the task closes. Each preview and each Apply takes the value as it is when it starts. **Reset** and a finished Apply return it to 0.
   - name: Background factor
     kind: spinbox
@@ -153,7 +153,7 @@ controls:
     effect: Changes the saturation of the image, or of every frame of the sequence, with the three values as they are when you press it, and then returns them to their defaults.
     enabled: From the moment the task opens, at an **Amount** of 0 too. While a run works **Cancel** takes its place, and **Hue**, **Amount**, **Background factor**, **Target Image**, the toggles, **Reset** and **Close** are disabled, with **Preview** on or off.
     tradeoff: Every pixel above the cutoff is converted to HSL and back. An integer image is worked in a floating-point copy, and a positive factor measures the green channel first.
-    scope: The whole image or sequence, never limited by a preview area, with the mask blended afterwards.
+    scope: The whole image or sequence, never limited by a preview area, with the mask blended afterward.
     persistence: "The history step is **Color Saturation** and reads, for example, `Amount 0.5, background factor 1, hue min 0, hue max 360`. It records the hue range in degrees and not its name, the mask or the cutoff it computed. Undoing the step restores the image before."
 ```
 
@@ -202,7 +202,7 @@ whose saturation is 0, does not change.
 ### Boundaries
 
 - An image with an alpha channel, or a frame of a sequence that is not RGB, stops the preview and Apply with "the
-  colour saturation needs an image of red, green and blue". Nothing is written.
+  color saturation needs an image of red, green and blue". Nothing is written.
 - A pixel holding not-a-number or an infinity is left as it was, and so is a pixel the image marks as invalid.
 - Floating-point samples outside 0 to 1 are read as they are. A pixel above the cutoff is rebuilt with its saturation
   held at 1 when its hue is chosen, and its channels are held between 0 and 1. An integer result is rounded to the
@@ -257,7 +257,7 @@ red. With a cutoff of 0.5 or more it is not changed at all, whatever **Hue** and
     floating-point values outside 0 to 1, adds a history step and records the image as nonlinear. Close the task to
     leave the image as it is.
 
-"the colour saturation needs an image of red, green and blue"
+"the color saturation needs an image of red, green and blue"
 :   **Cause.** The target has an alpha channel, or a frame of the sequence is not RGB.
 :   **Fix.** Remove the alpha channel, or make every frame RGB, then apply again. The target was not changed.
 
@@ -281,7 +281,7 @@ Saturated colors flatten, or halos and colored noise grow
 Apply changed more of the image than the preview showed
 :   **Cause.** A [preview area](../../reference/glossary.md#preview-area) was drawn, and outside it the preview shows
     the image as it was.
-:   **Fix.** Untick **Preview area** to see the whole result before you Apply.
+:   **Fix.** Uncheck **Preview area** to see the whole result before you Apply.
 
 The preview looks darker than the image's view
 :   **Cause.** The view is in [Autostretch](../../reference/glossary.md#autostretch), and the canvas shows the samples

@@ -268,7 +268,7 @@ admitTrackingOperation(const an::consumer::EngineSession& session)
                                                                .pixelAspectRatio = 1.0});
     if (!descriptor.has_value())
     {
-        return an::Status::failure(an::ErrorCode::InvalidArgument, "the engine refused a grey Float32 description");
+        return an::Status::failure(an::ErrorCode::InvalidArgument, "the engine refused a gray Float32 description");
     }
     an::Result<an::Image<float>> image =
         an::Image<float>::createFilled(hold->engine(), *descriptor, an::StorageArrangement::Planar, 1.0f);

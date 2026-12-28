@@ -304,7 +304,7 @@ enum class Statistic : std::uint8_t
     }
     if (!isCalibrationRgb(*described))
     {
-        return refusal(an::ErrorCode::Unsupported, fmt::format("the {} is not a three-channel colour image", what));
+        return refusal(an::ErrorCode::Unsupported, fmt::format("the {} is not a three-channel color image", what));
     }
     an::Result<KeptCopy> copy = keptCopyOf(scope, reference, range, false);
     if (!copy.hasValue())

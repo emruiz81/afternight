@@ -204,7 +204,7 @@ TEST_F(IntegrationJobsModel, TheStatusIsWhatTheLastRunLeft)
     };
     EXPECT_EQ(statusOf(QStringLiteral("M 83 LRGB")), QStringLiteral("Completed"));
     EXPECT_EQ(statusOf(QStringLiteral("Carina Nebula LRGB")), QStringLiteral("Completed with warnings"));
-    EXPECT_EQ(statusOf(QStringLiteral("last_session")), QStringLiteral("Cancelled at Registration"));
+    EXPECT_EQ(statusOf(QStringLiteral("last_session")), QStringLiteral("Canceled at Registration"));
     EXPECT_EQ(statusOf(QStringLiteral("Luminance only")), QStringLiteral("Not run"));
     ASSERT_NE(jobNamed(jobs, QStringLiteral("last_session")), nullptr);
     EXPECT_EQ(jobNamed(jobs, QStringLiteral("last_session"))->status, IntegrationJobStatus::Cancelled);

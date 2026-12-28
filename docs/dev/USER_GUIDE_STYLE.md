@@ -28,7 +28,7 @@ one. A process page has these parts and no others:
    is said once, in [Tasks](../user-guide/docs/en/interface/tasks.md), which the guide links by itself.
 5. **`## Good to know`:** at most five bullets, on what costs a reader time if nobody says it.
 6. **Before and after,** two pictures in one `figure` block, when the result is the point.
-7. **`Credits:`** a last line that names the work, its authors and its licence, when the page is `derived`.
+7. **`Credits:`** a last line that names the work, its authors and its license, when the page is `derived`.
 
 A part with nothing to say is left out, heading and all.
 
@@ -43,12 +43,12 @@ the reader wants to do. [Settings](../user-guide/docs/en/interface/settings-dial
   names, no proof that a sentence is true and no date on which it was.
 - **Short sentences, everyday words.** "Lower is brighter", not "Decreasing the value raises the midtones transfer".
 - **Speak to the reader** as "you", and say what to do: "Choose **Apply**."
-- **American spelling:** color, center, gray, license. A label the application spells otherwise keeps its spelling.
+- **American spelling:** color, center, gray, license. A box is checked and unchecked, not ticked.
 - **The names on the screen,** in bold and exactly as the window writes them: **Shadows**, **Process > Geometry > Crop**.
   Keys are key caps: `++ctrl+z++`. What a reader types, and a file's name, is code.
 - **Quote a number only when the reader needs it.** "Default **0.50**", "On by default" and "Off by default" are held to
   the window; another number is not, and goes stale.
-- **No box to tick.** The page keeps nothing the reader does.
+- **No box to check.** The page keeps nothing the reader does.
 - **Another program** is named only for its files or its credit, never to compare it with AfterNight.
 
 ## Length

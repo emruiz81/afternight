@@ -70,13 +70,13 @@ TEST(TestHarnessTest, QtWasGivenTheRedirectedTemporaryDirectory)
 TEST(TestHarnessTest, TheLoggerWritesIntoTheStorageRoot)
 {
     ASSERT_TRUE(an::platform::isLoggingInitialized());
-    LOG_INFO("TestHarnessTest writes one recognisable line");
+    LOG_INFO("TestHarnessTest writes one recognizable line");
     an::platform::flushLogs();
     const std::filesystem::path log = storageRoot() / "logs" / "AfterNight.log";
     ASSERT_TRUE(std::filesystem::is_regular_file(log)) << log;
     std::ifstream stream(log, std::ios::binary);
     const std::string text((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
-    EXPECT_NE(text.find("TestHarnessTest writes one recognisable line"), std::string::npos);
+    EXPECT_NE(text.find("TestHarnessTest writes one recognizable line"), std::string::npos);
 }
 
 TEST(TestHarnessTest, TheCrashHandlerWritesIntoTheStorageRoot)

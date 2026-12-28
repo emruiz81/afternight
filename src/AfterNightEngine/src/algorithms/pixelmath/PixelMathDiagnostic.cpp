@@ -189,7 +189,7 @@ std::string describePixelMathDiagnostic(const PixelMathDiagnostic& diagnostic)
     case PixelMathDiagnosticCode::FunctionNotAvailable:
         return "this build knows" + named + at + " and has no estimator for it";
     case PixelMathDiagnosticCode::ColorImageRequired:
-        return "the colour component" + named + at + " needs an image with three colour channels";
+        return "the color component" + named + at + " needs an image with three color channels";
     case PixelMathDiagnosticCode::NoTargetImage:
         return "no target image is bound, so the expression has nothing to be about";
     }

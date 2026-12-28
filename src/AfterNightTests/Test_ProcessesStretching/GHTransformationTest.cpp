@@ -51,7 +51,7 @@ constexpr RecordedSetting kRecordedSettings[] = {
     {.mode = "hyperbolic-inverse", .invert = true},
     {.mode = "lightness", .channel = "Lightness"},
     {.mode = "saturation", .channel = "Saturation"},
-    {.mode = "colour", .channel = "Colour"},
+    {.mode = "colour", .channel = "Color"},
     {.mode = "red-only", .channel = "Red"},
     {.mode = "arcsinh", .transformation = "Arcsinh"},
     {.mode = "histogram", .transformation = "Histogram Transformation"},
@@ -255,7 +255,7 @@ TEST(GHTransformationTest, RecSevenOhNineIsTheArcSinhProcesssHumanWeightedLumina
     EXPECT_EQ(sources->currentText(), QStringLiteral("Equal weights"));
     setSetting(*process, RecordedSetting{.mode = "rec-709",
                                          .transformation = "Arcsinh",
-                                         .channel = "Colour",
+                                         .channel = "Color",
                                          .stretchFactor = std::log1p(kStretch),
                                          .localIntensity = 0.0,
                                          .symmetryPoint = 0.0});

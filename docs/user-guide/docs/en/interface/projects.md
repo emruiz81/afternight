@@ -30,7 +30,7 @@ alt: >-
   the left, a Workspaces card with one tile, a miniature of the nebula, Workspace 1 and the tag last used, with Continue
   and Rename...; under it an Images and sequences card with one row, RGB.fit, FITS, 7246 x 5429, 1 step - 0.4 GB, Open
   in Workspace 1 and a date. On the right, an Integrations card reading No integration in this project yet, a Storage
-  card with a bar, a legend of five lines and the buttons Compact history... and a greyed Clean intermediate files...,
+  card with a bar, a legend of five lines and the buttons Compact history... and a grayed Clean intermediate files...,
   and a Notes card whose empty box says the notes are kept in the folder as notes.md.
 caption: >-
   Project Home of a new project, Carina Nebula, made with the image that was open.
@@ -47,7 +47,7 @@ pins:
 
 ## What you see
 
-1. **The project switcher.** The open project's name, or **No project**. Its menu lists the open project, ticked, the
+1. **The project switcher.** The open project's name, or **No project**. Its menu lists the open project, checked, the
    projects used last, then **New project...**, **Open project...** and **Close project**.
 2. **The header.** The picture of the image opened last, the name, the object, the folder, the day the project was
    made and the room it takes.
@@ -67,7 +67,7 @@ pins:
 1. Choose **File > New Project...**, **New project** on [Home](home.md), or **New project...** in the switcher's menu.
 2. Type a **Name**, which the project's folder takes, and check the folder the line under **Location** shows.
 3. Type the **Object** if you like, and choose a **History compression**.
-4. With images open, keep **Add the open image to the project** ticked to bring them in, and **Move its undo history
+4. With images open, keep **Add the open image to the project** checked to bring them in, and **Move its undo history
    into the project** to bring their steps. With several images, the boxes say how many.
 5. Choose **Create project**. The project opens, and its name shows in the top bar.
 
@@ -80,7 +80,7 @@ alt: >-
   The New Project dialog. Name reads Carina Nebula. Location holds the folder D:\Captures with a folder button, and
   under it a line reads The project folder will be D:\Captures\Carina Nebula. Object (optional) reads NGC 3372.
   History compression shows three segments, LZ4 (fast) chosen, None and Zstandard (smallest), over a line saying
-  history steps are XISF images that open in other programs. Two ticked boxes read Add the open image to the project
+  history steps are XISF images that open in other programs. Two checked boxes read Add the open image to the project
   and Move its undo history into the project (349.3 MB). A framed note says images stay where they are. Cancel and
   Create project close the dialog.
 caption: >-
@@ -195,7 +195,7 @@ controls:
     effect: >-
       Moves the steps those images have into the project, with their size, such as "(349.3 MB)". Off, the steps stay
       with the session and the project's history of each image starts from its next step.
-    enabled: While **Add the open image to the project** is ticked. Unticking that box unticks this one.
+    enabled: While **Add the open image to the project** is checked. Unchecking that box unchecks this one.
     tradeoff: Across drives the steps are copied, which takes a while for a large history.
   - name: Message
     kind: readout
@@ -366,7 +366,7 @@ The project stays open after **Close project**
 :   **Cause.** You kept one of its images open when asked, or its images are still opening.
 :   **Fix.** Save or close that image, or wait for the images, and close the project again.
 
-**Clean intermediate files...** is greyed
+**Clean intermediate files...** is grayed
 :   **Cause.** The project's jobs keep no frame that a run can make again.
 :   **Fix.** Nothing to clean. **Compact history...** frees the room an undo history takes.
 

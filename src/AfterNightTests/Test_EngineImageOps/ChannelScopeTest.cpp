@@ -741,7 +741,7 @@ TEST(ChannelScopeTest, APixelWithNoColourIsHandedAsNaNAndRecomposedAsTheSourceHe
         const std::size_t neighbour = source.index(c, 3u, 2u);
         if (c < 3u)
         {
-            EXPECT_NE(out[neighbour], source.samples[neighbour]) << "a neighbour is recomposed";
+            EXPECT_NE(out[neighbour], source.samples[neighbour]) << "a neighbor is recomposed";
         }
         else
         {

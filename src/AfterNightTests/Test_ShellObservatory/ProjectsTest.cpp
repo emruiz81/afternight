@@ -582,7 +582,7 @@ TEST_F(ProjectSwitcher, ThePaletteOffersTheCommandsAndTheFileMenuListsThem)
     for (const char* id : {"actionNew_Project", "actionOpen_Project", "actionSwitch_Project", "actionClose_Project",
                            "actionProject_Settings"})
     {
-        EXPECT_EQ(core().actions().action(id), nullptr) << id << " is in the catalogue's base table";
+        EXPECT_EQ(core().actions().action(id), nullptr) << id << " is in the catalog's base table";
         ASSERT_NE(action(id), nullptr) << id;
         EXPECT_EQ(action(id)->parent(), &window());
     }

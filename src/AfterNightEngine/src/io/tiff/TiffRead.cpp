@@ -647,7 +647,7 @@ Result<CodecImageInfo> describeTiff(TiffFile& file, const EngineContext& engine,
         return tiffFailure(ErrorCode::Unsupported, CodecFailure::UnsupportedRepresentation, "describe TIFF image",
                            request.path,
                            "this image states a photometric interpretation whose samples are not what they appear to "
-                           "be, and this engine refuses it rather than reading them as grey levels");
+                           "be, and this engine refuses it rather than reading them as gray levels");
     }
     const auto format = tiffSampleFormat(*facts);
     if (!format || facts->samplesPerPixel == 0u)

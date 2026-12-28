@@ -25,7 +25,7 @@ TEST(StackingNumericsCasesTest, EveryInputIsUniqueMaterializesAndIsNoCatalogueFi
     for (const fixtures::FixtureImage& image : fixtures::stackingNumericsInputs())
     {
         EXPECT_TRUE(names.insert(image.name).second) << image.name << " is stated twice";
-        EXPECT_EQ(fixtures::fixtureNamed(image.name), nullptr) << image.name << " is also a catalogue fixture";
+        EXPECT_EQ(fixtures::fixtureNamed(image.name), nullptr) << image.name << " is also a catalog fixture";
         std::string error;
         EXPECT_TRUE(fixtures::materializeFixture(image, error).has_value()) << image.name << ": " << error;
         EXPECT_EQ(fixtures::stackingNumericsInput(image.name), &image) << image.name;

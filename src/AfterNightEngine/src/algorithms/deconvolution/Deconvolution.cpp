@@ -274,7 +274,7 @@ constexpr double kFluxFloor = 1.0e-12;
         common.color != DeconvolutionColor::LuminancePreservingChroma)
     {
         return deconvolution_detail::deconvolutionFailure(ErrorCode::InvalidArgument, operation,
-                                                          "the colour mode is outside its enumeration");
+                                                          "the color mode is outside its enumeration");
     }
     if (common.edgeTaper != DeconvolutionEdgeTaper::Automatic && common.edgeTaper != DeconvolutionEdgeTaper::Off &&
         common.edgeTaper != DeconvolutionEdgeTaper::Manual)
@@ -914,7 +914,7 @@ Result<std::uint32_t> psfExtent(const PsfRequest& request)
     {
         return deconvolution_detail::deconvolutionFailure(
             ErrorCode::InvalidArgument, kPsfExtentOperation,
-            "a stated kernel side must be odd so the source has a centre");
+            "a stated kernel side must be odd so the source has a center");
     }
     std::uint64_t size = request.size;
     if (size == 0u)
@@ -1025,7 +1025,7 @@ Status checkPsf(PlaneView<const float> psf)
     {
         return deconvolution_detail::deconvolutionFailure(
             ErrorCode::InvalidArgument, kCheckPsfOperation,
-            "a point spread function needs odd sides so the source it describes has a centre");
+            "a point spread function needs odd sides so the source it describes has a center");
     }
     if (width < kMinimumPsfExtent || height < kMinimumPsfExtent)
     {
@@ -1064,7 +1064,7 @@ Status checkPsf(PlaneView<const float> psf)
     {
         return deconvolution_detail::deconvolutionFailure(ErrorCode::InvalidData, kCheckPsfOperation,
                                                           "a point spread function with no positive energy cannot be "
-                                                          "normalised");
+                                                          "normalized");
     }
     return Status::success();
 }
@@ -1177,7 +1177,7 @@ Result<RichardsonLucyPlan> planRichardsonLucy(const RichardsonLucyRequest& reque
         request.regularization != DeconvolutionRegularization::HessianFrobenius)
     {
         return deconvolution_detail::deconvolutionFailure(ErrorCode::InvalidArgument, kRichardsonLucyPlanOperation,
-                                                          "the regularisation is outside its enumeration");
+                                                          "the regularization is outside its enumeration");
     }
     if (request.update != DeconvolutionUpdate::Multiplicative && request.update != DeconvolutionUpdate::GradientDescent)
     {
@@ -1189,7 +1189,7 @@ Result<RichardsonLucyPlan> planRichardsonLucy(const RichardsonLucyRequest& reque
     {
         return deconvolution_detail::deconvolutionFailure(
             ErrorCode::InvalidArgument, kRichardsonLucyPlanOperation,
-            "the regularisation strength, the damping and the stopping thresholds must be finite and not negative");
+            "the regularization strength, the damping and the stopping thresholds must be finite and not negative");
     }
     if (request.update == DeconvolutionUpdate::GradientDescent && !isPositiveFinite(request.gradientDescentStep))
     {
@@ -1230,7 +1230,7 @@ Result<WienerPlan> planWiener(const WienerRequest& request, PlaneView<const floa
     {
         return deconvolution_detail::deconvolutionFailure(
             ErrorCode::OutOfRange, kWienerPlanOperation,
-            "the Wiener regularisation cannot be represented by the Float32 solver");
+            "the Wiener regularization cannot be represented by the Float32 solver");
     }
     return WienerPlan{request, psf.width(), psf.height()};
 }
