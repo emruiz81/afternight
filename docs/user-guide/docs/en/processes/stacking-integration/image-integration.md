@@ -57,11 +57,8 @@ alt: >-
 
 Each filter of each target gives one stack, which opens when the run ends. It looks almost black: choose **Autostretch**
 under the image to see it. **Open Report** shows [how the run went](integration-report.md). Your frames are never
-changed. To go back to a stack you made before, choose **Integration** at the left of the window and then **Open** on its
-row.
-
-To see your earlier integrations, or to go on with one, choose **Integration** in the rail at the left edge of the
-window.
+changed. To see your earlier stacks, or to go on with one, choose **Integration** at the left of the window
+and then **Open** on its row.
 
 ## Settings
 
