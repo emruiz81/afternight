@@ -195,7 +195,6 @@ nav:
           - Color Saturation: processes/color-adjustment/color-saturation.md
           - Curves Transformation: processes/stretching/curves-transformation.md
           - Generalized Hyperbolic Transformation: processes/stretching/gh-transformation.md
-          - Generalized Hyperbolic Transformation Reference: processes/stretching/gh-transformation-reference.md
           - Histogram Transformation: processes/stretching/histogram-transformation.md
           - Statistical Stretch: processes/stretching/statistical-stretch.md
       - Mask Generation:
@@ -212,17 +211,13 @@ nav:
           - Total Variation Denoise Filter: processes/noise-reduction/total-variation-denoise.md
       - Pixel Math:
           - Pixel Math: processes/pixel-math/pixel-math.md
-          - Pixel Math Reference: processes/pixel-math/pixel-math-reference.md
+          - Pixel Math Functions: processes/pixel-math/pixel-math-reference.md
       - Preprocess:
           - Image Calibration: processes/calibration/image-calibration.md
-          - Image Calibration Reference: processes/calibration/image-calibration-reference.md
           - Image Registration: processes/registration-alignment/image-registration.md
-          - Image Registration Reference: processes/registration-alignment/image-registration-reference.md
           - Image Stacking: processes/stacking-integration/image-stacking.md
-          - Image Stacking Reference: processes/stacking-integration/image-stacking-reference.md
           - Image Integration: processes/stacking-integration/image-integration.md
-          - Image Integration Reference: processes/stacking-integration/image-integration-reference.md
-          - Image Integration Report: processes/stacking-integration/integration-report.md
+          - Integration report: processes/stacking-integration/integration-report.md
           - Image Integration Lite: processes/stacking-integration/image-integration-lite.md
       - Star Processing:
           - Starmask Recombination: processes/star-operations/starmask-recombination.md
@@ -231,7 +226,6 @@ nav:
           - Star Profiler: processes/star-operations/star-profiler.md
       - Utilities:
           - Image Blend: processes/analysis/image-blend.md
-          - Image Blend Reference: processes/analysis/image-blend-reference.md
           - Image Compare: processes/analysis/image-compare.md
           - Noise Generator: processes/utility/noise-generator.md
           - Image List Analyzer: processes/stacking-integration/image-list-analyzer.md

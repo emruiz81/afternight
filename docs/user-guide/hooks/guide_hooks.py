@@ -21,7 +21,8 @@ so it imports its siblings directly.
   not have, and about a logo far wider than the header draws it.
 - on_page_context: adds `gp`, what a page's layout renders: its head, lead and body, its sections, the scripts of the
   runtimes it uses, and on an older process page its "At a glance" card.
-- on_post_build: writes search/search_index.js.
+- on_post_build: writes search/search_index.js, and a page at each address of data/redirects.yml, which on_env reads and
+  warns about.
 
 A runtime is a script too heavy to load with every page - the one that draws the diagrams, the one that typesets the
 equations. `extra.guide_runtimes` names each by the class of the elements it draws, and a page loads a runtime's
@@ -46,6 +47,7 @@ from mkdocs.utils import get_relative_url
 import guide_fences
 import guide_html
 import guide_model
+import guide_redirects
 import guide_search
 
 log = get_plugin_logger('guide')
@@ -61,6 +63,7 @@ SUPERFENCES = 'pymdownx.superfences'
 RUNTIMES = 'guide_runtimes'
 DOWNLOAD = 'guide_download'
 EVERY_PROCESS = 'guide_every_process'
+REDIRECTS = os.path.join('data', 'redirects.yml')
 # The header draws the logo 30 px wide, and every page loads it: this many pixels are sharp on any screen.
 LOGO_PIXELS = 128
 
@@ -73,6 +76,7 @@ class _State:
     search: list = field(default_factory=list)
     home: dict = field(default_factory=dict)
     runtimes: list = field(default_factory=list)
+    redirects: dict = field(default_factory=dict)  # {old address: (new address, the title of its page)}
     scripts: dict = field(default_factory=dict)
 
 
@@ -272,6 +276,24 @@ def _check_assets(config, files):
                         'keep it within %d px', logo, size[0], LOGO_PIXELS)
 
 
+def _heading_ids(entries):
+    return [identity for entry in entries for identity in [entry.id] + _heading_ids(entry.children)]
+
+
+def _read_redirects(config, pages):
+    """The old addresses of the guide, with a warning for each that leads nowhere."""
+    path = os.path.join(os.path.dirname(config.config_file_path or ''), REDIRECTS)
+    if not os.path.isfile(path):
+        return {}
+    redirects, problems = guide_redirects.read(guide_model.read_text(path))
+    headings = {page.url: _heading_ids(page.toc) for page in pages}
+    for problem in problems + guide_redirects.problems_of(redirects, headings):
+        log.warning('%s: %s', REDIRECTS.replace(os.sep, '/'), problem)
+    titles = {page.url: page.title for page in pages}
+    return {old: (new, titles[new.partition('#')[0]]) for old, new in redirects.items()
+            if old not in titles and new.partition('#')[0] in titles}
+
+
 def on_env(env, config, files):
     _check_assets(config, files)
     nav = _state.nav
@@ -282,6 +304,7 @@ def on_env(env, config, files):
     for page in pages:
         if (page.meta or {}).get('kind') == 'home':
             _state.home[page.file.src_uri] = _home(page, pages)
+    _state.redirects = _read_redirects(config, pages)
     source = config.extra.get(DOWNLOAD)
     download = next((page.url for page in pages if page.file.src_uri == source), None)
     if source and download is None:
@@ -383,3 +406,8 @@ def on_post_build(config):
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, 'search_index.js'), 'w', encoding='utf-8', newline='\n') as handle:
         handle.write(guide_search.index_script(_state.search))
+    for old, (new, title) in _state.redirects.items():
+        path = os.path.join(config.site_dir, *old.split('/'))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8', newline='\n') as handle:
+            handle.write(guide_redirects.page_html(old, new, title, config.site_url))

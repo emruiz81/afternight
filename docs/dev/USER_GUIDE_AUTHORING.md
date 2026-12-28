@@ -37,8 +37,8 @@ are read from and how its media is handled.
 | `docs/user-guide/SCREENSHOTS.md` | How a picture of the application is captured and prepared ([Media](#media)). |
 | `docs/user-guide/captures/` | The recipes of the guide's pictures: a JSON file per group of pages, each picture with its page, the roles of the data it opens, what it shows and the capture script's options, and `roles.json`, what each role of data is ([Media](#media)). |
 | `docs/user-guide/docs/en/` | The English pages; `mkdocs.yml` names this directory `docs_dir`. |
-| `docs/user-guide/data/` | The guide's data: `limits.yml`, the budgets of a page, and `vocabulary.yml`, the words a page does not use ([What a complete page contains](#what-a-complete-page-contains)); `searches.yml`, what people type in the search box and the pages that answer it ([Search](#search)); and `ui/`, the inventory of the controls every process window opens with, and `ui/shell/`, the inventory of the main window's own parts and the record of its menu bar, which tests of the application write ([The windows' controls](#the-windows-controls)). |
-| `docs/user-guide/hooks/` | The theme's MkDocs hooks - `guide_hooks.py` (the events, and the only file `mkdocs.yml` names), `guide_fences.py` (the `controls` and `figure` blocks), `guide_html.py` (the passes over each page's HTML) and `guide_search.py` (the search index) - and `guide_model.py`, the schema of the pages' front matter and the readers of the guide's data and navigation, which the hooks and `check_user_guide.py` share; their tests beside them. |
+| `docs/user-guide/data/` | The guide's data: `limits.yml`, the budgets of a page, and `vocabulary.yml`, the words a page does not use ([What a complete page contains](#what-a-complete-page-contains)); `redirects.yml`, the addresses of pages that are gone; `searches.yml`, what people type in the search box and the pages that answer it ([Search](#search)); and `ui/`, the inventory of the controls every process window opens with, and `ui/shell/`, the inventory of the main window's own parts and the record of its menu bar, which tests of the application write ([The windows' controls](#the-windows-controls)). |
+| `docs/user-guide/hooks/` | The theme's MkDocs hooks - `guide_hooks.py` (the events, and the only file `mkdocs.yml` names), `guide_fences.py` (the `controls` and `figure` blocks), `guide_redirects.py` (the pages at old addresses), `guide_html.py` (the passes over each page's HTML) and `guide_search.py` (the search index) - and `guide_model.py`, the schema of the pages' front matter and the readers of the guide's data and navigation, which the hooks and `check_user_guide.py` share; their tests beside them. |
 | `docs/user-guide/hooks/fixtures/components/` | A small made-up guide that shows every page kind and component of the theme. The hooks' tests build it strictly, and it is the site to look at while changing the theme ([Components and blocks](#components-and-blocks)). |
 | `docs/user-guide/theme/` | The theme: `main.html`, `base.html`, `404.html`, the three layouts in `layouts/`, the shared parts in `partials/`, and under `assets/guide/` its CSS (`tokens.css` a copy of the website's), JavaScript and fonts. |
 | `docs/user-guide/docs/en/assets/images/` | Committed screenshots and example images. |
@@ -417,7 +417,10 @@ guide otherwise, as the home page opens.
   that every window a launch shows carries its descriptor's page. A process page moved to another group goes with its
   pictures, to the new group's folder under `assets/images/processes/`, their rows of `MEDIA_PROVENANCE.md`, to the
   new group's heading, and their recipes, to the new group's file under `captures/`; its nav entry moves and every
-  link to it is changed. The guide keeps no redirect, so a link from outside it to the old address leads nowhere.
+  link to it is changed.
+- **A page that goes or moves leaves its address behind.** A line in `data/redirects.yml` says which page took its place,
+  and `hooks/guide_redirects.py` writes a small page at the old address that leads there, so a link from outside the
+  guide and a reader's bookmark still work. A line that leads to no page or no section fails the strict build.
 
 ## Sources of truth
 

@@ -46,7 +46,7 @@ AfterNight never reads these words back, so they can change between versions: qu
 
 A message titled after a command, "Could not" and what it did, then a reason
 :   A command that runs at once, such as **Image > Convert Format**, failed and changed nothing. The Session Console
-    records the same sentence. See [Non-Interactive Processes](../processes/utility/non-interactive-processes.md#when-it-goes-wrong).
+    records the same sentence. See [Non-Interactive Processes](../processes/utility/non-interactive-processes.md).
 
 "Another process is executing for this image, please cancel that job first before running this process", or the same for a [sequence](glossary.md#sequence)
 :   Another run, or an edit not yet shown, holds the view, and a view takes one change at a time. The message is
@@ -312,9 +312,9 @@ A process says why it cannot open, or is grayed in the menu
 
 "the HSL adjustment needs an image of red, green and blue", or the same of another color process
 :   **Cause.** A process that works on color refuses a grayscale image, or one with an alpha channel, by name.
-:   **Fix.** Use an RGB image. See [Adjust HSL](../processes/color-adjustment/adjust-hsl.md#when-it-goes-wrong),
-    [Adjust LCh](../processes/color-adjustment/adjust-lch.md#when-it-goes-wrong) and
-    [Color Saturation](../processes/color-adjustment/color-saturation.md#when-it-goes-wrong).
+:   **Fix.** Use an RGB image. See [Adjust HSL](../processes/color-adjustment/adjust-hsl.md),
+    [Adjust LCh](../processes/color-adjustment/adjust-lch.md) and
+    [Color Saturation](../processes/color-adjustment/color-saturation.md).
 
 A process named in an older guide or video is not in the menus
 :   **Cause.** AfterNight 2.0 retired some processes whose work another process does.
@@ -342,7 +342,7 @@ The result is clipped, has the wrong colors or blocky edges, or looks wrong in a
 A run takes far longer than expected
 :   **Cause.** The time grows with the pixels, the channels, the frames and the work each setting asks for.
 :   **Fix.** Try the settings on a preview area or a short sequence first. The process page's "Boundaries" and
-    [What a run costs](../processes/stacking-integration/image-integration-reference.md#what-a-run-costs) of Image
+    [What a run costs](../processes/stacking-integration/image-integration.md) of Image
     Integration say what costs time.
 
 ## Masks and history
@@ -369,7 +369,7 @@ A new sequence is refused, or a frame stops the player
 
 A command on a sequence ends with no new sequence and no message
 :   **Cause.** The run was canceled.
-:   **Fix.** See [Non-Interactive Processes](../processes/utility/non-interactive-processes.md#when-it-goes-wrong).
+:   **Fix.** See [Non-Interactive Processes](../processes/utility/non-interactive-processes.md).
 
 ## Image Integration
 
@@ -384,13 +384,13 @@ An import adds no frames
 
 "Missing flat calibration match", "Using fallback dark from nearby session" or another calibration warning
 :   **Cause.** No master matches the lights' group, or only a looser match was found, which calibrates less well.
-:   **Fix.** See [Image Integration](../processes/stacking-integration/image-integration.md#when-it-goes-wrong) and
-    [How masters are matched to lights](../processes/stacking-integration/image-integration-reference.md#how-masters-are-matched-to-lights).
+:   **Fix.** See [Image Integration](../processes/stacking-integration/image-integration.md) and
+    [How masters are matched to lights](../processes/stacking-integration/image-integration.md).
 
 Lights stay unregistered, or their stars do not match
 :   **Cause.** The reference holds too few stars, or the detection or the match settings leave too few pairs.
-:   **Fix.** See [Image Integration](../processes/stacking-integration/image-integration.md#when-it-goes-wrong) and
-    [Image Registration](../processes/registration-alignment/image-registration.md#when-it-goes-wrong). Looser match
+:   **Fix.** See [Image Integration](../processes/stacking-integration/image-integration.md) and
+    [Image Registration](../processes/registration-alignment/image-registration.md). Looser match
     settings can pair the wrong stars: look at the aligned frames.
 
 A run failed or was canceled
@@ -398,22 +398,22 @@ A run failed or was canceled
 :   **Fix.** Keep the output folder as it is, and read the log in the run's view of its task. A run that kept a
     finished group also leaves `workflow_report.html` and `workflow_log.txt` in its `history` folder, and the report
     opens with what happened, what was kept and what to do. See
-    [When a run stops or fails](../processes/stacking-integration/image-integration-reference.md#when-a-run-stops-or-fails).
+    [When a run stops or fails](../processes/stacking-integration/image-integration.md).
 
 A run is over in seconds and writes nothing new, or reuses an older result
 :   **Cause.** The output folder holds results of the same frames and settings, and the run reuses them.
-:   **Fix.** See [How a run reuses work](../processes/stacking-integration/image-integration-reference.md#how-a-run-reuses-work).
+:   **Fix.** See [How a run reuses work](../processes/stacking-integration/image-integration.md).
 
 "The last Image Integration session could not be restored and was kept as it is."
 :   **Cause.** The stored session holds a value this version does not know, as "The session '…' stores … for …, which
     this version does not know; it was not changed." The task opens empty and saves nothing over it.
-:   **Fix.** See [Image Integration](../processes/stacking-integration/image-integration.md#when-it-goes-wrong).
+:   **Fix.** See [Image Integration](../processes/stacking-integration/image-integration.md).
 
 "The session database '…' was written in format …; this version of AfterNight reads format …", or "The saved Image Integration sessions could not be opened and were left as they are."
 :   **Cause.** The sessions were saved by another version of AfterNight, or their database cannot be opened. A database
     of another format is set aside beside itself, and new sessions are saved from then on. One that cannot be opened
     is left as it is, and the task saves nothing automatically.
-:   **Fix.** See [What the task keeps](../processes/stacking-integration/image-integration-reference.md#what-the-task-keeps).
+:   **Fix.** See [What the task keeps](../processes/stacking-integration/image-integration.md).
 
 ## Plate solutions, catalogs and external tools
 
@@ -433,7 +433,7 @@ service.
 
 A plate solve fails, or **Solve** stays disabled
 :   **Cause.** No solver is set up, the catalog or the index files do not cover the field, or the hints are wrong.
-:   **Fix.** See [Plate Solving](../processes/registration-alignment/plate-solving.md#when-it-goes-wrong).
+:   **Fix.** See [Plate Solving](../processes/registration-alignment/plate-solving.md).
 
 A [Gaia](glossary.md#gaia) or [SPCC](glossary.md#spcc) catalog is missing, partial or in an old layout
 :   **Cause.** The pack is not where **Catalog root:** points, a chunk is missing, or a download stopped.
@@ -452,8 +452,8 @@ StarNet2 or DeepSNR stays unavailable
 StarNet or DeepSNR refuses the image, with "not a color filter array mosaic", "supports grayscale and RGB images only." or "requires input images at least"
 :   **Cause.** The image is a mosaic not yet debayered, has neither one channel nor three, or is smaller than the tool
     takes. Nothing is handed to the tool.
-:   **Fix.** See [Starnet++](../processes/star-operations/starnet.md#when-it-goes-wrong) and
-    [DeepSNR](../processes/noise-reduction/deepsnr.md#when-it-goes-wrong).
+:   **Fix.** See [Starnet++](../processes/star-operations/starnet.md) and
+    [DeepSNR](../processes/noise-reduction/deepsnr.md).
 
 ASTAP or Astrometry.net is set up, and its solves fail
 :   **Cause.** Settings checks only that the program exists, not its star database, its index files or a key.
@@ -574,7 +574,7 @@ of **About > About AfterNight** also names. Send what lets a maintainer follow t
    System Information**.
 6. **Add the log file's lines** around the failure when the console no longer has them.
 7. **For Image Integration,** add the run's report and `workflow_log.txt` from its `history` folder,
-   which [What a run writes](../processes/stacking-integration/image-integration-reference.md#what-a-run-writes)
+   which [What a run writes](../processes/stacking-integration/image-integration.md)
    describes. Send the report as one file, which **Save As...** in the run history writes:
    `workflow_report.html` alone shows none of its pictures away from its folder.
 8. **Keep a crash dump** for when a maintainer asks for it, and send it then by a private route.
@@ -609,7 +609,7 @@ The Image Integration report and log
 :   The inputs, stages, settings, choices, results, warnings and failures of one run. They name your files and folders,
     your equipment, the target's coordinates and your session notes. The report saved as one file names your files
     without their folders. See
-    [Image Integration Report](../processes/stacking-integration/integration-report.md#the-two-forms).
+    [Image Integration Report](../processes/stacking-integration/integration-report.md).
 
 A crash dump
 :   What AfterNight had in memory when it crashed. Never attach one to a public issue.

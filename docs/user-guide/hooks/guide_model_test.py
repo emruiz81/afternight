@@ -814,7 +814,7 @@ class LimitsTests(TempDir):
                 ('words: 250', 'words: 250\nsteps: 9', 'the file states `words`, `pages`'),
                 ('  interface/settings-dialog.md: ', '  Settings: ', '`pages` is a mapping of pages'),
                 ('  interface/settings-dialog.md: ', '  interface/settings-dialog.md: many # ', '`pages` is a mapping'),
-                ('every_process: [Target Image, Preview]', 'every_process: Preview', '`every_process` is a list'),
+                ('every_process: [', 'every_process: Preview # [', '`every_process` is a list'),
                 ('  max_bytes: 409600', '  max_bytes: 400 KB', '`images` states'),
         ):
             with self.subTest(new):

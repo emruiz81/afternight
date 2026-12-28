@@ -27,7 +27,8 @@
 //        [--search "histogram,flat,Shadows"] [--shots <dir>] [--report <file>] [--jobs <n>] [--timeout <seconds>]
 //
 //   --site      the built site; default docs/user-guide/site
-//   --pages     site-relative HTML files, comma separated; default all but 404.html. A web server shows 404.html at
+//   --pages     site-relative HTML files, comma separated; default all but 404.html and the pages that only lead
+//               from an old address to a new one. A web server shows 404.html at
 //               whatever address was missing, so MkDocs writes its references root-relative and it cannot work
 //               opened from disk; named here, it is served from the site's root by a web server on the loopback
 //               address, whose requests do not count as leaving the site
@@ -56,6 +57,8 @@ const AXE_VERSION = "4.14.0";
 const REPO_ROOT = path.resolve(__dirname, "..", "..");
 // Pages a web server shows at any address; they are rendered served, never from disk.
 const SERVED_AT_ANY_ADDRESS = new Set(["404.html"]);
+// A page at an address the guide no longer has: it leads the browser on at once, so there is nothing to look at in it.
+const LEADS_ELSEWHERE = /<meta http-equiv="refresh"/;
 const CONTENT_TYPES = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -214,7 +217,7 @@ function sitePages(site, pages) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         walk(full);
-      } else if (entry.name.endsWith(".html")) {
+      } else if (entry.name.endsWith(".html") && !LEADS_ELSEWHERE.test(fs.readFileSync(full, "utf8"))) {
         found.push(path.relative(site, full).replace(/\\/g, "/"));
       }
     }

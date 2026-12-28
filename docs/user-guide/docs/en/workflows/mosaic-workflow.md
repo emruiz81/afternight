@@ -199,7 +199,7 @@ is right.
 ## Next
 
 - [Image Integration](../processes/stacking-integration/image-integration.md) describes every setting of the run.
-- [Image Integration Reference](../processes/stacking-integration/image-integration-reference.md) says how a light is
+- [Image Integration Reference](../processes/stacking-integration/image-integration.md) says how a light is
   registered through its neighbors and placed by its sky solution.
 - [Plate Solving](../processes/registration-alignment/plate-solving.md) sets up the solver a mosaic needs.
 - [Image Registration](../processes/registration-alignment/image-registration.md) puts files you list on a mosaic

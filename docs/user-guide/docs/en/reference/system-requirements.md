@@ -161,7 +161,7 @@ type takes more again.
 
 When the estimate comes near the memory, lower **Max Threads:** or work on smaller groups where the process allows it.
 When it comes near the free space, move the project, the results or the temporary folder to a larger disk before the
-run. [Image Integration Reference](../processes/stacking-integration/image-integration-reference.md#what-a-run-costs)
+run. [Image Integration Reference](../processes/stacking-integration/image-integration.md)
 says what a stacking run costs.
 
 As an example, a 6000 x 4000 RGB image in 32-bit floating point takes, by equation (1),

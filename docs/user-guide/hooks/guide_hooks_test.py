@@ -427,6 +427,24 @@ class ComponentSiteTests(unittest.TestCase):
         self.assertIn('<dl>', markdown)
 
 
+class RedirectSiteTests(FixtureCase):
+    def redirects(self, text):
+        path = self.root / 'data' / 'redirects.yml'
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text, encoding='utf-8')
+
+    def test_an_old_address_leads_to_the_page_that_took_its_place(self):
+        self.redirects('processes/old/ht-reference.html: processes/ht.html#steps\n')
+        self.build()
+        page = self.site('processes/old/ht-reference.html')
+        self.assertIn('url=../ht.html#steps"', page)
+        self.assertIn('>Histogram Transformation</a>', page)
+
+    def test_an_old_address_that_leads_nowhere_fails_naming_it(self):
+        self.redirects('processes/old.html: processes/gone.html\n')
+        self.assertBuildWarns('data/redirects.yml', 'processes/old.html', 'processes/gone.html')
+
+
 class _Capture(logging.Handler):
     """Collects the guide's warnings while they still propagate to MkDocs, whose strict mode counts them; assertLogs
     would stop the propagation."""

@@ -16,20 +16,6 @@
       "options": ["-Page", "processes\\stacking-integration\\image-integration-lite.md", "-Set", "liteOutputDirectoryEdit={work};liteAddFolderButton?{eagle}\\LIGHT;liteAddFolderButton?{eagle}\\FLAT", "-Crop", "task", "-Width", "1536", "-Height", "980"]
     },
     {
-      "picture": "assets/images/processes/stacking-integration/image-integration-lite-before.webp",
-      "page": "processes/stacking-integration/image-integration-lite.md",
-      "data": [],
-      "shows": "One registered Ha light the Lite recipe wrote, the middle at 100 % in the Linear display, after Histogram Transformation at Shadows 0.03 and Midtones 0.02",
-      "options": ["-Open", "{work}\\registered_lights\\reg_3008x3004_M_16\\{eaglelight}", "-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.03;midtonesValue=0.02", "-View", "Image > View > Zoom 100%;%middle;%shot=image-integration-lite-before@view", "-Scale", "1"]
-    },
-    {
-      "picture": "assets/images/processes/stacking-integration/image-integration-lite-after.webp",
-      "page": "processes/stacking-integration/image-integration-lite.md",
-      "data": [],
-      "shows": "The Ha master of 25 lights the Lite recipe wrote, the same crop at 100 % in the Linear display, after Histogram Transformation at Shadows 0.03 and Midtones 0.02",
-      "options": ["-Open", "{work}\\stacked_3008x3004_Ha_M_16.fit", "-Prepare", "Process > Intensity Transformations > Histogram Transformation|shadowsValue=0.03;midtonesValue=0.02", "-View", "Image > View > Zoom 100%;%middle;%shot=image-integration-lite-after@view", "-Scale", "1"]
-    },
-    {
       "picture": "assets/images/processes/stacking-integration/image-list-analyzer.webp",
       "page": "processes/stacking-integration/image-list-analyzer.md",
       "data": ["ngc253"],

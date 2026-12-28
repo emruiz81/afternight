@@ -1,0 +1,9 @@
+# The addresses the guide had and has no more, and where each leads now: `<old address>: <new address>`, relative to the
+# site's root. hooks/guide_redirects.py writes a page at each old address, so a link or a bookmark made while the page
+# was there still finds what took its place. A page that goes or moves gets its line here in the same change.
+processes/analysis/image-blend-reference.html: processes/analysis/image-blend.html
+processes/calibration/image-calibration-reference.html: processes/calibration/image-calibration.html
+processes/registration-alignment/image-registration-reference.html: processes/registration-alignment/image-registration.html
+processes/stacking-integration/image-integration-reference.html: processes/stacking-integration/image-integration.html
+processes/stacking-integration/image-stacking-reference.html: processes/stacking-integration/image-stacking.html
+processes/stretching/gh-transformation-reference.html: processes/stretching/gh-transformation.html

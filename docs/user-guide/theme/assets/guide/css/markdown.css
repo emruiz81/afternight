@@ -3,7 +3,7 @@
    diagram - scrolls inside its own box, so the page itself is never wider than the window. */
 
 .prose { color: var(--text-2); overflow-wrap: break-word; }
-.prose > .lead > p:first-child { color: var(--text); font-size: 17px; }
+.prose > .lead:not(.short) > p:first-child { color: var(--text); font-size: 17px; }
 .prose p { margin: 0 0 16px; max-width: var(--measure); }
 .prose h2 {
     font-size: 24px;

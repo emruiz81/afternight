@@ -7,12 +7,42 @@ words: 250
 
 # The pages with another budget: 500 for a medium process, 1,200 for a large one, 2,000 for Image Integration.
 pages:
-  processes/stacking-integration/image-integration-lite.md: 500
   interface/settings-dialog.md: 1500
+  processes/analysis/image-blend.md: 500
+  processes/analysis/image-compare.md: 500
+  processes/background-extraction/auto-gradient-removal.md: 500
+  processes/background-extraction/background-extraction.md: 500
+  processes/calibration/image-calibration.md: 1200
+  processes/color-calibration/color-calibration.md: 500
+  processes/color-calibration/photometric-cc.md: 500
+  processes/color-calibration/spectrophotometric-cc.md: 1200
+  processes/color-composition/narrowband-palette-composer.md: 500
+  processes/color-composition/nb-color-mapper.md: 500
+  processes/color-composition/nbrgb-combination.md: 500
+  processes/masking/mask-drawing.md: 500
+  processes/multiscale/multiscale-linear.md: 500
+  processes/noise-reduction/deepsnr.md: 500
+  processes/pixel-math/pixel-math-reference.md: 900
+  processes/pixel-math/pixel-math.md: 1200
+  processes/registration-alignment/image-registration.md: 1200
+  processes/registration-alignment/plate-solving.md: 1200
+  processes/stacking-integration/image-integration-lite.md: 500
+  processes/stacking-integration/image-integration.md: 2000
+  processes/stacking-integration/image-list-analyzer.md: 500
+  processes/stacking-integration/image-stacking.md: 1200
+  processes/stacking-integration/integration-report.md: 500
+  processes/star-operations/star-mask.md: 500
+  processes/star-operations/star-profiler.md: 500
+  processes/star-operations/star-reduction.md: 500
+  processes/star-operations/starnet.md: 500
+  processes/stretching/curves-transformation.md: 500
+  processes/stretching/gh-transformation.md: 500
+  processes/stretching/statistical-stretch.md: 500
+  processes/utility/non-interactive-processes.md: 500
 
 # What the inventory of a window has and no process page repeats, beside its preview's toolbar and its Reset, Close and
 # Apply or OK: interface/tasks.md describes them once.
-every_process: [Target Image, Preview]
+every_process: [Target Image, Target image, Preview]
 
 # The pictures a page shows: PNG, WebP or JPEG, read from the file's own header. 409,600 bytes is 400 KB.
 images:
