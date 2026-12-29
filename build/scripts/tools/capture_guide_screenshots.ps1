@@ -391,6 +391,19 @@ public static class AnCaptureNative
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
     [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hwnd, out Rect rect);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+    [StructLayout(LayoutKind.Sequential)] public struct BitmapHeader
+    {
+        public int Size, Width, Height;
+        public short Planes, BitCount;
+        public int Compression, SizeImage, XPelsPerMeter, YPelsPerMeter, ColorsUsed, ColorsImportant;
+    }
+    [DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+    [DllImport("gdi32.dll")] public static extern bool DeleteDC(IntPtr hdc);
+    [DllImport("gdi32.dll")]
+    public static extern IntPtr CreateDIBSection(IntPtr hdc, ref BitmapHeader header, uint usage, out IntPtr bits, IntPtr section, uint offset);
+    [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr hdc, IntPtr gdiObject);
+    [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr gdiObject);
+    [DllImport("gdi32.dll")] public static extern bool GdiFlush();
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out Point point);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr hwnd, ref Point point);
@@ -775,6 +788,9 @@ public sealed class AnScreenshots
     }
 
     /// The window as it draws itself, cropped to its frame.
+    ///
+    /// It is drawn into a bitmap of GDI's own and not through Graphics.GetHdc, which marks what is not drawn with the
+    /// color (13, 11, 12) and takes every pixel the window draws in that color for one not drawn: it came out black.
     public Bitmap Picture(IntPtr handle)
     {
         AnCaptureNative.Rect whole;
@@ -783,19 +799,60 @@ public sealed class AnScreenshots
         int width = whole.Right - whole.Left;
         int height = whole.Bottom - whole.Top;
         if (width <= 0 || height <= 0) throw new InvalidOperationException("the window has no size");
-        using (Bitmap full = new Bitmap(width, height, PixelFormat.Format32bppArgb))
+        Rectangle crop = Rectangle.Intersect(new Rectangle(0, 0, width, height),
+            new Rectangle(frame.Left - whole.Left, frame.Top - whole.Top, frame.Right - frame.Left, frame.Bottom - frame.Top));
+        AnCaptureNative.BitmapHeader header = new AnCaptureNative.BitmapHeader();
+        header.Size = Marshal.SizeOf(typeof(AnCaptureNative.BitmapHeader));
+        header.Width = width;
+        header.Height = -height; // the first row is the top one
+        header.Planes = 1;
+        header.BitCount = 32;
+        IntPtr bits;
+        IntPtr section = AnCaptureNative.CreateDIBSection(IntPtr.Zero, ref header, 0, out bits, IntPtr.Zero, 0);
+        if (section == IntPtr.Zero) throw new InvalidOperationException("no bitmap for the window's picture");
+        IntPtr hdc = AnCaptureNative.CreateCompatibleDC(IntPtr.Zero);
+        try
         {
-            using (Graphics graphics = Graphics.FromImage(full))
-            {
-                IntPtr hdc = graphics.GetHdc();
-                bool drawn = AnCaptureNative.PrintWindow(handle, hdc, 2);
-                graphics.ReleaseHdc(hdc);
-                if (!drawn) throw new InvalidOperationException("the window could not be drawn");
-            }
-            Rectangle crop = Rectangle.Intersect(new Rectangle(0, 0, width, height),
-                new Rectangle(frame.Left - whole.Left, frame.Top - whole.Top, frame.Right - frame.Left, frame.Bottom - frame.Top));
-            return full.Clone(crop, PixelFormat.Format24bppRgb);
+            IntPtr before = AnCaptureNative.SelectObject(hdc, section);
+            bool drawn = AnCaptureNative.PrintWindow(handle, hdc, 2);
+            AnCaptureNative.SelectObject(hdc, before);
+            AnCaptureNative.GdiFlush();
+            if (!drawn) throw new InvalidOperationException("the window could not be drawn");
+            return CopyOf(bits, width, crop);
         }
+        finally
+        {
+            AnCaptureNative.DeleteDC(hdc);
+            AnCaptureNative.DeleteObject(section);
+        }
+    }
+
+    /// A picture of its own of the part `crop` of rows of 32-bit pixels, `width` to a row.
+    private static Bitmap CopyOf(IntPtr bits, int width, Rectangle crop)
+    {
+        Bitmap copy = new Bitmap(crop.Width, crop.Height, PixelFormat.Format24bppRgb);
+        BitmapData data = copy.LockBits(new Rectangle(0, 0, crop.Width, crop.Height), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+        try
+        {
+            byte[] from = new byte[crop.Width * 4];
+            byte[] to = new byte[crop.Width * 3];
+            for (int y = 0; y < crop.Height; ++y)
+            {
+                Marshal.Copy(IntPtr.Add(bits, ((crop.Top + y) * width + crop.Left) * 4), from, 0, from.Length);
+                for (int x = 0; x < crop.Width; ++x)
+                {
+                    to[x * 3] = from[x * 4];
+                    to[x * 3 + 1] = from[x * 4 + 1];
+                    to[x * 3 + 2] = from[x * 4 + 2];
+                }
+                Marshal.Copy(to, 0, IntPtr.Add(data.Scan0, y * data.Stride), to.Length);
+            }
+        }
+        finally
+        {
+            copy.UnlockBits(data);
+        }
+        return copy;
     }
 
     private static bool Same(Bitmap one, Bitmap other)
