@@ -5,8 +5,9 @@ name: CI
 # depends on - the build scripts, the build's own definitions (a CMakeLists.txt anywhere, cmake/, the presets, the vcpkg
 # manifests), the installer, the submodule pins and the Windows workflows. The label is read when a run starts, so a
 # label added to an open pull request takes effect at its next push. A change to documentation alone builds nothing,
-# and `CI Complete` still reports, so it can be the one required check. Windows builds clang-cl's tree, the one that
-# ships; build-windows-msvc.yml keeps the Microsoft compiler's buildable, once a week.
+# and `CI Complete` still reports, so it can be the one required check. The user guide's check and its test count as
+# documentation: no binary reads them, and docs.yml runs both. Windows builds clang-cl's tree, the one that ships;
+# build-windows-msvc.yml keeps the Microsoft compiler's buildable, once a week.
 
 on:
   pull_request:
@@ -72,7 +73,7 @@ jobs:
           DISPATCH_WINDOWS: ${{ inputs.run_windows }}
         run: |
           set -euo pipefail
-          documentation='^(docs/|[^/]+\.md$|LICENSES/|LICENSE$|\.github/copilot-instructions\.md$|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE\.md$)'
+          documentation='^(docs/|[^/]+\.md$|LICENSES/|LICENSE$|\.github/copilot-instructions\.md$|\.github/ISSUE_TEMPLATE/|\.github/PULL_REQUEST_TEMPLATE\.md$|build/scripts/tools/check_user_guide(_test)?\.py$)'
           windows_only='^(build/|cmake/|installer/|vcpkg$|kddockwidgets$|CMakePresets\.json$|vcpkg\.json$|vcpkg-configuration\.json$|\.github/workflows/(ci|build-windows|cache-windows)\.yml$)|(^|/)CMakeLists\.txt$'
           changed=''
           case "$EVENT" in
@@ -87,12 +88,13 @@ jobs:
           esac
           code=false
           if grep -Evq "$documentation" <<< "$changed"; then code=true; fi
+          built=$(grep -Ev "$documentation" <<< "$changed" || true)
           windows=false
           case "$EVENT" in
             push) windows=$code ;;
             workflow_dispatch) code=true; windows=$DISPATCH_WINDOWS ;;
             pull_request)
-              if [ "$code" = true ] && { [ "$LABELLED" = true ] || grep -Eq "$windows_only" <<< "$changed"; }; then
+              if [ "$code" = true ] && { [ "$LABELLED" = true ] || grep -Eq "$windows_only" <<< "$built"; }; then
                 windows=true
               fi ;;
           esac
