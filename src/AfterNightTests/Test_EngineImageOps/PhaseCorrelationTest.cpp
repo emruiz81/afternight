@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <limits>
 #include <stop_token>
+#include <utility>
 #include <vector>
 
 namespace
@@ -226,6 +227,114 @@ TEST(PhaseCorrelationTest, TheMeasurementMeansTheSameThingInCodeValuesAsInFloat)
     EXPECT_EQ(narrow->translationX, wide->translationX);
     EXPECT_EQ(narrow->translationY, wide->translationY);
     EXPECT_EQ(narrow->response, wide->response);
+}
+
+/// A soft disc with faint belts on a dark sky, every pixel with its own noise: a planet in one frame of a video.
+///
+/// @param side how many pixels each side holds.
+/// @param offsetX how far the disc is displaced to the right.
+/// @param offsetY how far it is displaced down.
+/// @param noise how much a uniform draw adds or takes at each pixel.
+/// @param seed which noise.
+/// @return the samples, row-major.
+[[nodiscard]] std::vector<float> noisyPlanet(std::uint32_t side, double offsetX, double offsetY, double noise,
+                                             std::uint64_t seed)
+{
+    const std::vector<float> draws = randomPlane(side, side, seed);
+    std::vector<float> samples(draws.size(), 0.0f);
+    const double middle = 0.5 * static_cast<double>(side);
+    for (std::uint32_t y = 0u; y < side; ++y)
+    {
+        for (std::uint32_t x = 0u; x < side; ++x)
+        {
+            const std::size_t index = static_cast<std::size_t>(y) * side + x;
+            const double dx = static_cast<double>(x) - middle - offsetX;
+            const double dy = static_cast<double>(y) - middle - offsetY;
+            const double disc = 0.5 / (1.0 + std::exp((std::hypot(dx, dy) - 0.32 * side) / (0.024 * side)));
+            const double belts = 1.0 + 0.08 * std::sin((dy + 0.3 * dx) / (0.035 * side));
+            samples[index] = static_cast<float>(0.1 + disc * belts + noise * (static_cast<double>(draws[index]) - 0.5));
+        }
+    }
+    return samples;
+}
+
+/// The request for a soft or noisy subject: no window, and each frequency at its own weight.
+constexpr an::PhaseCorrelationRequest kUnwhitened{
+    .subtractMean = true, .window = an::PhaseCorrelationWindow::None, .whiten = false};
+
+TEST(PhaseCorrelationTest, WithoutTheWhiteningASoftNoisyPlanetIsPlacedWithinHalfAPixel)
+{
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    constexpr std::uint32_t kSide = 256u;
+    const std::vector<float> reference = noisyPlanet(kSide, 0.0, 0.0, 0.12, 41u);
+    const an::ImageLayout layout = planarLayout(an::SampleType::Float32, kSide, kSide);
+    constexpr double kMoves[][2] = {{1.0, -2.0}, {-0.6, 1.4}, {2.5, 0.0}, {-14.0, 9.3}};
+    std::uint64_t seed = 42u;
+    for (const auto& move : kMoves)
+    {
+        const std::vector<float> target = noisyPlanet(kSide, move[0], move[1], 0.12, seed++);
+        const an::Result<an::PhaseCorrelationResult> measured = an::computeImagePhaseCorrelation(
+            execution, an::SampleType::Float32, reference.data(), layout, target.data(), layout, kUnwhitened);
+        ASSERT_TRUE(measured.hasValue()) << measured.status().message();
+        // The two frames' noise against each other spreads the answer by an eighth of a pixel here; the bound is four
+        // times that.
+        EXPECT_NEAR(measured->translationX, -move[0], 0.5) << move[0] << ", " << move[1];
+        EXPECT_NEAR(measured->translationY, -move[1], 0.5) << move[0] << ", " << move[1];
+        EXPECT_GT(measured->response, 0.8);
+        EXPECT_LT(measured->response, 1.0);
+        EXPECT_EQ(measured->response, measured->peakValue);
+    }
+}
+
+TEST(PhaseCorrelationTest, WithoutTheWhiteningTheResponseIsTheCorrelationCoefficient)
+{
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    constexpr std::uint32_t kWidth = 45u;
+    constexpr std::uint32_t kHeight = 33u;
+    const std::vector<float> reference = randomPlane(kWidth, kHeight, 29u);
+    // The content four pixels right, wrapping at the edge, twice as bright and on a pedestal: neither is a difference.
+    std::vector<float> target(reference.size(), 0.0f);
+    for (std::uint32_t y = 0u; y < kHeight; ++y)
+    {
+        for (std::uint32_t x = 0u; x < kWidth; ++x)
+        {
+            const std::uint32_t fromX = (x + kWidth - 4u) % kWidth;
+            target[static_cast<std::size_t>(y) * kWidth + x] =
+                3.0f + 2.0f * reference[static_cast<std::size_t>(y) * kWidth + fromX];
+        }
+    }
+    const an::ImageLayout layout = planarLayout(an::SampleType::Float32, kWidth, kHeight);
+    const an::Result<an::PhaseCorrelationResult> measured = an::computeImagePhaseCorrelation(
+        execution, an::SampleType::Float32, reference.data(), layout, target.data(), layout, kUnwhitened);
+    ASSERT_TRUE(measured.hasValue()) << measured.status().message();
+    EXPECT_NEAR(measured->translationX, -4.0, 0.1);
+    EXPECT_NEAR(measured->translationY, 0.0, 0.1);
+    EXPECT_NEAR(measured->response, 1.0, 1.0e-4);
+    EXPECT_EQ(measured->peakX, kWidth / 2u + 4u);
+    EXPECT_EQ(measured->peakY, kHeight / 2u);
+}
+
+TEST(PhaseCorrelationTest, WithoutTheWhiteningAFrameWithNoStructureMeasuresNothingAndMovesNothing)
+{
+    // A value Float32 does not hold exactly, so the mean's subtraction leaves its rounding behind.
+    const an::EngineContext engine = makeEngine();
+    const an::ExecutionContext execution = makeExecution(engine);
+    constexpr std::uint32_t kSide = 48u;
+    const std::vector<float> stars = starField(kSide, kSide, 0.0, 0.0);
+    const std::vector<float> flat(stars.size(), 0.05f);
+    const an::ImageLayout layout = planarLayout(an::SampleType::Float32, kSide, kSide);
+    for (const auto& [reference, target] : {std::pair{&stars, &flat}, std::pair{&flat, &stars}})
+    {
+        const an::Result<an::PhaseCorrelationResult> measured = an::computeImagePhaseCorrelation(
+            execution, an::SampleType::Float32, reference->data(), layout, target->data(), layout, kUnwhitened);
+        ASSERT_TRUE(measured.hasValue()) << measured.status().message();
+        EXPECT_EQ(measured->response, 0.0);
+        EXPECT_EQ(measured->peakValue, 0.0);
+        EXPECT_EQ(measured->translationX, 0.0);
+        EXPECT_EQ(measured->translationY, 0.0);
+    }
 }
 
 TEST(PhaseCorrelationTest, TheInputDomainIsRefusedByName)

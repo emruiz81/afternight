@@ -9,7 +9,9 @@
 // from the FFTW adapter domain with the geometry validated before the library sees a pointer, the
 // pointwise stages run on the operation's workers with cancellation at chunk boundaries, and the
 // peak is refined the way OpenCV's `phaseCorrelate` refines it - the weighted centroid of the
-// five-by-five neighbourhood in the centred surface, clamped at the frame edge.
+// five-by-five neighborhood in the centered surface, clamped at the frame edge. A request that leaves
+// the whitening out scales the cross-spectrum by the frames' energies, so the surface is their
+// correlation coefficient, and refines its wide peak by a parabola on each axis.
 
 #include <AfterNightEngine/Algorithms/Registration/PhaseCorrelation.h>
 
@@ -256,6 +258,88 @@ template <ResidentSample SampleT>
     });
 }
 
+/// Sums the squares of one normalized buffer.
+///
+/// @param execution the operation policy and engine-context lease.
+/// @param workspace the geometry and buffers.
+/// @param base the first real of the buffer.
+/// @param rowSums one double per row, overwritten with each row's sum.
+/// @param energy the sum over the frame, written on success.
+/// @return success, or an execution or cancellation failure.
+[[nodiscard]] Status frameEnergy(const ExecutionContext& execution, const CorrelationWorkspace& workspace,
+                                 const float* base, std::span<double> rowSums, double& energy)
+{
+    const std::uint32_t width = workspace.width;
+    const Status summed = parallelFor(execution, workspace.height, rowCost(width), [&](TaskRange range) {
+        for (std::uint64_t index = range.begin; index < range.end; ++index)
+        {
+            const float* row = base + index * workspace.paddedRowFloats;
+            double sum = 0.0;
+            for (std::uint32_t x = 0u; x < width; ++x)
+            {
+                sum += static_cast<double>(row[x]) * static_cast<double>(row[x]);
+            }
+            rowSums[static_cast<std::size_t>(index)] = sum;
+        }
+        return Status::success();
+    });
+    if (summed.failed())
+    {
+        return summed;
+    }
+    energy = 0.0;
+    for (const double sum : rowSums)
+    {
+        energy += sum;
+    }
+    return Status::success();
+}
+
+/// Scales the cross-spectrum of the two transformed buffers into the reference buffer.
+///
+/// Each bin becomes `F(target) * conj(F(reference))` times the scale, computed in Float64, so a frequency
+/// weighs what the two frames hold in it.
+///
+/// @param execution the operation policy and engine-context lease.
+/// @param workspace the geometry and buffers, whose reference buffer is overwritten.
+/// @param scale what every bin is multiplied by.
+/// @return success, or an execution or cancellation failure.
+[[nodiscard]] Status scaleCrossSpectrum(const ExecutionContext& execution, const CorrelationWorkspace& workspace,
+                                        double scale)
+{
+    const std::uint32_t columns = workspace.spectrumColumns;
+    return parallelFor(execution, workspace.height, rowCost(columns * 2u), [&](TaskRange range) {
+        for (std::uint64_t index = range.begin; index < range.end; ++index)
+        {
+            float* reference = workspace.referenceBase + index * workspace.paddedRowFloats;
+            const float* target = workspace.targetBase + index * workspace.paddedRowFloats;
+            for (std::uint32_t bin = 0u; bin < columns; ++bin)
+            {
+                const double referenceRe = reference[2u * bin];
+                const double referenceIm = reference[2u * bin + 1u];
+                const double targetRe = target[2u * bin];
+                const double targetIm = target[2u * bin + 1u];
+                reference[2u * bin] = static_cast<float>((targetRe * referenceRe + targetIm * referenceIm) * scale);
+                reference[2u * bin + 1u] =
+                    static_cast<float>((targetIm * referenceRe - targetRe * referenceIm) * scale);
+            }
+        }
+        return Status::success();
+    });
+}
+
+/// Where between its neighbors a peak stands, by the parabola through the three.
+///
+/// @param before the sample before the peak.
+/// @param peak the peak, no smaller than either neighbor.
+/// @param after the sample after it.
+/// @return the offset from the peak's own place, within half a sample; zero on a plateau.
+[[nodiscard]] double parabolicOffset(double before, double peak, double after) noexcept
+{
+    const double curvature = before - 2.0 * peak + after;
+    return curvature < 0.0 ? 0.5 * (before - after) / curvature : 0.0;
+}
+
 /// One sample of the centred correlation surface.
 ///
 /// The surface lives in the reference buffer in transform order; centring is a cyclic shift by half
@@ -416,6 +500,7 @@ Result<PhaseCorrelationResult> computeImagePhaseCorrelation(const ExecutionConte
     // Normalize: the mean first, then the window, the order in which they mean anything - a window
     // applied first would put the mean back into the edges.
     const bool windowed = request.window == PhaseCorrelationWindow::Hann;
+    double means[2] = {0.0, 0.0};
     if (request.subtractMean || windowed)
     {
         Result<plane_detail::ScopedContextMemory> windowTaken = plane_detail::ScopedContextMemory::take(
@@ -443,8 +528,9 @@ Result<PhaseCorrelationResult> computeImagePhaseCorrelation(const ExecutionConte
             rowWindow = std::span<const double>{factors + width, height};
         }
         const double pixelCount = static_cast<double>(width) * static_cast<double>(height);
-        for (const FrameJob& job : jobs)
+        for (std::size_t side = 0u; side < 2u; ++side)
         {
+            const FrameJob& job = jobs[side];
             double mean = 0.0;
             if (request.subtractMean)
             {
@@ -454,6 +540,7 @@ Result<PhaseCorrelationResult> computeImagePhaseCorrelation(const ExecutionConte
                     total += job.sums[y];
                 }
                 mean = total / pixelCount;
+                means[side] = mean;
             }
             const Status normalized = normalizeFrame(execution, workspace, job.base, mean, columnWindow, rowWindow);
             if (normalized.failed())
@@ -461,6 +548,31 @@ Result<PhaseCorrelationResult> computeImagePhaseCorrelation(const ExecutionConte
                 return normalized;
             }
         }
+    }
+
+    // Without the whitening the surface is scaled to the frames' correlation coefficient. A frame that differs from
+    // its own mean by no more than the subtraction's rounding has no structure, and no place to report.
+    double crossScale = 0.0;
+    if (!request.whiten)
+    {
+        const double pixelCount = static_cast<double>(width) * static_cast<double>(height);
+        double energies[2] = {0.0, 0.0};
+        for (std::size_t side = 0u; side < 2u; ++side)
+        {
+            const Status summed = frameEnergy(execution, workspace, jobs[side].base, jobs[side].sums, energies[side]);
+            if (summed.failed())
+            {
+                return summed;
+            }
+            const double rounding = means[side] * static_cast<double>(std::numeric_limits<float>::epsilon());
+            if (energies[side] <= pixelCount * rounding * rounding)
+            {
+                answer.peakX = width / 2u;
+                answer.peakY = height / 2u;
+                return answer;
+            }
+        }
+        crossScale = 1.0 / (std::sqrt(energies[0]) * std::sqrt(energies[1]));
     }
 
     // The three transforms. One forward plan serves both frames through the new-array interface,
@@ -506,10 +618,11 @@ Result<PhaseCorrelationResult> computeImagePhaseCorrelation(const ExecutionConte
         return targetTransformed;
     }
 
-    const Status whitened = whitenCrossSpectrum(execution, workspace);
-    if (whitened.failed())
+    const Status weighted = request.whiten ? whitenCrossSpectrum(execution, workspace)
+                                           : scaleCrossSpectrum(execution, workspace, crossScale);
+    if (weighted.failed())
     {
-        return whitened;
+        return weighted;
     }
 
     const Status beforeInverse = execution.checkCancellation();
@@ -576,6 +689,24 @@ Result<PhaseCorrelationResult> computeImagePhaseCorrelation(const ExecutionConte
         }
     }
     const std::uint32_t peakX = rowArg[peakY];
+    const double pixelCount = static_cast<double>(width) * static_cast<double>(height);
+    answer.peakValue = peak / pixelCount;
+    answer.peakX = peakX;
+    answer.peakY = peakY;
+
+    if (!request.whiten)
+    {
+        // The surface is cyclic, so the peak's neighbors are too.
+        const auto at = [&workspace](std::uint32_t x, std::uint32_t y) {
+            return static_cast<double>(centredSurfaceAt(workspace, x % workspace.width, y % workspace.height));
+        };
+        const double offsetX = parabolicOffset(at(peakX + width - 1u, peakY), peak, at(peakX + 1u, peakY));
+        const double offsetY = parabolicOffset(at(peakX, peakY + height - 1u), peak, at(peakX, peakY + 1u));
+        answer.translationX = static_cast<double>(width / 2u) - (static_cast<double>(peakX) + offsetX);
+        answer.translationY = static_cast<double>(height / 2u) - (static_cast<double>(peakY) + offsetY);
+        answer.response = answer.peakValue;
+        return answer;
+    }
 
     // The sub-pixel refinement: the weighted centroid of the five-by-five neighbourhood, clamped at
     // the surface edge, sums in Float64.
@@ -596,7 +727,6 @@ Result<PhaseCorrelationResult> computeImagePhaseCorrelation(const ExecutionConte
             sumY += static_cast<double>(y) * value;
         }
     }
-    const double pixelCount = static_cast<double>(width) * static_cast<double>(height);
     const double guarded = sumValue + std::numeric_limits<double>::epsilon();
     const double centroidX = sumX / guarded;
     const double centroidY = sumY / guarded;
@@ -604,9 +734,6 @@ Result<PhaseCorrelationResult> computeImagePhaseCorrelation(const ExecutionConte
     answer.translationX = static_cast<double>(width / 2u) - centroidX;
     answer.translationY = static_cast<double>(height / 2u) - centroidY;
     answer.response = sumValue / pixelCount;
-    answer.peakValue = peak / pixelCount;
-    answer.peakX = peakX;
-    answer.peakY = peakY;
     return answer;
 }
 

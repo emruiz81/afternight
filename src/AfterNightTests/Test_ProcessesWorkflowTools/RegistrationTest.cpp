@@ -1100,6 +1100,71 @@ TEST_F(RegistrationTest, PhaseCorrelationMeasuresTheTranslation)
     EXPECT_NEAR(transform->translation().y, -kShifts[1].second, 0.25);
 }
 
+// A planet of a video: a soft disc with faint belts on a black sky, every pixel with its own noise, moved by a few
+// pixels from frame to frame. A correlation that weighs every frequency alike let the noise choose the place, and set
+// such frames tens of pixels apart.
+TEST_F(RegistrationTest, PhaseCorrelationPlacesASoftNoisyPlanet)
+{
+    constexpr std::uint32_t kSide = 256u;
+    constexpr std::array<std::pair<double, double>, 6> kMoves{
+        {{0.0, 0.0}, {1.0, -2.0}, {-0.6, 1.4}, {2.3, 0.8}, {-3.0, -1.0}, {12.0, -9.0}}};
+    std::vector<an::Image<float>> frames;
+    for (std::size_t index = 0u; index < kMoves.size(); ++index)
+    {
+        std::uint32_t state = 0x9e3779b9u + static_cast<std::uint32_t>(index) * 7919u;
+        const auto planet = [&state, move = kMoves[index]](std::uint32_t x, std::uint32_t y, std::uint32_t) {
+            // The sum of four uniform draws, near enough to a camera's noise.
+            double noise = 0.0;
+            for (int draw = 0; draw < 4; ++draw)
+            {
+                state = state * 1664525u + 1013904223u;
+                noise += static_cast<double>(state >> 8u) / static_cast<double>(1u << 24u) - 0.5;
+            }
+            const double dx = static_cast<double>(x) + 0.5 - 128.0 - move.first;
+            const double dy = static_cast<double>(y) + 0.5 - 128.0 - move.second;
+            const double disc = 0.5 / (1.0 + std::exp((std::hypot(dx, dy) - 82.0) / 6.0));
+            const double belts = 1.0 + 0.08 * std::sin((dy + 0.3 * dx) / 9.0);
+            return (std::max)(0.0, 0.05 + disc * belts + 0.05 * noise);
+        };
+        const QString path = temporaryPath(QStringLiteral("planet_%1.fits").arg(index));
+        ASSERT_TRUE(writeFrame(session(), path, kSide, kSide, 1u, an::SampleType::Float32, planet));
+        an::Result<an::Image<float>> frame = an::ui::processes::readRegistrationFrame(session(), path, {}, {});
+        ASSERT_TRUE(frame.hasValue()) << frame.status().message();
+        frames.push_back(std::move(*frame));
+    }
+    an::Result<an::consumer::OperationScope> scope =
+        session().admit(an::consumer::OperationRequest{.purpose = an::consumer::OperationPurpose::Batch});
+    ASSERT_TRUE(scope.hasValue());
+    for (std::size_t index = 1u; index < kMoves.size(); ++index)
+    {
+        const an::Result<an::RegistrationTransform> transform =
+            an::ui::processes::phaseCorrelationTransform(scope->execution(), frames[0], frames[index]);
+        ASSERT_TRUE(transform.hasValue()) << transform.status().message();
+        EXPECT_NEAR(transform->translation().x, -kMoves[index].first, 0.5) << "frame " << index;
+        EXPECT_NEAR(transform->translation().y, -kMoves[index].second, 0.5) << "frame " << index;
+    }
+}
+
+// A frame with nothing in it has no place against the reference: it is refused with the reason, not moved by half its
+// size as if it had been measured there.
+TEST_F(RegistrationTest, PhaseCorrelationRefusesAFrameWithNothingInIt)
+{
+    const QStringList frames = writeFrames();
+    const QString empty = temporaryPath(QStringLiteral("empty.fits"));
+    ASSERT_TRUE(writeFlatFrame(session(), empty, 320u, 240u, 1u, 0.05, an::SampleType::Float32));
+    an::Result<an::Image<float>> reference = an::ui::processes::readRegistrationFrame(session(), frames[0], {}, {});
+    an::Result<an::Image<float>> flat = an::ui::processes::readRegistrationFrame(session(), empty, {}, {});
+    ASSERT_TRUE(reference.hasValue() && flat.hasValue());
+    an::Result<an::consumer::OperationScope> scope =
+        session().admit(an::consumer::OperationRequest{.purpose = an::consumer::OperationPurpose::Batch});
+    ASSERT_TRUE(scope.hasValue());
+    const an::Result<an::RegistrationTransform> transform =
+        an::ui::processes::phaseCorrelationTransform(scope->execution(), *reference, *flat);
+    ASSERT_FALSE(transform.hasValue()) << "moved by " << transform->translation().x << ", "
+                                       << transform->translation().y;
+    EXPECT_EQ(transform.status().code(), an::ErrorCode::InvalidData);
+}
+
 TEST_F(RegistrationTest, TheCanvasIsTheReferencesTheUnionOrTheIntersection)
 {
     an::Result<an::RegistrationTransform> moved = an::RegistrationTransform::create(

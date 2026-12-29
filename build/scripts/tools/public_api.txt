@@ -1,4 +1,4 @@
-version 4.5.0 9
+version 4.6.0 10
 joining 2
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API OpticalHints readOpticalHints(std::span<const CodecCard> cards) noexcept
 api engine Algorithms/Astrometry/AstrometryHints.h an [[nodiscard]] AFTERNIGHTENGINE_API PointingKeywords pointingCardKeywords(PointingCards cards) noexcept
@@ -2139,7 +2139,7 @@ header engine Algorithms/Pointwise/ToneCurve.h 7e8d21b0a512d0b2
 header engine Algorithms/Presentation/DisplayPresentation.h a2f2d8a8c48ea59a
 header engine Algorithms/Registration/CometDetection.h 9cee8244f5bf95e4
 header engine Algorithms/Registration/CometTracking.h cb0dc91a1351ae7a
-header engine Algorithms/Registration/PhaseCorrelation.h aa513ea5c245626f
+header engine Algorithms/Registration/PhaseCorrelation.h 0c9ac43cc01f5ea4
 header engine Algorithms/Registration/RegistrationFit.h 3441fed468253e5c
 header engine Algorithms/Registration/RegistrationOpenCvBridge.h 80a34fef02ad59b5
 header engine Algorithms/Registration/RegistrationPlan.h 27505e9593558a5c
@@ -2213,7 +2213,7 @@ header engine Core/ImageLayout.h 19a9142333de7498
 header engine Core/LibraryInfo.h 1bfecceb973c07f1
 header engine Core/Result.h e0327ad962e10e4b
 header engine Core/Status.h a843439f21221219
-header engine Core/Version.h 4930e5ac5a89a032
+header engine Core/Version.h 86b4dd2610e340ae
 header engine IO/ArtifactIdentity.h 66c96b929d36b24e
 header engine IO/AviSequence.h 595917f483188e5e
 header engine IO/CodecCapabilities.h daadf4c45a2db525
@@ -4661,6 +4661,7 @@ member engine Algorithms/Registration/CometTracking.h an::CometTrackResult#009 s
 member engine Algorithms/Registration/CometTracking.h an::CometTrackResult#010 CometTrackDiagnostics diagnostics {}
 member engine Algorithms/Registration/PhaseCorrelation.h an::PhaseCorrelationRequest#000 bool subtractMean = true
 member engine Algorithms/Registration/PhaseCorrelation.h an::PhaseCorrelationRequest#001 PhaseCorrelationWindow window = PhaseCorrelationWindow::Hann
+member engine Algorithms/Registration/PhaseCorrelation.h an::PhaseCorrelationRequest#002 bool whiten = true
 member engine Algorithms/Registration/PhaseCorrelation.h an::PhaseCorrelationResult#000 double translationX = 0.0
 member engine Algorithms/Registration/PhaseCorrelation.h an::PhaseCorrelationResult#001 double translationY = 0.0
 member engine Algorithms/Registration/PhaseCorrelation.h an::PhaseCorrelationResult#002 double response = 0.0
