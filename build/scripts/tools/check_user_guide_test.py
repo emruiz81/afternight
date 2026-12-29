@@ -344,8 +344,32 @@ alt: The window.
 ''' % (menu, title, opening, picture, shown)
 
 
-HOME = ('---\nkind: home\nstarts:\n  - {title: Terms, text: What a word means., page: reference/glossary.md}\nwants:\n'
-        '  - {want: Stretch an image, pages: [processes/ht.md]}\nmore: [reference/formats.md]\n---\n# The guide\n')
+HOME = '''---
+kind: home
+lead: From frames to a picture.
+sky: {picture: assets/images/ht.png, text: A nebula}
+starts:
+  - {title: Terms, text: What a word means., icon: book, page: reference/glossary.md}
+tasks:
+  - title: Stretch
+    picture: assets/images/ht.png
+    alt: An image before and after.
+    wants:
+      - {want: Stretch an image, page: processes/ht.md}
+projects:
+  - {title: Formats, text: One night., picture: assets/images/ht.png, alt: A galaxy., page: reference/formats.md}
+window:
+  title: Find your way
+  text: One window.
+  picture: assets/images/ht.png
+  alt: The window.
+  wants:
+    - {want: Name a word, label: Terms, page: reference/glossary.md}
+more:
+  - {title: Formats, text: The files., icon: grid, page: reference/formats.md}
+---
+# The guide
+'''
 
 PAGES = {
     'index.md': HOME,
@@ -717,6 +741,7 @@ class ImageRuleTests(GuideCase):
         self.assertOneFinding('R5', 'reference/glossary.md', 8, 'gone.png does not exist')
 
     def test_an_image_in_another_case_fails(self):
+        self.page('index.md', HOME.replace('ht.png', 'window.png'))
         self.page('processes/ht.md', PAGES['processes/ht.md'].replace('ht.png', 'HT.png'))
         code, found = self.findings('R5')
         self.assertEqual(len(found), 2, found)
@@ -1277,6 +1302,10 @@ class ShapeRuleTests(WritingCase):
         self.page('index.md', HOME + '\nWelcome.\n')
         self.assertFails('R7', 'the home page is drawn from its front matter')
 
+    def test_the_words_of_the_home_page_are_held_to_the_vocabulary(self):
+        self.change('index.md', 'text: A nebula}', 'text: A nebula in colour}')
+        self.assertFails('R9', 'index.md:')
+
 
 class BudgetRuleTests(WritingCase):
     def shown(self):
@@ -1423,6 +1452,13 @@ class ImageFileRuleTests(WritingCase):
         self.change('workflows/deep.md', 'A finished picture.', 'A finished picture.\n\n```figure\nimage: '
                     '../assets/images/viewer.png\nalt: The viewer.\n```')
         self.assertFails('R11', 'over the limit of 1600 px (shown by interface/viewer.md, workflows/deep.md)')
+
+
+    def test_the_pictures_of_the_home_page_are_held_as_every_other(self):
+        self.change('index.md', 'sky: {picture: assets/images/ht.png', 'sky: {picture: assets/images/sky.png')
+        self.assertFails('R5', 'index.md:4: R5 image assets/images/sky.png does not exist')
+        self.image('assets/images/sky.png', png(800, 600))
+        self.assertFails('R11', 'the picture has no row in docs/user-guide/MEDIA_PROVENANCE.md (shown by index.md)')
 
 
 class ProcessKeyRuleTests(WritingCase):

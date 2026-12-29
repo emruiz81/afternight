@@ -1,7 +1,8 @@
 # Media Provenance
 
 Where every file of the guide that is not a page comes from, under which license, and how to update it. The pictures
-of the application's windows are listed under [Captured windows](#captured-windows), by the group of their pages.
+of the application's windows are listed under [Captured windows](#captured-windows), by the group of their pages, and
+the pictures of the home page under [Pictures of Home](#pictures-of-home).
 Every other file - the logo, the fonts, the scripts the pages load - is listed first, by its
 path under `docs/en/`, with its source, its license, the day it was added, its SHA-256 and how to update it.
 
@@ -70,6 +71,34 @@ installers.
 :   **License.** SIL Open Font License 1.1
 :   **Added** 2026-11-09. **SHA-256** `403581b69dac5cff4079205e01c6b467e56af449ecbd7247693ddb1baafa005b`.
 :   **To update.** Copy from the same package tarball whenever the fonts are updated.
+
+## Pictures of Home
+
+The home page shows `assets/images/interface/overview.webp` and the pictures below. Each is cut from pictures the
+project already has, scaled and saved as WebP at quality 82; nothing in it is retouched. A picture of two is the first at
+the left of a slanted white line and the second at its right, both cut at the same place. A place is the left and the top
+of the cut, in pixels of its source.
+
+The two pictures of M20 are photographs by Ezequiel Ruiz, the maintainer, © 2025, distributed with AfterNight as part
+of its user guide. The others are project assets like the pictures they are cut from.
+
+To update one, cut it again when its source changes: 640 x 360 pixels for a task, 720 x 480 for a walkthrough.
+
+| Picture | Shows | Cut from | Added | SHA-256 |
+| --- | --- | --- | --- | --- |
+| `assets/images/home/sky.webp` | M20, the Trifid Nebula, over the search box | The maintainer's photograph M20 of July 2025, stacked and finished in AfterNight, from the 1800 x 1012 copy of the project's website; scaled to 1600 x 900 | 2026-12-29 | `0e188862d42532accf37ddf6b77e7df804abd951e1ca41342042a45ef7b5da04` |
+| `assets/images/home/stack.webp` | One frame of NGC 253, and the stack | `assets/images/processes/stacking-integration/image-integration-before.webp` and `-after.webp`, their middle | 2026-12-29 | `6a72ac722b0b0f6629ebc8a67a87eeb45bc887de494d9e474b7beb367539cadb` |
+| `assets/images/home/color.webp` | The Carina Nebula before and after its colors are calibrated | `assets/images/processes/color-calibration/photometric-cc-before.webp` and `-after.webp`, the 840 x 472 pixels at 60, 120 | 2026-12-29 | `3522f1c856809cac13f373a04b2734c4c9e6cc0e89b0075de745d5b247102a54` |
+| `assets/images/home/stretch.webp` | The Carina Nebula as stacked, and stretched | `assets/images/processes/stretching/histogram-transformation-before.webp` and `-after.webp`, the 860 x 484 pixels at 60, 110 | 2026-12-29 | `389fa4e36c33b5227c8696d8dc67fb154a0b6cebf5393c2766decd95d0d2cb00` |
+| `assets/images/home/detail.webp` | A part of the Carina Nebula before and after more local contrast | `assets/images/processes/sharpening/local-contrast-enhancement-before.webp` and `-after.webp`, the 640 x 360 pixels at 0, 100 | 2026-12-29 | `f0182ba60d42de57cb98a5092090aea2b747f1b721dd09313b9035604c63315a` |
+| `assets/images/home/stars.webp` | A part of the Carina Nebula with its stars, and without them | `assets/images/processes/star-operations/starnet-before.webp` and `-after.webp`, the 640 x 360 pixels at 0, 60 | 2026-12-29 | `81c4e7a5e8c122f9764920abd0c19ccc78ca5437e1771e055c660d4e68946f32` |
+| `assets/images/home/channels.webp` | The Eagle Nebula through one filter, and its filters combined | `assets/images/processes/color-composition/nb-color-mapper-before.webp` and `-after.webp`, the 620 x 349 pixels at 110, 190 | 2026-12-29 | `5b80bd14f366a371c56c474ebe97346647520451a5e0f82fd3de89b3d80c33e7` |
+| `assets/images/home/geometry.webp` | The Carina Nebula turned, under the frame that will cut it | `assets/images/processes/geometry/rotate-before.webp`, the 1190 x 669 pixels at 30, 60 | 2026-12-29 | `13f516d3de30162db05a7ce13603f9a4590551da8546cc6343d4adfd5a5d4e1e` |
+| `assets/images/home/finish.webp` | The Carina Nebula with the names of its stars | `assets/images/interface/annotate-image.webp`, the 970 x 560 pixels at 560, 240 | 2026-12-29 | `e59b2c82b6621d764c98a24f342a886a8b5f375c7fc53a77fa09ca24d2924d11` |
+| `assets/images/home/broadband.webp` | M20 as stacked, and finished | The maintainer's photograph M20 before and after it was processed, from the 1200 x 900 copies of the project's website, their middle | 2026-12-29 | `fde663126931b17d9a8ed5bd7d5d63adfaba1e340c8c669edd3c7bd8d4754139` |
+| `assets/images/home/narrowband.webp` | The Eagle Nebula in mapped narrowband colors | `assets/images/processes/color-composition/nb-color-mapper-after.webp`, the 670 x 447 pixels at 90, 150 | 2026-12-29 | `02413d19d6eb994f10b121de086d0965a2e166ef60fdb8743a10d821bee2bb2e` |
+| `assets/images/home/planetary.webp` | Jupiter | `assets/images/workflows/planetary-imaging-result.webp`, the 875 x 730 pixels at 165, 200, on black | 2026-12-29 | `19d0842001ad8b45db09ec7fb0106a59d769c34f0de769ff35d14ce7d812ce40` |
+| `assets/images/home/mosaic.webp` | The Carina Nebula under the outlines of four panels that overlap | `docs/readme/carina-nebula.jpg`, the 1050 x 700 pixels at 300, 0; the outlines are drawn | 2026-12-29 | `d8abc296b8be787b6886ba425fb68e19b02fc13b2a76564ba1a91253a18b1c10` |
 
 ## Captured windows
 

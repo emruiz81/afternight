@@ -132,8 +132,8 @@ class SchemaTests(unittest.TestCase):
 
     def test_a_missing_required_key_is_named(self):
         self.assertIn('a process page needs `menu`', self.messages(kind='process'))
-        self.assertEqual(self.messages(kind='home'), ['a home page needs `starts`', 'a home page needs `wants`',
-                                                      'a home page needs `more`'])
+        self.assertEqual(self.messages(kind='home'), ['a home page needs `%s`' % key for key in (
+            'lead', 'sky', 'starts', 'tasks', 'projects', 'window', 'more')])
         self.assertEqual(self.messages(kind='tutorial'), [])
         self.assertEqual(self.messages(kind='reference'), [])
 
@@ -178,26 +178,48 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(model.menu_paths({'menu': ['A > B', 'C']}), ['A > B', 'C'])
         self.assertEqual(model.menu_paths({}), [])
 
-    HOME = {'kind': 'home', 'starts': [{'title': 'Install', 'text': 'Set it up.', 'page': 'start/install.md'}],
-            'wants': [{'want': 'Remove the stars', 'pages': ['processes/starnet.md']}],
-            'more': ['reference/glossary.md']}
+    HOME = {'kind': 'home', 'lead': 'From frames to a picture.', 'sky': {'picture': 'assets/sky.webp', 'text': 'M20'},
+            'starts': [{'title': 'Install', 'text': 'Set it up.', 'icon': 'download', 'page': 'start/install.md'}],
+            'tasks': [{'title': 'Stars', 'picture': 'assets/stars.webp', 'alt': 'With and without.',
+                       'wants': [{'want': 'Remove the stars', 'page': 'processes/starnet.md'}]}],
+            'projects': [{'title': 'Mosaic', 'text': 'Panels.', 'picture': 'assets/mosaic.webp', 'alt': 'Panels.',
+                          'page': 'workflows/mosaic.md'}],
+            'window': {'title': 'The window', 'text': 'One.', 'picture': 'assets/window.png', 'alt': 'The window.',
+                       'wants': [{'want': 'Zoom', 'page': 'interface/view.md'}]},
+            'more': [{'title': 'Words', 'text': 'Each one.', 'icon': 'book', 'page': 'reference/glossary.md'}]}
 
     def test_the_home_page_links_pages_and_their_headings_by_their_source_path(self):
-        self.assertEqual(self.problems(**dict(
-            self.HOME, starts=[{'title': 'Install', 'text': 'Set it up.', 'page': 'start/install.md#linux'}],
-            wants=[{'want': 'Mask a star', 'pages': ['a.md', 'b.md#steps', {'label': 'Paint', 'page': 'b.md'}]}],
-            more=[{'label': 'Shortcuts', 'page': 'reference/keys.md'}, 'reference/glossary.md'])), [])
+        self.assertEqual(self.problems(**self.HOME), [])
+        task = dict(self.HOME['tasks'][0], wants=[{'want': 'Paint', 'label': 'A brush', 'page': 'b.md#steps'}])
+        start = dict(self.HOME['starts'][0], page='start/install.md#linux')
+        self.assertEqual(self.problems(**dict(self.HOME, tasks=[task], starts=[start])), [])
 
-    def test_a_list_of_the_home_page_is_stated_whole(self):
-        start = self.HOME['starts'][0]
-        for key, value in (('starts', []), ('starts', start), ('starts', [{'title': 'Install', 'page': 'a.md'}]),
-                           ('starts', [dict(start, icon='x')]), ('starts', [dict(start, page='start/x.html')]),
-                           ('starts', [dict(start, page='/start/x.md')]), ('starts', [dict(start, page='a.md#')]),
-                           ('wants', []), ('wants', [{'want': 'Read'}]), ('wants', [{'want': 'Read', 'pages': []}]),
-                           ('wants', [{'want': '', 'pages': ['a.md']}]), ('wants', [{'want': 'Read', 'pages': ['A']}]),
-                           ('more', []), ('more', 'a.md'), ('more', ['Glossary']), ('more', [{'label': 'Keys'}])):
+    def test_a_part_of_the_home_page_is_stated_whole(self):
+        start, task, project = (self.HOME[key][0] for key in ('starts', 'tasks', 'projects'))
+        sky, window = self.HOME['sky'], self.HOME['window']
+
+        def without(entry, key):
+            return {name: value for name, value in entry.items() if name != key}
+
+        for key, value in (('lead', ''), ('sky', 'assets/sky.webp'), ('sky', without(sky, 'text')),
+                           ('sky', dict(sky, picture='/assets/sky.webp')), ('sky', dict(sky, picture='../sky.webp')),
+                           ('sky', dict(sky, picture='assets/sky.svg')), ('starts', []), ('starts', start),
+                           ('starts', [without(start, 'text')]), ('starts', [dict(start, icon='rocket')]),
+                           ('starts', [dict(start, page='start/x.html')]), ('starts', [dict(start, page='/start/x.md')]),
+                           ('starts', [dict(start, page='a.md#')]), ('tasks', []), ('tasks', [without(task, 'alt')]),
+                           ('tasks', [dict(task, wants=[])]), ('tasks', [dict(task, wants=[{'want': 'Read'}])]),
+                           ('tasks', [dict(task, wants=[{'want': '', 'page': 'a.md'}])]),
+                           ('projects', [without(project, 'picture')]), ('window', [window]),
+                           ('window', without(window, 'wants')), ('more', []), ('more', ['reference/glossary.md'])):
             with self.subTest(key=key, value=value):
                 self.assertEqual([found for found, _ in self.problems(**dict(self.HOME, **{key: value}))], [key])
+
+    def test_the_pictures_of_the_home_page_are_listed_under_their_keys(self):
+        self.assertEqual(model.home_pictures(self.HOME), [
+            ('sky', 'assets/sky.webp'), ('tasks', 'assets/stars.webp'), ('projects', 'assets/mosaic.webp'),
+            ('window', 'assets/window.png')])
+        self.assertEqual(model.home_pictures({'kind': 'reference'}), [])
+        self.assertEqual(model.home_pictures({'sky': 'x.webp', 'tasks': [3, {'picture': 7}]}), [])
 
     def test_a_pages_search_words_are_distinct_phrases(self):
         self.assertEqual(self.problems(kind='reference', search=['remove stars', 'starless']), [])

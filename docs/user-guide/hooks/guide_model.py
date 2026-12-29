@@ -52,14 +52,18 @@ KEY_KINDS = {
     'derived': _PROCESS,
     'controls_ignore': _PROCESS,
     'search': _ALL - {'home'},
+    'lead': frozenset({'home'}),
+    'sky': frozenset({'home'}),
     'starts': frozenset({'home'}),
-    'wants': frozenset({'home'}),
+    'tasks': frozenset({'home'}),
+    'projects': frozenset({'home'}),
+    'window': frozenset({'home'}),
     'more': frozenset({'home'}),
 }
 
 # The keys a page of each kind must state.
 REQUIRED_KEYS = {
-    'home': ('kind', 'starts', 'wants', 'more'),
+    'home': ('kind', 'lead', 'sky', 'starts', 'tasks', 'projects', 'window', 'more'),
     'catalog': ('kind', 'summary'),
     'process': ('kind', 'menu'),
     'interface': ('kind',),
@@ -154,22 +158,39 @@ def _is_place(value):
     return _is_page_path(page) and bool(anchor) == bool(mark)
 
 
-def _is_record(keys):
-    """A test for a mapping that states exactly `keys`, each as text, its `page` a page or a heading of one."""
+def _is_picture(value):
+    """A picture of the docs folder, by its path in it: `assets/images/home/stars.webp`."""
+    return (_is_text(value) and value.lower().endswith(PICTURE_ENDINGS) and '\\' not in value
+            and not value.startswith('/') and '..' not in value.split('/'))
+
+
+def _is_record(keys, optional=()):
+    """A test for a mapping that states `keys`, and of the others only `optional`: each as text, but for a page, a
+    picture, an icon and a list of what a reader wants."""
     def test(value):
-        return (isinstance(value, dict) and set(value) == set(keys) and all(_is_text(item) for item in value.values())
-                and ('page' not in value or _is_place(value['page'])))
+        return (isinstance(value, dict) and set(keys) <= set(value) <= set(keys) | set(optional)
+                and all(_RECORD_TESTS.get(key, _is_text)(item) for key, item in value.items()))
     return test
 
 
-def _is_target(value):
-    """A page the home page links: its path, or {label, page} for a link that does not say the page's name."""
-    return _is_place(value) or _is_record(('label', 'page'))(value)
+def _is_wants(value):
+    """What a reader wants, each with the page that does it, and `label` for a link that does not say its name."""
+    return isinstance(value, list) and bool(value) and all(map(_is_record(('want', 'page'), ('label',)), value))
 
 
-def _is_want(value):
-    return (isinstance(value, dict) and set(value) == {'want', 'pages'} and _is_text(value['want'])
-            and isinstance(value['pages'], list) and bool(value['pages']) and all(map(_is_target, value['pages'])))
+# The icons the home page's template draws, by the names its front matter gives them.
+HOME_ICONS = ('download', 'layers', 'spark', 'grid', 'help', 'keys', 'book')
+PICTURE_ENDINGS = ('.webp', '.png', '.jpg', '.jpeg')
+_RECORD_TESTS = {'page': _is_place, 'picture': _is_picture, 'icon': lambda value: value in HOME_ICONS,
+                 'wants': _is_wants}
+
+
+def home_pictures(meta):
+    """(key, path) for every picture the front matter of the home page shows, under the key that states it."""
+    entries = [(key, entry) for key in ('sky', 'tasks', 'projects', 'window')
+               for entry in (meta.get(key) if isinstance(meta.get(key), list) else [meta.get(key)])]
+    return [(key, entry['picture']) for key, entry in entries
+            if isinstance(entry, dict) and _is_picture(entry.get('picture'))]
 
 
 def validate_meta(meta):
@@ -215,12 +236,18 @@ def validate_meta(meta):
     check('search', lambda value: (is_list_of(_is_text, allow_empty=False)(value)
                                    and len({text.lower() for text in value}) == len(value)),
           'a list of distinct phrases a reader may type for the page')
-    check('starts', is_list_of(_is_record(('title', 'text', 'page')), allow_empty=False),
-          'a list of {title, text, page}')
-    check('wants', is_list_of(_is_want, allow_empty=False),
-          'a list of {want, pages}, each of the pages its path under the docs folder or {label, page}')
-    check('more', is_list_of(_is_target, allow_empty=False),
-          'a list of pages, each its path under the docs folder or {label, page}')
+    check('lead', _is_text, 'one sentence of text')
+    check('sky', _is_record(('picture', 'text')), 'a mapping of `picture` and `text`, the words under it')
+    for key in ('starts', 'more'):
+        check(key, is_list_of(_is_record(('title', 'text', 'icon', 'page')), allow_empty=False),
+              'a list of {title, text, icon, page}, the icon one of ' + ', '.join(HOME_ICONS))
+    check('tasks', is_list_of(_is_record(('title', 'picture', 'alt', 'wants')), allow_empty=False),
+          'a list of {title, picture, alt, wants}, the wants a list of {want, page} and `label` where the link says '
+          'another name')
+    check('projects', is_list_of(_is_record(('title', 'text', 'picture', 'alt', 'page')), allow_empty=False),
+          'a list of {title, text, picture, alt, page}')
+    check('window', _is_record(('title', 'text', 'picture', 'alt', 'wants')),
+          'a mapping of `title`, `text`, `picture`, `alt` and `wants`')
     return problems
 
 

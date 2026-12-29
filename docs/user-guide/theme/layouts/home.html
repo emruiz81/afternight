@@ -1,31 +1,75 @@
-{#- The home page, drawn from its front matter: the search box, where to start, what a reader wants to do with the pages
-    that do it, and the rest. The page's own body is not drawn. The menu exists only as the drawer of a narrow
-    window. -#}
+{#- The home page, drawn from its front matter: the sky with the search box on it, where to start, what a reader wants to
+    do as cards with a picture, the walkthroughs, the main window and the rest. The page's own body is not drawn. The
+    menu exists only as the drawer of a narrow window. -#}
 {% extends "base.html" %}
+{% macro icon(name) -%}
+<svg viewBox="0 0 24 24" aria-hidden="true">
+  {%- if name == 'download' %}<path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/>
+  {%- elif name == 'layers' %}<path d="m12 3 9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/>
+  {%- elif name == 'spark' %}<path d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>
+  {%- elif name == 'grid' %}<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>
+  {%- elif name == 'help' %}<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8M12 16.5v.5"/>
+  {%- elif name == 'keys' %}<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>
+  {%- elif name == 'book' %}<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>
+  {%- endif %}</svg>
+{%- endmacro %}
+{% macro wants(entries) %}
+<ul class="wants">
+  {%- for entry in entries %}
+  <li><a href="{{ entry.url|url }}"><b>{{ entry.want|e }}</b> <span>{{ entry.label|e }}</span></a></li>
+  {%- endfor %}
+</ul>
+{% endmacro %}
 {% block layout %}
 {%- set home = gp.home %}
 <div class="drawer-host">
   {% include "partials/menu.html" %}
 </div>
-<main id="content" class="wrap home" tabindex="-1">
-  <h1{% if gp.h1_id %} id="{{ gp.h1_id }}"{% endif %}>{{ gp.title_html }}</h1>
-  {% with hint = 'What do you want to do? Try "remove stars" or "save as JPEG"' %}{% include "partials/search.html" %}{% endwith %}
-  <ul class="starts">
-    {%- for start in home.starts %}
-    <li><a href="{{ start.url|url }}"><b>{{ start.title|e }}</b> <span>{{ start.text|e }}</span></a></li>
-    {%- endfor %}
-  </ul>
-  <h2>I want to...</h2>
-  <ul class="wants">
-    {%- for entry in home.wants %}
-    <li>{{ entry.want|e }} <span aria-hidden="true">-</span> {% for link in entry.links %}{% if not loop.first %}, {% endif %}<a href="{{ link.url|url }}">{{ link.label|e }}</a>{% endfor %}</li>
-    {%- endfor %}
-  </ul>
-  <h2>Everything else</h2>
-  <ul class="more">
-    {%- for link in home.more %}
-    <li><a href="{{ link.url|url }}">{{ link.label|e }}</a></li>
-    {%- endfor %}
-  </ul>
+<main id="content" class="home" tabindex="-1">
+  <section class="hero">
+    <div class="hero-sky"><img src="{{ home.sky.picture|url }}" alt="" width="{{ home.sky.width }}" height="{{ home.sky.height }}" fetchpriority="high"></div>
+    <div class="wrap hero-row">
+      <h1{% if gp.h1_id %} id="{{ gp.h1_id }}"{% endif %}>{{ gp.title_html }}</h1>
+      <p class="lead">{{ home.lead|e }}</p>
+      {% with hint = 'Search the guide. Try "remove stars"' %}{% include "partials/search.html" %}{% endwith %}
+      <p class="credit">{{ home.sky.text|e }}</p>
+    </div>
+  </section>
+  <div class="wrap">
+    <ul class="starts">
+      {%- for start in home.starts %}
+      <li><a href="{{ start.url|url }}"><i>{{ icon(start.icon) }}</i><b>{{ start.title|e }}</b> <span>{{ start.text|e }}</span></a></li>
+      {%- endfor %}
+    </ul>
+    <h2>What do you want to do?</h2>
+    <div class="cards">
+      {%- for task in home.tasks %}
+      <section class="card">
+        <img src="{{ task.picture|url }}" alt="{{ task.alt|e }}" width="{{ task.width }}" height="{{ task.height }}" loading="lazy">
+        <h3>{{ task.title|e }}</h3>
+        {{ wants(task.wants) }}
+      </section>
+      {%- endfor %}
+    </div>
+    <h2>Follow a whole project</h2>
+    <ul class="projects">
+      {%- for project in home.projects %}
+      <li><a href="{{ project.url|url }}"><img src="{{ project.picture|url }}" alt="{{ project.alt|e }}" width="{{ project.width }}" height="{{ project.height }}" loading="lazy"><b>{{ project.title|e }}</b> <span>{{ project.text|e }}</span></a></li>
+      {%- endfor %}
+    </ul>
+    <section class="window">
+      <div>
+        <h2>{{ home.window.title|e }}</h2>
+        <p>{{ home.window.text|e }}</p>
+        {{ wants(home.window.wants) }}
+      </div>
+      <img src="{{ home.window.picture|url }}" alt="{{ home.window.alt|e }}" width="{{ home.window.width }}" height="{{ home.window.height }}" loading="lazy">
+    </section>
+    <ul class="starts rest">
+      {%- for entry in home.more %}
+      <li><a href="{{ entry.url|url }}"><i>{{ icon(entry.icon) }}</i><b>{{ entry.title|e }}</b> <span>{{ entry.text|e }}</span></a></li>
+      {%- endfor %}
+    </ul>
+  </div>
 </main>
 {% endblock %}

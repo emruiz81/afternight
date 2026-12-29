@@ -23,9 +23,9 @@ Rules, each reported with its id:
       is built (View > Command Palette..., File > New Project..., Window > New Workspace): every `menu` path a page
       states is a menu or an action of either, and every registered action, and every other action of the Process
       menu, sits on a page's `menu`, as the path itself or under a submenu the page names.
-  R5  Every image a page shows exists, spelled with the file's own case: its Markdown and HTML images and the images of
-      its `figure` blocks. An image under assets/images that no page, README.md or the site's logo and favicon uses is
-      a warning.
+  R5  Every image a page shows exists, spelled with the file's own case: its Markdown and HTML images, the images of
+      its `figure` blocks and the pictures of the home page's front matter. An image under assets/images that no page,
+      README.md or the site's logo and favicon uses is a warning.
   R6  Credits. A process page that states `derived: true` says whose work its result is computed with, in a line that
       opens with `Credits:`.
 
@@ -655,16 +655,16 @@ def _meta_prose(meta):
     """(key, text) for every sentence a page's front matter puts on the page."""
     def texts(value):
         if isinstance(value, str):
-            if '.md' not in value:     # a page the home page links, by its path
-                yield value
+            yield value
         elif isinstance(value, list):
             for item in value:
                 yield from texts(item)
         elif isinstance(value, dict):
-            for item in value.values():
-                yield from texts(item)
+            for name, item in value.items():
+                if name not in ('page', 'picture', 'icon'):     # what the home page links and draws, not what it says
+                    yield from texts(item)
 
-    for key in ('summary', 'external', 'glance', 'starts', 'wants', 'more'):
+    for key in ('summary', 'external', 'glance', 'lead', 'sky', 'starts', 'tasks', 'projects', 'window', 'more'):
         for text in texts(meta.get(key)):
             yield key, text
 
@@ -1110,7 +1110,8 @@ class _GuideCheck:
                                 'action of the application' % menu)
         # R5: its images exist.
         referenced = set()
-        for line, url in model.image_references(front.body, front.body_line):
+        pictures = [(front.key_lines.get(key, 1), picture) for key, picture in model.home_pictures(front.meta or {})]
+        for line, url in pictures + model.image_references(front.body, front.body_line):
             resolved = self.check_image(path, relative, line, url)
             if resolved:
                 referenced.add(resolved)

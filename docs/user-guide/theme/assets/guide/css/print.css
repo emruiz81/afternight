@@ -20,8 +20,12 @@
 }
 
 body { font-size: 11pt; background: #FFFFFF; color: #000000; }
-.site-header, .site-menu, .on-page, .search, .site-footer, .skip-link, .copy-btn, .headerlink, .drawer-backdrop { display: none !important; }
+.site-header, .site-menu, .on-page, .search, .site-footer, .skip-link, .copy-btn, .headerlink, .drawer-backdrop, .hero-sky, .hero .credit { display: none !important; }
 .layout { display: block !important; padding: 0 !important; }
+.hero { background: none; color: #000000; }
+.hero h1, .hero .lead { color: #000000; }
+.hero-row { padding: 0; }
+.hero + .wrap > .starts:first-child { margin-top: 0; }
 .wrap { max-width: none; padding: 0; }
 .prose a { color: #000000; }
 .prose a[href^="http"]::after { content: " (" attr(href) ")"; font-size: .85em; overflow-wrap: anywhere; }

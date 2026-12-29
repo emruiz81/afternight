@@ -124,23 +124,118 @@
 
 /* --- The home page -------------------------------------------------------------------------------------------- */
 
-.home { max-width: 920px; padding-top: 40px; padding-bottom: 80px; }
+.home { padding-bottom: 72px; }
 .home:focus { outline: none; }
-.home h1 { font-size: clamp(28px, 4vw, 38px); font-weight: 700; }
-.home h2 { margin: 40px 0 10px; font-size: 22px; }
-.home .search { margin: 20px 0 16px; }
-.home .search input { height: 54px; border-radius: var(--radius); font-size: 17px; }
 .home ul { list-style: none; margin: 0; padding: 0; }
-.starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.starts a { display: block; height: 100%; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: var(--radius); color: var(--text); }
-.starts a:hover { border-color: var(--accent); color: var(--text); }
-.starts b { display: block; font-weight: 600; }
+.home h2 { margin: 64px 0 20px; font-size: clamp(22px, 2.4vw, 28px); font-weight: 700; }
+
+/* The sky is dark in both themes, and so is what stands on it. */
+.hero {
+    --text: #F4F4F5;
+    --text-2: #D4D4D8;
+    --text-3: #A1A1AA;
+    --border-strong: rgba(255, 255, 255, .22);
+    --surface: #121826;
+    position: relative;
+    background: #0B0F1A;
+    color: var(--text);
+}
+.hero-sky { position: absolute; inset: 0; overflow: hidden; }
+.hero-sky img {
+    position: absolute;
+    top: 0;
+    left: 31%;
+    width: 87%;
+    max-width: none;
+    height: 100%;
+    object-fit: cover;
+    object-position: 0 54%;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, rgba(0, 0, 0, .55) 16%, #000 36%);
+    mask-image: linear-gradient(to right, transparent 0, rgba(0, 0, 0, .55) 16%, #000 36%);
+}
+.hero-sky::after { content: ""; position: absolute; inset: auto 0 0; height: 38%; background: linear-gradient(to top, #0B0F1A, transparent); }
+.hero-row { position: relative; padding-top: 104px; padding-bottom: 152px; }
+.hero h1 { max-width: 12em; font-size: clamp(34px, 4.6vw, 56px); font-weight: 700; line-height: 1.08; letter-spacing: -.02em; }
+.hero .lead { margin: 16px 0 28px; max-width: 30em; font-size: clamp(17px, 1.5vw, 20px); color: var(--text-2); }
+/* Its results open over the cards below, and the cards stand on the sky. */
+.hero .search { z-index: 4; max-width: 600px; }
+.hero .search input { height: 60px; padding-left: 48px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 88%, transparent); font-size: 17px; box-shadow: 0 18px 50px -18px rgba(0, 0, 0, .9); }
+.hero .search input:focus { background: var(--surface); }
+.hero .search-icon { left: 18px; width: 18px; height: 18px; }
+.hero .credit { position: absolute; right: 24px; bottom: 72px; margin: 0; font-size: 12.5px; color: var(--text-2); text-shadow: 0 1px 4px #000; }
+
+.starts { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.hero + .wrap > .starts:first-child { z-index: 3; margin-top: -56px; }
+.starts a {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 0 14px;
+    height: 100%;
+    padding: 18px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--card);
+    box-shadow: var(--shadow);
+    color: var(--text);
+}
+.starts i { grid-row: 1 / 3; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.home i svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.starts b { align-self: end; font: 600 17px/1.3 var(--font-display); }
 .starts span { font-size: 14.5px; color: var(--text-2); }
-.wants { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; }
-.wants li { padding: 8px 0; border-bottom: 1px solid var(--border); }
-.wants span { color: var(--text-3); }
-.wants a { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-.more { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.card { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card); box-shadow: var(--shadow); }
+.card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #0B0F1A; }
+.card h3 { padding: 16px 16px 6px; font-size: 16.5px; font-weight: 600; }
+.card .wants { padding: 0 8px 10px; }
+.wants a { display: block; padding: 6px 8px; border-radius: 8px; line-height: 1.35; }
+.wants b { display: block; font-weight: 500; font-size: 15px; }
+.wants span { font-size: 13px; color: var(--text-3); }
+.wants a:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.card .wants span { color: var(--text-2); }
+
+.projects { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.projects a { position: relative; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; min-height: 230px; overflow: hidden; padding: 18px; border-radius: var(--radius-lg); background: #0B0F1A; box-shadow: var(--shadow); color: #F4F4F5; }
+.projects img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.projects a::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--border-strong); border-radius: inherit; background: linear-gradient(to top, rgba(5, 8, 15, .94) 8%, rgba(5, 8, 15, .6) 38%, transparent 68%); }
+.projects b, .projects span { position: relative; z-index: 1; }
+.projects b { font: 600 20px/1.3 var(--font-display); }
+.projects span { font-size: 14px; color: #D4D4D8; }
+
+.window { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: 36px; align-items: center; margin: 72px 0 40px; padding: 32px; border: 1px solid var(--border); border-radius: 24px; background: radial-gradient(80% 120% at 100% 0, var(--glow), transparent 60%), var(--bg-2); }
+.window h2 { margin: 0 0 8px; }
+.window p { margin: 0 0 14px; color: var(--text-2); }
+.window .wants { margin: 0 -8px; }
+.window img { display: block; width: 100%; border: 1px solid var(--border-strong); border-radius: 14px; box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .8); }
+.rest { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.rest a { box-shadow: none; }
+
+.starts a, .card, .projects img { transition: transform .2s, border-color .2s; }
+.starts a:hover { border-color: var(--accent); color: var(--text); transform: translateY(-3px); }
+.card:hover { border-color: var(--border-strong); }
+.projects a:hover img { transform: scale(1.05); }
+.projects a:hover { color: #F4F4F5; }
+
+@media (max-width: 1080px) {
+    .cards, .projects, .rest { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .window { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+    .hero-sky img { left: 0; width: 100%; height: 62%; object-position: 22% 50%; -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent); mask-image: linear-gradient(to bottom, #000 45%, transparent); }
+    .hero-sky::after { height: 78%; }
+    .hero-row { padding-top: 168px; padding-bottom: 84px; }
+    .hero .credit { display: none; }
+    .home h2 { margin-top: 48px; }
+    .starts, .cards, .rest { grid-template-columns: minmax(0, 1fr); }
+    .starts { gap: 10px; }
+    .starts a { padding: 12px 14px; }
+    .card img { aspect-ratio: 5 / 2; }
+    .projects { gap: 10px; }
+    .projects a { min-height: 170px; padding: 12px; }
+    .projects b { font-size: 17px; }
+    .projects span { font-size: 13px; line-height: 1.35; }
+    .window { padding: 20px; border-radius: var(--radius-lg); }
+}
 
 /* --- Code: the highlighter's colors on the code block's dark ground, the same in both themes -------------------- */
 
@@ -157,5 +252,5 @@
 /* --- Narrower windows ----------------------------------------------------------------------------------------- */
 
 @media (max-width: 820px) {
-    .an-pair .pair, .starts, .wants, .catalog dl > div { grid-template-columns: minmax(0, 1fr); }
+    .an-pair .pair, .catalog dl > div { grid-template-columns: minmax(0, 1fr); }
 }
