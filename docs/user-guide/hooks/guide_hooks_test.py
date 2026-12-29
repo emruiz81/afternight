@@ -62,10 +62,35 @@ nav:
 """
 
 PAGES = {
-    'index.md': ('---\nkind: home\nstarts:\n  - {title: Read the terms, text: Every word., page: '
-                 'reference/glossary.md}\nwants:\n  - {want: Stretch an image, pages: [processes/ht.md, {label: '
-                 'What linear is, page: reference/glossary.md#linear}]}\nmore: [processes/index.md]\n---\n'
-                 '# The guide\n\nWelcome.\n'),
+    'index.md': '''---
+kind: home
+lead: From frames to a picture.
+sky: {picture: logo.png, text: A nebula}
+starts:
+  - {title: Read the terms, text: Every word., icon: book, page: reference/glossary.md}
+tasks:
+  - title: Stretch
+    picture: logo.png
+    alt: Before and after.
+    wants:
+      - {want: Stretch an image, page: processes/ht.md}
+      - {want: Know what it is, label: What linear is, page: "reference/glossary.md#linear"}
+projects:
+  - {title: Mosaic, text: Several panels., picture: logo.png, alt: Four panels., page: reference/glossary.md}
+window:
+  title: Find your way
+  text: One window.
+  picture: logo.png
+  alt: The window.
+  wants:
+    - {want: See them all, page: processes/index.md}
+more:
+  - {title: All processes, text: By menu., icon: grid, page: processes/index.md}
+---
+# The guide
+
+Welcome.
+''',
     'processes/index.md': '---\nkind: catalog\nsummary: Every process.\n---\n# Processes\n\nAll of them.\n',
     'processes/ht.md': ('---\nkind: process\nmenu: Process > Intensity Transformations > Histogram '
                         'Transformation\nsearch: [brighten]\n---\n# Histogram Transformation\n\nStretches the '
@@ -328,11 +353,18 @@ class DataDrawnTests(FixtureCase):
         html = self.site('index.html')
         self.assertNotIn('Welcome.', html)
         self.assertIn('<h1 id="the-guide">The guide</h1>', html)
-        self.assertIn('<li><a href="reference/glossary.html"><b>Read the terms</b> <span>Every word.</span></a></li>',
-                      html)
-        self.assertIn('Stretch an image <span aria-hidden="true">-</span> <a href="processes/ht.html">Histogram '
-                      'Transformation</a>, <a href="reference/glossary.html#linear">What linear is</a></li>', html)
-        self.assertIn('<li><a href="processes/index.html">Overview</a></li>', html)
+        self.assertIn('<p class="lead">From frames to a picture.</p>', html)
+        self.assertRegex(html, r'<li><a href="reference/glossary\.html"><i><svg.*?</svg></i><b>Read the terms</b> '
+                               r'<span>Every word\.</span></a></li>')
+        self.assertIn('<li><a href="processes/ht.html"><b>Stretch an image</b> <span>Histogram Transformation</span>'
+                      '</a></li>', html)
+        self.assertIn('<li><a href="reference/glossary.html#linear"><b>Know what it is</b> <span>What linear is</span>'
+                      '</a></li>', html)
+        self.assertIn('<img src="logo.png" alt="Before and after." width="128" height="128" loading="lazy">', html)
+        self.assertIn('alt="Four panels." width="128" height="128" loading="lazy"><b>Mosaic</b>', html)
+        self.assertIn('<b>See them all</b> <span>Overview</span>', html)
+        self.assertIn('<b>All processes</b> <span>By menu.</span>', html)
+        self.assertEqual(html.count('<svg viewBox="0 0 24 24" aria-hidden="true"></svg>'), 0)
         self.assertEqual(html.count('id="guide-search"'), 1)
 
     def test_the_header_of_every_page_leads_to_the_downloads_and_searches_the_guide(self):
@@ -388,8 +420,9 @@ class ComponentSiteTests(unittest.TestCase):
         self.assertEqual(catalog.count('<dt><a href='), 4)
         home = self.site('index.html')
         self.assertIn('Finish your pictures</h1>', home)
-        self.assertIn('<a href="start/first-stack.html#add-the-frames">Its step in First Stack</a>', home)
-        self.assertIn('<a href="processes/index.html">Every process</a>', home)
+        self.assertIn('<a href="start/first-stack.html#add-the-frames"><b>Add frames</b> <span>Its step in First Stack'
+                      '</span></a>', home)
+        self.assertIn('<b>Every process</b> <span>By its group</span>', home)
         self.assertNotIn('this body is not shown', home)
 
     def test_every_other_kind_and_plain_markdown(self):
@@ -470,13 +503,17 @@ class WarningTests(FixtureCase):
         self.assertIn('<div class="fence-error" role="alert">', self.site('processes/ht.html'))
 
     def test_a_home_page_that_names_no_page_or_no_heading_fails(self):
-        self.page('index.md', '---\nkind: home\nstarts:\n  - {title: Gone, text: Gone., page: gone.md}\nwants:\n  - '
-                  '{want: Read, pages: [reference/missing.md, reference/glossary.md#nonlinear]}\nmore: [other.md]\n---\n'
-                  '# The guide\n')
+        self.page('index.md', PAGES['index.md'].replace('icon: book, page: reference/glossary.md', 'icon: book, page: gone.md')
+                  .replace('page: processes/ht.md', 'page: reference/missing.md').replace('#linear', '#nonlinear')
+                  .replace('icon: grid, page: processes/index.md', 'icon: grid, page: other.md'))
         self.assertBuildWarns('index.md: `starts` names gone.md, which is no page of the nav',
-                              'index.md: `wants` names reference/missing.md, which is no page of the nav',
-                              'index.md: `wants` names reference/glossary.md#nonlinear, and the page has no such heading',
+                              'index.md: `tasks` names reference/missing.md, which is no page of the nav',
+                              'index.md: `tasks` names reference/glossary.md#nonlinear, and the page has no such heading',
                               'index.md: `more` names other.md, which is no page of the nav')
+
+    def test_a_home_page_that_shows_no_picture_of_the_guide_fails(self):
+        self.page('index.md', PAGES['index.md'].replace('sky: {picture: logo.png', 'sky: {picture: gone.webp'))
+        self.assertBuildWarns('index.md: `sky` shows gone.webp, which is no picture of the docs folder')
 
     def test_a_download_page_the_guide_does_not_have_fails(self):
         path = self.root / 'mkdocs.yml'

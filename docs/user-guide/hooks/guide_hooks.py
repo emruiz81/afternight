@@ -180,41 +180,43 @@ def _processes(pages):
 
 
 def _home(page, pages):
-    """What the home page draws from its front matter, its pages resolved against the nav: `starts` as {'title',
-    'text', 'url'}, `wants` as {'want', 'links'} and `more` as links, a link {'label', 'url'}. A page or a heading
-    the guide does not have is a warning."""
-    meta = page.meta or {}
+    """What the home page draws: its front matter, each entry that names a page with the page's address as `url` and
+    its nav label as `label`, and each that shows a picture with the picture's size as `width` and `height`. A page, a
+    heading or a picture the guide does not have is a warning."""
     where = page.file.src_uri
     by_source = {other.file.src_uri: other for other in pages}
 
-    def link(target, what):
-        label, target = (target.get('label'), target.get('page')) if isinstance(target, dict) else (None, target)
-        source, _, anchor = target.partition('#') if isinstance(target, str) else ('', '', '')
+    def link(target, key):
+        source, _, anchor = target.partition('#')
         found = by_source.get(source)
         if found is None:
-            log.warning('%s: `%s` names %s, which is no page of the nav', where, what, target)
-            return None
+            log.warning('%s: `%s` names %s, which is no page of the nav', where, key, target)
+            return {}
         if anchor and anchor not in (getattr(found, 'present_anchor_ids', None) or ()):
-            log.warning('%s: `%s` names %s, and the page has no such heading', where, what, target)
-        return {'label': label or found.title, 'url': found.url + ('#' + anchor if anchor else '')}
+            log.warning('%s: `%s` names %s, and the page has no such heading', where, key, target)
+        return {'label': found.title, 'url': found.url + ('#' + anchor if anchor else '')}
 
-    def listed(key):
-        return meta[key] if isinstance(meta.get(key), list) else []
+    def picture(path, key):
+        file = os.path.join(page.file.src_dir or '', path)
+        size = guide_model.image_size(file) if os.path.isfile(file) else None
+        if size is None:
+            log.warning('%s: `%s` shows %s, which is no picture of the docs folder', where, key, path)
+            return {}
+        return dict(zip(('width', 'height'), size))
 
-    def links(targets, what):
-        return [found for found in (link(target, what) for target in targets) if found]
+    def drawn(value, key):
+        if isinstance(value, list):
+            return [drawn(item, key) for item in value]
+        if not isinstance(value, dict):
+            return value
+        entry = {name: drawn(item, key) for name, item in value.items()}
+        if isinstance(value.get('page'), str):
+            entry = {**link(value['page'], key), **entry}
+        if isinstance(value.get('picture'), str):
+            entry.update(picture(value['picture'], key))
+        return entry
 
-    starts = []
-    for entry in listed('starts'):
-        found = link(entry.get('page'), 'starts') if isinstance(entry, dict) else None
-        if found:
-            starts.append({'title': entry.get('title'), 'text': entry.get('text'), 'url': found['url']})
-    return {
-        'starts': starts,
-        'wants': [{'want': entry.get('want'), 'links': links(entry.get('pages') or [], 'wants')}
-                  for entry in listed('wants') if isinstance(entry, dict)],
-        'more': links(listed('more'), 'more'),
-    }
+    return {key: drawn(value, key) for key, value in (page.meta or {}).items()}
 
 
 def _validate(page):

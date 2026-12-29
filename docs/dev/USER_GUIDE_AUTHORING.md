@@ -110,7 +110,7 @@ derived: true
 | `derived` | Process | `true` when the process's result is computed, in whole or in part, by another project's code or a bundled upstream library, or by an external tool or service, or needs licensed data. The page credits that work ([Naming other programs](#naming-other-programs)). |
 | `preview`, `sequences`, `masks`, `external`, `glance` | Process | What the website's list of processes says of it, which the page does not show: the preview (`real-time`, `static` or `none`), whether sequences are processed, what a mask does (`post-blend`, `modulates` or `none`), what the process needs from outside (`none` or a short phrase), and under `glance` the `state` of the image it suits. The website reads its sentence from the page's first paragraph, so these keys stay where they are. A process page states them all, and `derived` (rule R12). |
 | `controls_ignore` | Process | The controls of the window the page does not name on purpose, each as `{label, reason}`, with the `object` of the one control meant when the window has several of that label ([The windows' controls](#the-windows-controls)). |
-| `starts`, `wants`, `more` | Home | What the home page is drawn from ([Pages drawn from data](#pages-drawn-from-data)). |
+| `lead`, `sky`, `starts`, `tasks`, `projects`, `window`, `more` | Home | What the home page is drawn from ([Pages drawn from data](#pages-drawn-from-data)). |
 
 - **One source per fact.** An unknown key is an error. A fact that has a source of its own is not repeated in front
   matter: the title is the page's H1 and its nav label, the category is its nav group, related pages are links in its
@@ -232,18 +232,38 @@ It reads the guide's theme and hooks in place.
 - **The catalog** ("All processes") has no body: its page is its front matter and its H1. It lists the processes of each
   nav group beside it, in nav order, each with its nav label and the first sentence of its page. A link to a group is
   its name in lower case with dashes: `processes/index.md#noise-reduction`.
-- **The home page** has no body either. It is the search box and what its front matter lists:
+- **The home page** has no body either. It shows what AfterNight does and is the shortest way to a page: the search box
+  stands on a picture of the sky, and every other part is a picture or an icon with a link. Its front matter lists the
+  parts, in the order the page has them:
 
   ```yaml
+  lead: From the frames of your camera to a finished picture.
+  sky:                           # behind the title and the search box, dark in both themes
+    picture: assets/images/home/sky.webp
+    text: M20, the Trifid Nebula, stacked and finished in AfterNight
   starts:                        # where a new reader starts
-    - {title: Install, text: Windows and Linux, page: getting-started/installation.md}
-  wants:                         # "I want to...", in the reader's words, with the pages that do it
-    - {want: Remove the stars, pages: [processes/star-operations/starnet.md]}
-    - {want: See a dark image, pages: [{label: Autostretch, page: "interface/image-viewer.md#see-a-linear-image"}]}
-  more:                          # the rest
-    - processes/index.md
-    - {label: Walkthroughs, page: workflows/broadband-imaging.md}
+    - {title: Install, text: Windows and Linux, icon: download, page: getting-started/installation.md}
+  tasks:                         # "What do you want to do?": a card for each part of the work, in its order
+    - title: Work on the stars
+      picture: assets/images/home/stars.webp
+      alt: A nebula with its stars, and without them.
+      wants:                     # in the reader's words; the card says the page's nav label under each
+        - {want: Remove the stars, page: processes/star-operations/starnet.md}
+        - {want: Look at it, label: Autostretch, page: "interface/image-viewer.md#see-a-linear-image"}
+  projects:                      # the walkthroughs
+    - title: Mosaic
+      text: Several panels, one large picture
+      picture: assets/images/home/mosaic.webp
+      alt: The Carina Nebula under the outlines of four panels that overlap.
+      page: workflows/mosaic-workflow.md
+  window: {title: Know your way around, text: ..., picture: ..., alt: ..., wants: [...]}
+  more:                          # the rest, as `starts`
+    - {title: Glossary, text: What a word means, icon: book, page: reference/glossary.md}
   ```
+
+  A task's picture shows what the task does: the image before at the left of a slanted line, and after at its right. It
+  is 640 x 360 pixels, a walkthrough's is 720 x 480, and each has its row under "Pictures of Home" in the guide's media
+  provenance. The icons are the ones `layouts/home.html` draws, named in `guide_model.py`.
 
   A page is named by its path under the docs folder, as the nav names it, with the `#heading` it opens at when that is
   not its top. A link says the page's nav label, or its own `label`. A page or a heading the guide does not have fails
