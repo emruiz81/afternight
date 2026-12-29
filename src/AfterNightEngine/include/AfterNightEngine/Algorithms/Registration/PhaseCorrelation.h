@@ -25,6 +25,13 @@
 /// frame's edges masquerade as signal. Both are explicit in the request, and by default the mean is
 /// subtracted and then a Hann window applied.
 ///
+/// **The whitening is a choice.** It gives every frequency the same say, which makes the sharpest peak
+/// where most frequencies hold the subject - a field of stars. A soft, noisy subject, such as a planet in
+/// a video, fills a few low frequencies and leaves the rest to the noise, and then the noise chooses the
+/// peak: a hundred frames of one planet, three pixels apart at most, measured up to a hundred pixels
+/// apart. With `whiten` off each frequency weighs what the two frames hold in it, which is plain
+/// cross-correlation, and the peak is as wide as the subject and stands where the subject does.
+///
 /// **The answer is the translation that maps the target's content back onto the reference's.** A
 /// target whose stars sit three pixels right of the reference's measures `translationX = -3`:
 /// applying the reported translation to the target aligns it with the reference, which is the number
@@ -120,6 +127,14 @@ struct PhaseCorrelationRequest
 
     /// Which window shapes the frames before they are transformed.
     PhaseCorrelationWindow window = PhaseCorrelationWindow::Hann;
+
+    /// Whether every frequency weighs the same, whatever the frames hold in it.
+    ///
+    /// On, the measurement is phase correlation. Off, it is cross-correlation: the right choice for a
+    /// soft or noisy subject, whose fine frequencies hold noise alone. The peak is then refined by the
+    /// parabola through it and its neighbors on each axis, because the centroid of a wide peak's
+    /// neighborhood is the neighborhood's own middle.
+    bool whiten = true;
 };
 
 /// What one phase correlation measured.
@@ -134,10 +149,15 @@ struct PhaseCorrelationResult
     /// The fraction of the correlation surface's energy in the centroid neighbourhood, within
     /// roughly zero and one. Near one when the two frames really are one translation apart; zero
     /// when the whitened cross-spectrum held nothing at all.
+    ///
+    /// Without the whitening, the correlation coefficient of the two frames at the peak: one for two
+    /// frames that are one translation apart, and zero, beside a translation of zero, when either frame
+    /// has no structure.
     double response = 0.0;
 
     /// The correlation surface's largest sample, as the same fraction. The single-bin half of
-    /// `response`, which spreads over neighbouring bins for a sub-pixel shift.
+    /// `response`, which spreads over neighboring bins for a sub-pixel shift. Without the whitening,
+    /// the same number as `response`.
     double peakValue = 0.0;
 
     /// The column of the integer peak in the centred correlation surface, where a peak at the
@@ -167,7 +187,8 @@ struct PhaseCorrelationResult
 /// whose magnitude is zero contributes nothing rather than a division by it - and inverted; and
 /// the peak of the resulting correlation surface, refined by the weighted centroid of its
 /// five-by-five neighbourhood, is reported as the translation, with `response` saying how much of
-/// the surface's energy stood in that neighbourhood.
+/// the surface's energy stood in that neighborhood. A request without the whitening scales the
+/// cross-spectrum by the two frames' energies instead, and refines the peak by a parabola on each axis.
 ///
 /// The two frames are read where they lie, in any of the eight resident representations and any
 /// arrangement whose pixels hold one sample. Every sample participates - a transform has no way to
@@ -184,7 +205,7 @@ struct PhaseCorrelationResult
 /// @param referenceLayout where they sit. Its element size must be that representation's.
 /// @param target where the target image's samples start. Must not be null.
 /// @param targetLayout where they sit. Its extent must be the reference's.
-/// @param request the normalization and window.
+/// @param request the normalization, the window and the whitening.
 /// @return the measured translation and its quality; `ErrorCode::NotInitialized` when `execution`
 ///         holds nothing; `ErrorCode::InvalidArgument` for a null buffer, a representation this
 ///         build does not know, a layout that does not describe it, a multi-channel frame, or an
@@ -207,7 +228,7 @@ computeImagePhaseCorrelation(const ExecutionContext& execution, SampleType sampl
 /// @param execution the operation policy and engine-context lease.
 /// @param reference the checked read-only reference view.
 /// @param target the checked read-only target view, of the reference's extent.
-/// @param request the normalization and window.
+/// @param request the normalization, the window and the whitening.
 /// @return whatever `computeImagePhaseCorrelation` reports.
 template <ResidentSample SampleT>
 [[nodiscard]] Result<PhaseCorrelationResult>

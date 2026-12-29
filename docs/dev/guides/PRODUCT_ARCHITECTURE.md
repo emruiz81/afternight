@@ -1701,7 +1701,12 @@ sixteen-bit codes and dark optimization for a grey light only; `stackStandaloneG
 decoded as it asks, carrying the stack's validity mask into the asset it writes, its weightings the engine's sources of
 each name and, where they mean the same thing, Image Integration's names - None, Weighted FWHM, Noise and Number of
 stars; `core/RegistrationRun.h` is the engine's detector, matcher (`alignStarFields`, `fitRegistrationTransform`, phase
-correlation), chromatic-aberration correction in memory and warp onto `planAlignmentCanvas`. Stacking reads every
+correlation), chromatic-aberration correction in memory and warp onto `planAlignmentCanvas`. The method the interface
+calls Phase Correlation serves frames without stars - a planet, the Moon - which are soft and noisy, so
+`phaseCorrelationTransform` asks the engine for the correlation without its whitening (`PhaseCorrelationRequest::whiten`)
+and without a window: whitened, the noise of the fine frequencies chose the place, and frames of one planet were set
+tens of pixels apart. A frame with nothing in common with the reference is refused. A registration recorded with the
+whitening is made again (`correlationWeights` in the transform's fingerprint). Stacking reads every
 frame under `ValidityRule::ZeroIsNoData`, so the zero border an alignment leaves where a frame does not reach is
 neither combined nor judged by a rejection. The tools call the engine rather than run the integration's stages, which
 carry its project, manifest and artifact tracking, while a tool's run is one directory of outputs. The analyzer's proxies

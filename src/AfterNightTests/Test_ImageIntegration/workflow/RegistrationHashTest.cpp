@@ -165,6 +165,15 @@ TEST(RegistrationHashUtils, TransformHashChangesWhenRegistrationMethodChanges)
     EXPECT_NE(h1, h2);
 }
 
+// AfterNight 2.0.0 let the noise of a soft frame choose its place by phase correlation, so a registration it recorded
+// that way is made again. The value is the fingerprint 2.0.0 took of these settings.
+TEST(RegistrationHashUtils, ARegistrationThatPhaseCorrelationMisplacedIsNotReadAgain)
+{
+    RegistrationSettings settings;
+    settings.registrationMethod = QStringLiteral("phase_correlation");
+    EXPECT_NE(registrationTransformHash(settings).toStdString(), "0d3df2682851290a8ad7858792a4f66f3a0be4d6");
+}
+
 TEST(RegistrationHashUtils, TransformHashChangesWhenCometTrackingSettingsChange)
 {
     RegistrationSettings settings;

@@ -591,6 +591,12 @@ chromaticAberrationFingerprintJson(const RegistrationSettings::ChromaticAberrati
         obj.insert(QStringLiteral("minStarPairs"), s.minStarPairs);
         obj.insert(QStringLiteral("maxStarPairs"), s.maxStarPairs);
     }
+    if (method == QStringLiteral("phase_correlation"))
+    {
+        // How the frequencies weigh: a registration that does not state it was measured with all of them alike, which
+        // let the noise of a soft frame choose its place, and is made again.
+        obj.insert(QStringLiteral("correlationWeights"), QStringLiteral("amplitude"));
+    }
     if (RegistrationSettingsUtils::usesCometTracking(method) && s.cometTracking.has_value())
     {
         obj.insert(QStringLiteral("cometTracking"), cometTrackingHashToJson(*s.cometTracking));

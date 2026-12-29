@@ -332,12 +332,14 @@ matchRegistrationStars(const an::ExecutionContext& execution, RegisteredFrameSet
                        const RegistrationModel& model, std::uint32_t width, std::uint32_t height,
                        const std::function<void(std::size_t done, std::size_t total)>& progress);
 
-/// The translation phase correlation measures from a reference frame to another: each frame's green or only channel.
+/// The translation correlation measures from a reference frame to another: each frame's green or only channel, each
+/// frequency weighing what the two frames hold in it.
 ///
 /// @param execution the caller's admitted execution.
 /// @param reference the reference frame.
 /// @param frame the frame.
-/// @return the transform that maps the frame onto the reference; or what the correlation refused.
+/// @return the transform that maps the frame onto the reference; `ErrorCode::InvalidData` when the two have nothing in
+///         common; or what the correlation refused.
 [[nodiscard]] AFTERNIGHTPROCESSES_API an::Result<an::RegistrationTransform>
 phaseCorrelationTransform(const an::ExecutionContext& execution, const an::Image<float>& reference,
                           const an::Image<float>& frame);

@@ -1414,12 +1414,20 @@ an::Result<an::RegistrationTransform> phaseCorrelationTransform(const an::Execut
     {
         return refusal(an::ErrorCode::IncompatibleArguments, "a frame has no plane to correlate");
     }
-    const an::Result<an::PhaseCorrelationResult> measured =
-        an::computeImagePhaseCorrelation(execution, an::SampleType::Float32, referencePlane->data(),
-                                         referencePlane->layout(), framePlane->data(), framePlane->layout());
+    // The method serves frames without stars: a planet, the Moon, the Sun. They are soft and noisy, so a frequency
+    // weighs what the frames hold in it; weighed alike, the noise of the fine ones chose the place. No window either:
+    // it would pull a planet that moved back toward the middle of the frame.
+    const an::Result<an::PhaseCorrelationResult> measured = an::computeImagePhaseCorrelation(
+        execution, an::SampleType::Float32, referencePlane->data(), referencePlane->layout(), framePlane->data(),
+        framePlane->layout(),
+        an::PhaseCorrelationRequest{.subtractMean = true, .window = an::PhaseCorrelationWindow::None, .whiten = false});
     if (!measured.hasValue())
     {
         return measured.status();
+    }
+    if (!(measured->response > 0.0))
+    {
+        return refusal(an::ErrorCode::InvalidData, "The frame has nothing in common with the reference");
     }
     return an::RegistrationTransform::create(an::RegistrationTransformRequest{
         .linearKind = an::RegistrationTransformKind::Similarity,
