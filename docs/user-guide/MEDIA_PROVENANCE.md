@@ -97,7 +97,7 @@ To update one, cut it again when its source changes: 640 x 360 pixels for a task
 | `assets/images/home/finish.webp` | The Carina Nebula with the names of its stars | `assets/images/interface/annotate-image.webp`, the 970 x 560 pixels at 560, 240 | 2026-12-29 | `e59b2c82b6621d764c98a24f342a886a8b5f375c7fc53a77fa09ca24d2924d11` |
 | `assets/images/home/broadband.webp` | M20 as stacked, and finished | The maintainer's photograph M20 before and after it was processed, from the 1200 x 900 copies of the project's website, their middle | 2026-12-29 | `fde663126931b17d9a8ed5bd7d5d63adfaba1e340c8c669edd3c7bd8d4754139` |
 | `assets/images/home/narrowband.webp` | The Eagle Nebula in mapped narrowband colors | `assets/images/processes/color-composition/nb-color-mapper-after.webp`, the 670 x 447 pixels at 90, 150 | 2026-12-29 | `02413d19d6eb994f10b121de086d0965a2e166ef60fdb8743a10d821bee2bb2e` |
-| `assets/images/home/planetary.webp` | Jupiter | `assets/images/workflows/planetary-imaging-result.webp`, the 875 x 730 pixels at 165, 200, on black | 2026-12-29 | `19d0842001ad8b45db09ec7fb0106a59d769c34f0de769ff35d14ce7d812ce40` |
+| `assets/images/home/planetary.webp` | Jupiter | `assets/images/workflows/planetary-imaging-result.webp`, the 906 x 725 pixels at 148, 221, on black | 2026-12-29 | `c48b94bb83665b7692e7fff26ba91bedda809fe2150dc7c0c54c8ba406658995` |
 | `assets/images/home/mosaic.webp` | The Carina Nebula under the outlines of four panels that overlap | `docs/readme/carina-nebula.jpg`, the 1050 x 700 pixels at 300, 0; the outlines are drawn | 2026-12-29 | `d8abc296b8be787b6886ba425fb68e19b02fc13b2a76564ba1a91253a18b1c10` |
 
 ## Captured windows
@@ -155,7 +155,7 @@ its row with the one the second script prints.
 | `assets/images/workflows/broadband-imaging.webp` | The Image Integration task on its Lights page with the NGC 253 set added, in the Hierarchical display: one group of lights for the object NGC253 and one for Target | ngc253; work | 2026-11-27, AfterNight 8bcf1d6 | `a69256b623b4454993af40988cb3cca2e101a22e99d7be080054de9d03f10209` |
 | `assets/images/workflows/mosaic-workflow.webp` | The Registration Settings dialog of an Image Integration group of lights with the Mosaic canvas chosen and a plate solver set up | ngc253; gaia | 2026-11-24, AfterNight ca1c7ef | `c65b26e0bc9b7309364aa27c5460c7209f77d9bf12df2f5e770b891677e69a95` |
 | `assets/images/workflows/narrowband-imaging-result.webp` | The Eagle Nebula in SHO after the page's steps from the palette on - the palette, SCNR, a curve and the saturation - in the Linear display mode | work | 2026-11-27, AfterNight 8bcf1d6 | `601ac3b91c11af8a7382d44cebe0e4520c39ec79021b3a50d284e5c671b24799` |
-| `assets/images/workflows/planetary-imaging-result.webp` | Jupiter stacked from the guide's video, color-balanced on a square inside the disc and sharpened with Multiscale Linear Transform, in the Linear display mode | work | 2026-11-27, AfterNight 8bcf1d6 | `5555d39d56cce1e8bf6d0286dc00fc99d8f9edae967ad1945f94c3c70734acc3` |
+| `assets/images/workflows/planetary-imaging-result.webp` | Jupiter stacked from the guide's video, color-balanced on a square inside the disc, sharpened with Multiscale Linear Transform and given contrast with Curves Transformation, in the Linear display mode | work | 2026-12-29, AfterNight 1f8a06f | `bc7a6362ffa78137b1e646c6c52fd6e6061c4ac9dec2380db12f209f8730d071` |
 
 ### Stretching
 

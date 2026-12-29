@@ -36,9 +36,9 @@
       "picture": "assets/images/workflows/planetary-imaging-result.webp",
       "page": "workflows/planetary-imaging.md",
       "data": ["work"],
-      "note": "The master jupiter.fit that the page's own steps write into the work folder from the jupiter video, which no recipe here writes: Extract Sequence of frames 11 to 110 and File > Save as... {work}\\jupiter\\jupiter.anseq (-Prepare, then -View with `?`); Image Registration of the frames folder's files by Phase Correlation into {work}\\jupiter\\registered, Register then Align; Image Stacking of the registered frames at its defaults into {work}\\jupiter.fit.",
-      "shows": "Jupiter stacked from the guide's video, color-balanced on a square inside the disc and sharpened with Multiscale Linear Transform, in the Linear display mode",
-      "options": ["-Open", "{work}\\jupiter.fit", "-Prepare", "Process > Color Calibration > Color Calibration|whiteRoiGroupBox@3,4;whiteRoiLeftValue=118;whiteRoiTopValue=120;whiteRoiWidthValue=200;whiteRoiHeightValue=200||Process > Multiscale > Multiscale Linear Transform|biasSpinBox=0.05;deringingGroup=On", "-MainWindow", "planetary-imaging-result", "-Width", "1280"]
+      "note": "The master jupiter.fit that the page's own steps write into the work folder from the jupiter video, which no recipe here writes: Extract Sequence of frames 11 to 110 and File > Save as... {work}\\jupiter\\jupiter.anseq (-Prepare, then -View with `?`); Image Registration of the frames folder's files by Phase Correlation into {work}\\jupiter\\registered, Register then Align; Image Stacking of the registered frames with Normalization None into {work}\\jupiter.fit.",
+      "shows": "Jupiter stacked from the guide's video, color-balanced on a square inside the disc, sharpened with Multiscale Linear Transform and given contrast with Curves Transformation, in the Linear display mode",
+      "options": ["-Open", "{work}\\jupiter.fit", "-Prepare", "Process > Color Calibration > Color Calibration|whiteRoiGroupBox@3,4;whiteRoiLeftValue=118;whiteRoiTopValue=120;whiteRoiWidthValue=200;whiteRoiHeightValue=200||Process > Multiscale > Multiscale Linear Transform|layerTreeWidget@40,40;%keys=Down;biasSpinBox=1;layerTreeWidget@40,40;%keys=Down;biasSpinBox=3;deringingGroup=On||Process > Intensity Transformations > Curves Transformation|curvesEditorScrollArea@28,69>28,75", "-MainWindow", "planetary-imaging-result", "-Width", "1280"]
     }
   ]
 }

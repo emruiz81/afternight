@@ -50,8 +50,9 @@ The frames are now single files, in the folder `planet-frames` beside it.
 
 1. Fix the colors with [Color Calibration](../processes/color-calibration/color-calibration.md): under
    **White Reference**, drag the rectangle inside the planet.
-2. Sharpen with [Multiscale Linear Transform](../processes/multiscale/multiscale-linear.md): raise **Bias** a little on
-   the first layers, and check **Deringing**. Look at the edge of the planet at 100%.
+2. Sharpen with [Multiscale Linear Transform](../processes/multiscale/multiscale-linear.md): raise **Bias** on the
+   second and third layers, and check **Deringing**. The picture above has 1 and 3. Leave the first layer alone: it is
+   mostly grain. Look at the edge of the planet at 100%.
 3. Add contrast with [Curves Transformation](../processes/stretching/curves-transformation.md), and cut the picture with
    [Crop](../processes/geometry/crop.md).
 4. Press ++ctrl+shift+s++. Save as `.tif` to keep everything, and as `.png` or `.jpg` to share it.
