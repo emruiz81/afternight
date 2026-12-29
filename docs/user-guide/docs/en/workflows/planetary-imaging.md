@@ -34,6 +34,11 @@ The frames are now single files, in the folder `planet-frames` beside it.
 4. Right-click a sharp frame in the list and choose **Set as reference**.
 5. Choose **Register**, and then **Align**.
 
+!!! warning "AfterNight 2.0.0 can misalign a planet"
+    Open a few of the files that end in `_reg` before you stack them. If the planet jumps from one to the next, do not
+    use them: stack the files of `planet-frames` instead. That works when the planet hardly moves in the video. The next
+    version fixes this.
+
 ## 3. Stack them
 
 1. Choose **Integration**, then **Image Stacking**.
