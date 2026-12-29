@@ -68,9 +68,9 @@ PAGES = {
                  '# The guide\n\nWelcome.\n'),
     'processes/index.md': '---\nkind: catalog\nsummary: Every process.\n---\n# Processes\n\nAll of them.\n',
     'processes/ht.md': ('---\nkind: process\nmenu: Process > Intensity Transformations > Histogram '
-                        'Transformation\nsummary: Stretches the image.\nsearch: [brighten]\n---\n# Histogram '
-                        'Transformation\n\nOpening.\n\n## Steps\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n'),
-    'reference/glossary.md': '---\nkind: reference\nsummary: The terms.\n---\n# Glossary\n\n## Linear\n\nData.\n',
+                        'Transformation\nsearch: [brighten]\n---\n# Histogram Transformation\n\nStretches the '
+                        'image.\n\n## Steps\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n'),
+    'reference/glossary.md': '---\nkind: reference\n---\n# Glossary\n\nThe terms.\n\n## Linear\n\nData.\n',
 }
 
 
@@ -166,7 +166,7 @@ class CleanBuildTests(FixtureCase):
         self.build()
         self.assertIn('AfterNight 1.1.0 user guide', self.site('index.html'))
 
-    INSTALL = ('---\nkind: reference\nsummary: Version <version>. Free.\n---\n# Install\n\n'
+    INSTALL = ('---\nkind: reference\n---\n# Install\n\nVersion <version>. Free.\n\n'
                '[Get it](https://github.com/a/b/releases/download/v<version>/AfterNight-<version>-x86_64.AppImage)\n\n'
                '`chmod +x AfterNight-<version>-x86_64.AppImage`\n\n## Linear\n')
 
@@ -217,8 +217,8 @@ class DataDrawnTests(FixtureCase):
         path.write_text(text, encoding='utf-8')
 
     # Crop is in two menus, and so in two groups; a reference page beside a process is no process.
-    CROP = ('---\nkind: process\nmenu: [Process > Geometry > Crop, Image > Crop]\nsummary: Cuts the borders off.\n---\n'
-            '# Crop an image\n')
+    CROP = ('---\nkind: process\nmenu: [Process > Geometry > Crop, Image > Crop]\n---\n# Crop an image\n\nCuts the '
+            'borders off.\n')
     GROUPS = ('          - Histogram Transformation: processes/ht.md\n',
               '          - Histogram Transformation: processes/ht.md\n          - Terms: reference/terms.md\n'
               '      - Geometry & more:\n          - Crop: processes/crop.md\n'
@@ -226,7 +226,7 @@ class DataDrawnTests(FixtureCase):
 
     def add_groups(self):
         self.page('processes/crop.md', self.CROP)
-        self.page('reference/terms.md', '---\nkind: reference\nsummary: More.\n---\n# Terms\n')
+        self.page('reference/terms.md', '---\nkind: reference\n---\n# Terms\n\nMore.\n')
         self.configure(self.GROUPS)
 
     def test_the_catalog_lists_the_processes_of_each_group_under_their_names_in_the_menu(self):
@@ -299,27 +299,25 @@ class DataDrawnTests(FixtureCase):
         self.assertEqual(re.findall(r'<a href="([^"]*)">([^<]*)</a>', listed),
                          [('#linear', 'Linear'), ('#b', 'B'), ('#c', 'C'), ('#d-e', 'D &amp; E')])
 
-    # A page written to the style guide states no summary: its first sentence is one.
-    SHORT = ('---\nkind: process\nmenu: Edit > Trim...\nglance: {state: Any image.}\n---\n# Trim\n\n'
+    TRIM = ('---\nkind: process\nmenu: Edit > Trim...\nglance: {state: Any image.}\n---\n# Trim\n\n'
              'Cuts the **borders** off. It keeps the rest.\n\n1. Open it.\n\n## Settings\n\n'
              '| Setting | What it does |\n| --- | --- |\n| Width | The size. |\n\n## Good to know\n\n- Once.\n')
 
-    def test_a_short_page_opens_with_what_it_is_for(self):
-        self.page('processes/ht.md', self.SHORT)
+    def test_a_page_opens_with_what_it_is_for(self):
+        self.page('processes/ht.md', self.TRIM)
         self.build()
         html = self.site('processes/ht.html')
         self.assertEqual(html.count('Cuts the <strong>borders</strong> off.'), 1)
         self.assertIn('<p class="summary">Cuts the <strong>borders</strong> off. It keeps the rest. Find it in '
                       '<strong>Edit &gt; Trim...</strong></p>', html)
         self.assertIn('<meta name="description" content="Cuts the borders off.">', html)
-        self.assertIn('<div class="lead short">', html)
-        self.assertNotIn('id="at-a-glance"', html)
+        self.assertIn('<div class="lead">', html)
         self.assertNotIn('as in every process', html)
         self.assertIn('"s":"Cuts the borders off."', self.site('search/search_index.js').replace('": "', '":"'))
         self.assertIn('Cuts the borders off.', self.site('processes/index.html'))
 
-    def test_the_settings_of_a_short_page_lead_to_what_every_process_shares(self):
-        self.page('processes/ht.md', self.SHORT)
+    def test_the_settings_of_a_process_lead_to_what_every_process_shares(self):
+        self.page('processes/ht.md', self.TRIM)
         self.configure(('plugins: []\n', 'plugins: []\nextra:\n  guide_every_process: reference/glossary.md\n'))
         self.build()
         self.assertIn('<p class="shared">Everything else in the window works <a href="../reference/glossary.html">as in '
@@ -350,10 +348,6 @@ class DataDrawnTests(FixtureCase):
                 self.assertIn('<a class="btn btn-primary download" href="%s">Download</a>' % link, html)
                 self.assertEqual(html.count('id="guide-search"'), 1)
 
-    def test_a_process_page_shows_no_glance_until_it_states_one(self):
-        self.build()
-        self.assertNotIn('id="at-a-glance"', self.site('processes/ht.html'))
-
 
 class ComponentSiteTests(unittest.TestCase):
     """The fixture site under fixtures/components: every page kind and component, built strictly as it stands."""
@@ -372,26 +366,21 @@ class ComponentSiteTests(unittest.TestCase):
     def site(self, relative):
         return (self.out / relative).read_text(encoding='utf-8')
 
-    def test_a_process_page_shows_its_facts_controls_and_pictures(self):
+    def test_a_process_page_shows_its_picture_its_steps_and_its_settings(self):
         html = self.site('processes/stretching/levels.html')
-        self.assertIn('<figure class="an-figure an-wide"><div class="shotwrap"><a class="glightbox" '
-                      'href="../../assets/window.png"', html)
-        self.assertLess(html.index('<figure class="an-figure an-wide">'), html.index('id="at-a-glance"'))
-        self.assertLess(html.index('id="at-a-glance"'), html.index('id="before-you-start"'))
-        self.assertIn('<dt>Enabled when</dt>', html)
-        self.assertIn('<dd>Linear data in, nonlinear out</dd>', html)
-        self.assertIn('<ol class="steps">', html)
-        self.assertEqual(html.count('<section class="ctls"'), 2)
-        self.assertIn('id="ctl-channel"', html)
-        self.assertIn('id="ctl-levels-options-channel"', html)
-        self.assertIn('<figure class="an-figure an-pair">', html)
-        self.assertIn('<dl class="tsc">', html)
+        places = [html.index(part) for part in (
+            '<p class="summary">Sets where black', '<figure class="an-figure an-wide"><div class="shotwrap"><a '
+            'class="glightbox" href="../../assets/window.png"', '<ol>', '<h2 id="settings">', '<table class="settings">',
+            '<figure class="an-figure an-pair">', '<p class="shared">', '<h2 id="good-to-know">', '<p class="credits">')]
+        self.assertEqual(places, sorted(places))
+        self.assertEqual(html.count('<table class="settings">'), 2)
         self.assertNotIn('fence-error', html)
 
-    def test_a_process_page_without_a_glance_has_none(self):
+    def test_a_process_page_without_a_picture_or_settings_builds(self):
         html = self.site('processes/stretching/soft-stretch.html')
-        self.assertNotIn('id="at-a-glance"', html)
-        self.assertIn('<dl class="tsc">', html)
+        self.assertIn('<p class="summary">Bends the range gently.', html)
+        self.assertNotIn('<figure', html)
+        self.assertNotIn('class="shared"', html)
 
     def test_the_catalog_and_the_home_page(self):
         catalog = self.site('processes/index.html')
@@ -403,28 +392,36 @@ class ComponentSiteTests(unittest.TestCase):
         self.assertIn('<a href="processes/index.html">Every process</a>', home)
         self.assertNotIn('this body is not shown', home)
 
-    def test_a_tutorial_and_a_workflow(self):
-        tutorial = self.site('start/first-stack.html')
-        self.assertIn('<ul class="branches">', tutorial)
-        # A wide picture stands above the steps rather than beside them.
-        self.assertIn('<div class="tut tut-wide"><figure class="fig an-figure an-wide">', tutorial)
-        self.assertIn('<li class="nopin"><h3 id="open-the-master">', tutorial)
-        self.assertIn('<div class="admonition see">', tutorial)
-        self.assertIn('<details class="wrong">', tutorial)
-        self.assertIn('<div class="result">', tutorial)
-        self.assertIn('<ul class="nextg">', tutorial)
-        self.assertIn('<div class="tut nofig">', self.site('workflows/deep-sky.html'))
-
-    def test_an_interface_page_and_plain_markdown(self):
-        viewer = self.site('interface/viewer.html')
-        self.assertIn('<figure class="an-figure an-wide">', viewer)
-        self.assertIn('<dl class="tsc">', viewer)
-        self.assertNotIn('class="steps"', viewer)
+    def test_every_other_kind_and_plain_markdown(self):
+        for relative, kind in (('start/first-stack.html', 'tutorial'), ('workflows/deep-sky.html', 'workflow'),
+                               ('interface/viewer.html', 'interface'), ('reference/markdown.html', 'reference')):
+            with self.subTest(relative):
+                html = self.site(relative)
+                self.assertIn('kind-' + kind, html)
+                self.assertIn('<p class="summary">', html)
+        self.assertIn('<figure class="an-figure an-wide">', self.site('start/first-stack.html'))
+        self.assertIn('<kbd class="key-control">', self.site('interface/viewer.html'))
         markdown = self.site('reference/markdown.html')
         self.assertEqual(markdown.count('<div class="table-wrap" tabindex="0"><table>'), 1)
-        self.assertIn('<div class="admonition see">', markdown)
-        self.assertIn('<details class="wrong">', markdown)
-        self.assertIn('<dl>', markdown)
+        self.assertIn('<div class="admonition warning">', markdown)
+
+
+class RedirectSiteTests(FixtureCase):
+    def redirects(self, text):
+        path = self.root / 'data' / 'redirects.yml'
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text, encoding='utf-8')
+
+    def test_an_old_address_leads_to_the_page_that_took_its_place(self):
+        self.redirects('processes/old/ht-reference.html: processes/ht.html#steps\n')
+        self.build()
+        page = self.site('processes/old/ht-reference.html')
+        self.assertIn('url=../ht.html#steps"', page)
+        self.assertIn('>Histogram Transformation</a>', page)
+
+    def test_an_old_address_that_leads_nowhere_fails_naming_it(self):
+        self.redirects('processes/old.html: processes/gone.html\n')
+        self.assertBuildWarns('data/redirects.yml', 'processes/old.html', 'processes/gone.html')
 
 
 class _Capture(logging.Handler):
@@ -449,46 +446,25 @@ class WarningTests(FixtureCase):
         self.assertBuildWarns('reference/glossary.md', 'no front matter')
 
     def test_an_unknown_kind_still_renders_as_a_reference_page(self):
-        self.page('reference/glossary.md', '---\nkind: component\nsummary: The terms.\n---\n# Glossary\n')
+        self.page('reference/glossary.md', '---\nkind: component\n---\n# Glossary\n\nThe terms.\n')
         handler = self.capture()
         self.build(strict=False)
         self.assertTrue(any("`kind` is 'component'" in message for message in handler.messages), handler.messages)
         self.assertIn('kind-reference', self.site('reference/glossary.html'))
 
-    CONTROLS = ('---\nkind: process\nmenu: Process > Intensity Transformations > Histogram '
-                'Transformation\nsummary: Stretches the image.\n---\n# Histogram Transformation\n\n## Controls\n\n'
-                '```controls\n%s```\n')
-    COMBO = '- name: Channel\n  kind: combo\n  default: RGB\n  options: [RGB, Red]\n  effect: Chooses.\n'
-
-    def test_a_valid_controls_block_builds(self):
-        self.page('processes/ht.md', self.CONTROLS % self.COMBO)
-        self.build()
-        html = self.site('processes/ht.html')
-        self.assertIn('<div class="ctl" id="ctl-channel">', html)
-
-    def test_a_controls_block_that_is_not_yaml_fails_naming_the_page_and_the_line(self):
-        self.page('processes/ht.md', self.CONTROLS % 'window: Levels\ncontrols:\n  - name: [unclosed\n')
-        self.assertBuildWarns('processes/ht.md:13: controls block: the block is not valid YAML')
-
-    def test_an_unknown_kind_fails_naming_the_control(self):
-        self.page('processes/ht.md', self.CONTROLS % self.COMBO.replace('kind: combo', 'kind: dial'))
-        self.assertBuildWarns('processes/ht.md:11: controls block: control "Channel": unknown kind `dial`')
-
-    def test_a_combo_without_options_fails_naming_the_control(self):
-        self.page('processes/ht.md', self.CONTROLS % self.COMBO.replace('  options: [RGB, Red]\n', ''))
-        self.assertBuildWarns('processes/ht.md:11: controls block: control "Channel": a combo needs `options`')
-
-    def test_a_combo_default_outside_its_options_fails(self):
-        self.page('processes/ht.md', self.CONTROLS % self.COMBO.replace('default: RGB', 'default: Luminance'))
-        self.assertBuildWarns('processes/ht.md', 'control "Channel": the default "Luminance" is not among its options')
+    def figure(self, source):
+        self.page('processes/ht.md', PAGES['processes/ht.md'] + '\n```figure\n%s```\n' % source)
 
     def test_a_figure_with_a_missing_image_fails(self):
-        self.page('processes/ht.md', PAGES['processes/ht.md'] +
-                  '\n```figure\nimage: ../absent.png\nalt: A.\ncaption: C.\n```\n')
-        self.assertBuildWarns('processes/ht.md:18: figure block: image ../absent.png does not exist')
+        self.figure('image: ../absent.png\nalt: A.\n')
+        self.assertBuildWarns('processes/ht.md:17: figure block: image ../absent.png does not exist')
 
-    def test_a_broken_block_shows_an_error_box_in_a_preview(self):
-        self.page('processes/ht.md', self.CONTROLS % self.COMBO.replace('kind: combo', 'kind: dial'))
+    def test_a_figure_that_is_not_yaml_fails_naming_the_page_and_the_line(self):
+        self.figure('image: ../logo.png\nalt: [unclosed\n')
+        self.assertBuildWarns('processes/ht.md:18: figure block: the block is not valid YAML')
+
+    def test_a_broken_figure_shows_an_error_box_in_a_preview(self):
+        self.figure('image: ../logo.png\n')
         self.capture()
         self.build(strict=False)
         self.assertIn('<div class="fence-error" role="alert">', self.site('processes/ht.html'))
@@ -514,107 +490,11 @@ class WarningTests(FixtureCase):
         self.assertBuildWarns('`theme.logo` (logo.png) is 512 px wide', 'within 128 px')
 
 
-FENCES = """\
-  - pymdownx.arithmatex:
-      generic: true
-  - pymdownx.superfences:
-      custom_fences:
-        - name: mermaid
-          class: an-mermaid
-          format: !!python/name:pymdownx.superfences.fence_code_format
-"""
-
-RUNTIMES = """\
-extra:
-  guide_runtimes:
-    - class: an-mermaid
-      scripts: [runtime/diagram.js, runtime/diagram-init.js]
-    - class: arithmatex
-      scripts: [runtime/math-config.js, runtime/math.js]
-"""
-
-DIAGRAM = '\n```mermaid\ngraph LR\n  A --> B\n```\n'
-
-
-class RuntimeTests(FixtureCase):
-    """The runtimes of `extra.guide_runtimes`: a page loads one only when its content has an element of its class."""
-
-    def setUp(self):
-        super().setUp()
-        self.configure(RUNTIMES)
-        for name in ('diagram', 'diagram-init', 'math-config', 'math'):
-            self.page('runtime/%s.js' % name, '// %s\n' % name)
-
-    def configure(self, runtimes):
-        config = CONFIG.format(theme=(GUIDE / 'theme').as_posix(), hooks=(HOOKS / 'guide_hooks.py').as_posix())
-        (self.root / 'mkdocs.yml').write_text(config.replace('  - pymdownx.superfences\n', FENCES) + runtimes,
-                                              encoding='utf-8')
-
-    def scripts(self, relative):
-        return [source for source in re.findall(r'<script src="([^"]*)"', self.site(relative)) if 'runtime/' in source]
-
-    def test_a_page_loads_a_runtime_only_when_its_content_uses_it(self):
-        self.page('processes/ht.md', PAGES['processes/ht.md'] + DIAGRAM)
-        self.page('reference/glossary.md', PAGES['reference/glossary.md'] + '\nInline $x^2$ and\n\n$$\ny = x\n$$\n')
-        self.page('reference/both.md', '---\nkind: reference\nsummary: Both.\n---\n# Both\n\n$$\ny = x\n$$\n' + DIAGRAM)
-        config = (self.root / 'mkdocs.yml').read_text(encoding='utf-8')
-        (self.root / 'mkdocs.yml').write_text(config.replace(
-            '      - Glossary: reference/glossary.md\n',
-            '      - Glossary: reference/glossary.md\n      - Both: reference/both.md\n'), encoding='utf-8')
-        self.build()
-        self.assertIn(' class="an-mermaid">', self.site('processes/ht.html'))
-        self.assertEqual(self.scripts('processes/ht.html'), ['../runtime/diagram.js', '../runtime/diagram-init.js'])
-        self.assertEqual(self.scripts('reference/glossary.html'), ['../runtime/math-config.js', '../runtime/math.js'])
-        self.assertEqual(self.scripts('reference/both.html'), ['../runtime/diagram.js', '../runtime/diagram-init.js',
-                                                               '../runtime/math-config.js', '../runtime/math.js'])
-        for plain in ('index.html', 'processes/index.html', '404.html'):
-            self.assertEqual(self.scripts(plain), [], plain)
-        # The runtimes come after the theme's own scripts, which they may rely on.
-        html = self.site('processes/ht.html')
-        self.assertLess(html.index('assets/guide/js/theme.js'), html.index('../runtime/diagram.js'))
-
-    def test_a_class_the_page_only_writes_about_loads_nothing(self):
-        self.page('reference/glossary.md', PAGES['reference/glossary.md'] + '\nThe class `an-mermaid` and the word '
-                  'arithmatex.\n\n```html\n<pre class="an-mermaid">x</pre>\n```\n')
-        self.build()
-        self.assertEqual(self.scripts('reference/glossary.html'), [])
-
-    def test_a_page_drawn_from_data_loads_no_runtime_for_a_body_it_does_not_show(self):
-        self.page('index.md', PAGES['index.md'] + DIAGRAM)
-        self.build()
-        self.assertNotIn('an-mermaid', self.site('index.html'))
-        self.assertEqual(self.scripts('index.html'), [])
-
-    def test_a_runtime_that_names_a_script_the_docs_do_not_have_fails(self):
-        (self.root / 'docs' / 'runtime' / 'math.js').unlink()
-        self.assertBuildWarns('`extra.guide_runtimes`: the runtime of `arithmatex` names runtime/math.js, which is no '
-                              'file of the docs folder')
-
-    def test_runtimes_that_are_not_stated_as_the_hooks_read_them_fail(self):
-        for runtimes in ('extra:\n  guide_runtimes:\n    - class: an-mermaid\n',
-                         'extra:\n  guide_runtimes:\n    - {class: an-mermaid, scripts: []}\n',
-                         'extra:\n  guide_runtimes:\n    - {class: an mermaid, scripts: [runtime/diagram.js]}\n',
-                         'extra:\n  guide_runtimes:\n    - {class: an-mermaid, scripts: [/runtime/diagram.js]}\n',
-                         'extra:\n  guide_runtimes:\n    - {class: a, scripts: [runtime/math.js]}\n'
-                         '    - {class: a, scripts: [runtime/diagram.js]}\n',
-                         'extra:\n  guide_runtimes: runtime/diagram.js\n'):
-            with self.subTest(runtimes=runtimes):
-                self.configure(runtimes)
-                self.assertBuildWarns('`extra.guide_runtimes` must be a list of {class, scripts}')
-
-
 class GuideConfigurationTests(unittest.TestCase):
     """The guide's own configuration."""
 
-    def test_the_guide_brings_its_heavy_runtimes_by_page_and_none_with_every_page(self):
-        config = load_config(config_file=str(GUIDE / 'mkdocs.yml'))
-        self.assertEqual(list(config.extra_javascript), [])
-        runtimes, problem = guide_model.page_runtimes(config.extra.get('guide_runtimes'))
-        self.assertIsNone(problem)
-        self.assertEqual([runtime.marker for runtime in runtimes], ['an-mermaid', 'arithmatex'])
-        for runtime in runtimes:
-            for script in runtime.scripts:
-                self.assertTrue((pathlib.Path(config.docs_dir) / script).is_file(), script)
+    def test_the_guide_loads_no_script_beside_its_themes(self):
+        self.assertEqual(list(load_config(config_file=str(GUIDE / 'mkdocs.yml')).extra_javascript), [])
 
 
 if __name__ == '__main__':

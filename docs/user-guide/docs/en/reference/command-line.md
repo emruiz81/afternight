@@ -1,7 +1,5 @@
 ---
 kind: reference
-summary: >-
-  AfterNightCLI turns one image file into a stretched picture without opening AfterNight.
 search: [cli, terminal, batch convert, script]
 ---
 # Command line

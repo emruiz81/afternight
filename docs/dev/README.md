@@ -23,6 +23,8 @@ works; there are no decision records.
   publishes.
 - [EXTENSION_PANEL_KINDS.md](EXTENSION_PANEL_KINDS.md) - every kind an extension's panel may hold, each field and the
   bounds a panel is held to; generated from its record.
+- [EXTENSION_RUNTIME_BEHAVIOR.md](EXTENSION_RUNTIME_BEHAVIOR.md) - what AfterNight does with a package: where it is
+  found, how it is installed and checked, its environment, its session and what the session may ask for.
 - [THEME_SYSTEM.md](THEME_SYSTEM.md) - the UI theme: design tokens, the proxy styles and the rules every widget
   follows.
 

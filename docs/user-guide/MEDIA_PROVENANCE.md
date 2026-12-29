@@ -2,7 +2,7 @@
 
 Where every file of the guide that is not a page comes from, under which license, and how to update it. The pictures
 of the application's windows are listed under [Captured windows](#captured-windows), by the group of their pages.
-Every other file - the logo, the fonts, the scripts the pages load and the inline diagrams - is listed first, by its
+Every other file - the logo, the fonts, the scripts the pages load - is listed first, by its
 path under `docs/en/`, with its source, its license, the day it was added, its SHA-256 and how to update it.
 
 A file is listed here in the change that adds it. No third-party astrophotography image, capture of another
@@ -22,66 +22,6 @@ installers.
 :   **License.** Project asset, distributed with AfterNight under the repository license
 :   **Added** 2026-06-10. **SHA-256** `5c585d19978c1bd3408fd2266e014107369caa569f128dcc63232f2ba3296b18`.
 :   **To update.** Regenerate from the matching repository icon when the application icon changes.
-
-`assets/javascripts/mermaid/mermaid.min.js`
-:   **Source.** Mermaid npm package `mermaid@11.16.0`, `dist/mermaid.min.js` from `https://registry.npmjs.org/mermaid/-/mermaid-11.16.0.tgz`
-:   **License.** MIT; local license copy at `assets/javascripts/mermaid/LICENSE-MIT`
-:   **Added** 2026-07-20. **SHA-256** `74d7c46dabca328c2294733910a8aa1ed0c37451776e8d5295da38a2b758fb9b`.
-:   **To update.** Run `npm pack mermaid@11.16.0 --pack-destination <temp>`, extract `package/dist/mermaid.min.js`, copy it to this path, check the package's integrity `sha512-Zvm3kbstgdpvIJPPItlL7fppIZ3kibvc1oZIGxdvk9t6UFz6flv+Jw7FtRGKwfcI8OckmH04LqG6LlS6X4B1pA==`, then rerun the diagram browser validator.
-
-`assets/javascripts/mermaid/LICENSE-MIT`
-:   **Source.** Mermaid npm package `mermaid@11.16.0`, `LICENSE` from `https://registry.npmjs.org/mermaid/-/mermaid-11.16.0.tgz`
-:   **License.** MIT
-:   **Added** 2026-07-20. **SHA-256** `ec9fb67dcb25eccc416ed56e1aab819222c805a2a4bfe4cb19e7556bf2ffde80`.
-:   **To update.** Copy from the same Mermaid package tarball used for `mermaid.min.js` whenever the runtime is updated.
-
-`assets/javascripts/mermaid/mermaid-init.js`
-:   **Source.** AfterNight documentation maintainers; local file-mode renderer for the vendored Mermaid runtime
-:   **License.** Project asset, distributed with AfterNight under the repository license
-:   **Added** 2026-11-09. **SHA-256** `8031e6edf5fc3af55c780d41f4a3870549ec4650e7f99278faf61d2faf8341ff`.
-:   **To update.** Keep strict Mermaid security, explicit-node rendering, the colors taken from the theme's tokens and the redraw on a theme change; rerun the strict build and `node build/scripts/render_user_guide.cjs --offline` in Chromium and Firefox.
-
-`assets/javascripts/mathjax/tex-mml-chtml.js`
-:   **Source.** MathJax npm package `mathjax@4.1.2`, `tex-mml-chtml.js` from `https://registry.npmjs.org/mathjax/-/mathjax-4.1.2.tgz`
-:   **License.** Apache-2.0; local license copy at `assets/javascripts/mathjax/LICENSE-Apache-2.0.txt`, upstream license at `https://github.com/mathjax/MathJax/blob/master/LICENSE`
-:   **Added** 2026-06-10. **SHA-256** `74f577e646a82ead6b83e25b61ff29d644eb65a9b0318f9723069650fc2ab695`.
-:   **To update.** Run `npm pack mathjax@4.1.2 --pack-destination <temp>`, extract `package/tex-mml-chtml.js`, copy it to this path, then run `Get-FileHash -Algorithm SHA256 docs/user-guide/docs/en/assets/javascripts/mathjax/tex-mml-chtml.js`.
-
-`assets/javascripts/mathjax/LICENSE-Apache-2.0.txt`
-:   **Source.** MathJax npm package `mathjax@4.1.2`, `LICENSE` from `https://registry.npmjs.org/mathjax/-/mathjax-4.1.2.tgz`
-:   **License.** Apache-2.0
-:   **Added** 2026-06-10. **SHA-256** `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`.
-:   **To update.** Copy from the same MathJax package tarball used for `tex-mml-chtml.js` whenever the runtime is updated.
-
-`assets/javascripts/mathjax/mathjax-config.js`
-:   **Source.** AfterNight documentation maintainers; the MathJax configuration `mkdocs.yml` loads before `tex-mml-chtml.js`
-:   **License.** Project asset, distributed with AfterNight under the repository license
-:   **Added** 2026-11-09. **SHA-256** `6297dd82a30a902a28bd726e0350b909b01a1ee1c196612698bbfd8e5f7cf35f`.
-:   **To update.** Keep the font path on the vendored fonts, enrichment off and assistive MathML on; rerun the strict build and `node build/scripts/render_user_guide.cjs --offline` on the pages with math.
-
-`assets/javascripts/mathjax/a11y/assistive-mml.js`
-:   **Source.** MathJax npm package `mathjax@4.1.2`, `a11y/assistive-mml.js` from `https://registry.npmjs.org/mathjax/-/mathjax-4.1.2.tgz`; loaded because the configuration turns assistive MathML on
-:   **License.** Apache-2.0; local license copy at `assets/javascripts/mathjax/LICENSE-Apache-2.0.txt`
-:   **Added** 2026-11-09. **SHA-256** `6acc217aa1c8f923a75c8708a6f6fad5a2c4f6d7854924f4be5a1c59f195fad8`.
-:   **To update.** Copy from the same MathJax package tarball used for `tex-mml-chtml.js` whenever the runtime is updated.
-
-`assets/javascripts/mathjax/fonts/mathjax-newcm-font/chtml/` (105 `woff2/*.woff2` web fonts and 40 `dynamic/*.js` font-data files, 2.17 MB)
-:   **Source.** MathJax npm package `@mathjax/mathjax-newcm-font@4.1.2`, `chtml/` from `https://registry.npmjs.org/@mathjax/mathjax-newcm-font/-/mathjax-newcm-font-4.1.2.tgz`, copied unchanged; the web fonts are MathJax's subsets of the New Computer Modern fonts by Antonis Tsolomitis
-:   **License.** The package declares Apache-2.0 (local copy at `assets/javascripts/mathjax/fonts/mathjax-newcm-font/LICENSE-Apache-2.0.txt`); the glyphs are "(C) 2019-2021 Antonis Tsolomitis", released under the GUST Font License, as each web font's copyright record states (local copy at `assets/javascripts/mathjax/fonts/mathjax-newcm-font/GUST-FONT-LICENSE.txt`)
-:   **Added** 2026-11-09. **SHA-256** `Not recorded per file; the package integrity is `sha512-lZHMjNP2XbABHA3kVn40rbse5ERUeMEmrGH03qLkCwxq4/5Z/eNLr0akw1MmQcqTwCbvkx1BFcmJ7RCfbRlw3Q==``.
-:   **To update.** Update with `tex-mml-chtml.js`, to the font package version its MathJax version names: run `npm pack @mathjax/mathjax-newcm-font@<version> --pack-destination <temp>`, check the package's integrity, replace this folder with the package's `chtml/` unchanged, then rerun the strict build and `node build/scripts/render_user_guide.cjs --offline` in Chromium and Firefox.
-
-`assets/javascripts/mathjax/fonts/mathjax-newcm-font/LICENSE-Apache-2.0.txt`
-:   **Source.** The Apache-2.0 text of the MathJax npm package `mathjax@4.1.2` (`LICENSE`); the font package declares Apache-2.0 and ships no license file
-:   **License.** Apache-2.0
-:   **Added** 2026-11-09. **SHA-256** `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`.
-:   **To update.** Copy from the MathJax package tarball whenever the fonts are updated.
-
-`assets/javascripts/mathjax/fonts/mathjax-newcm-font/GUST-FONT-LICENSE.txt`
-:   **Source.** GUST Font License version 1.0, from `https://tug.org/fonts/licenses/GUST-FONT-LICENSE.txt`, the license the New Computer Modern glyphs name
-:   **License.** GUST Font License (LaTeX Project Public License 1.3c or later)
-:   **Added** 2026-11-09. **SHA-256** `49ea6cb9257bbee0a3979c48a774cd221550ac1c20c95549efe45fc99cc18050`.
-:   **To update.** Fetch again whenever the fonts are updated, and check the license each web font's copyright record names.
 
 `assets/guide/fonts/inter-latin-wght-normal.woff2` (theme: `docs/user-guide/theme/`)
 :   **Source.** Fontsource npm package `@fontsource-variable/inter@5.3.0`, `files/inter-latin-wght-normal.woff2` from `https://registry.npmjs.org/@fontsource-variable/inter/-/inter-5.3.0.tgz`; the Inter typeface, variable in weight, Latin subset; the same file as the website's
@@ -131,18 +71,6 @@ installers.
 :   **Added** 2026-11-09. **SHA-256** `403581b69dac5cff4079205e01c6b467e56af449ecbd7247693ddb1baafa005b`.
 :   **To update.** Copy from the same package tarball whenever the fonts are updated.
 
-`interface/overview.md#move-between-the-dashboard-and-the-workspace` (inline Mermaid source)
-:   **Source.** AfterNight documentation maintainers; current dashboard/dock-workspace lifecycle source/tests
-:   **License.** Project content, distributed with AfterNight under the repository license
-:   **Added** 2026-07-20. **SHA-256** `32fa46a4090bae16f5beaee808c9e7e5cc28e4b4100683924b24986514cbdbcc`.
-:   **To update.** Edit the complete Mermaid fence, rerun the strict build and the diagram browser validator, then regenerate the normalized block hash.
-
-`processes/stacking-integration/image-integration-reference.md#the-stages-of-a-run` (inline Mermaid source)
-:   **Source.** AfterNight documentation maintainers; current manifest, executor, stage, report, and focused-test sources
-:   **License.** Project content, distributed with AfterNight under the repository license
-:   **Added** 2026-11-10. **SHA-256** `4f777cb29646f32ee07424dc0bf6261c08cb273fb507d03e4bf03d42fc2123d3`.
-:   **To update.** Edit the complete Mermaid fence, rerun the strict build and the diagram browser validator, then regenerate the normalized block hash.
-
 ## Captured windows
 
 The pictures of the application's windows that
@@ -160,7 +88,6 @@ its row with the one the second script prints.
 | Picture | Shows | Data | Captured | SHA-256 |
 | --- | --- | --- | --- | --- |
 | `assets/images/getting-started/first-launch-image.webp` | The main window with the linear Carina master just opened in Workspace 1, in the Autostretch display mode, the readout beside it | linear | 2026-12-28, AfterNight d6257fb3 | `22ac1ad3af19b834f063248f34d6fe7c57f001ddeedb5106bd7d7d8de7f85021` |
-| `assets/images/getting-started/first-launch.webp` | The main window on Home at the first start of a new profile, with its welcome | No image | 2026-11-27, AfterNight 8bcf1d6 | `668e58563d379ae0106fb07bc9c7d473805cf4868058bb63e94297e4ac541b06` |
 | `assets/images/getting-started/quick-start-result.webp` | The main window with the NGC 253 master an Image Integration run of the set wrote, opened in Workspace 1, shown with Autostretch | work | 2026-11-27, AfterNight 8bcf1d6 | `480d6e14fd2f0a32f549f89d8a1286890495918d50ddc5ee336afc2f6bcbbe88` |
 | `assets/images/getting-started/quick-start.webp` | The Image Integration Lite task with the 18 NGC 253 lights and their darks, flats and bias frames added and the output folder chosen, ready to run | ngc253; work | 2026-11-27, AfterNight 8bcf1d6 | `ef023f62991902653022b844921c32d01e31aa5fd3a9d841e7e98bf9a1d913f8` |
 
@@ -169,40 +96,20 @@ its row with the one the second script prints.
 | Picture | Shows | Data | Captured | SHA-256 |
 | --- | --- | --- | --- | --- |
 | `assets/images/interface/annotate-image.webp` | Annotate Image over the plate-solved linear master in Autostretch, at the Complete level of detail | linear | 2026-12-28, AfterNight d6257fb3 | `97146a0e998d218216e70a93191733a9c57b6db2c0a41df712f6d743e486415f` |
-| `assets/images/interface/appearance.webp` | The Interface page of the Settings dialog, at the defaults of a new profile | No image | 2026-12-28, AfterNight d6257fb3 | `e3e18177df6652422c0c07a58c0e1c6c6f9d36f920f048dcf5c407c07d95d1b6` |
-| `assets/images/interface/astrometry-overlays-sip.webp` | The SIP distortion map of the linear master's plate solution over its view in Autostretch, the grid hidden | linear | 2026-11-23, AfterNight ca1c7ef | `e95ea060c230bc6b37435e510f9d97c0d8254417ab68b1a1294ab46a7217732b` |
 | `assets/images/interface/astrometry-overlays.webp` | The main window with the plate-solved linear master in Autostretch, the grid and the deep-sky annotations shown, and the readout's Astrometry card | linear | 2026-12-28, AfterNight d6257fb3 | `ff50d2dab931672bcdf2a9878dfdd4dddb394685d1ba39db300f0ad0b0a9fb27` |
-| `assets/images/interface/command-palette.webp` | The command palette open over the main window with stretch typed in its field | linear | 2026-12-28, AfterNight d6257fb3 | `c24ba13c2509c6136932b8a8ecdb0216d51ca26396c60e79d72a4f4d081b45b9` |
-| `assets/images/interface/docking-panels.webp` | A workspace holding two images grouped as tabs of one dock area | linear; flat | 2026-11-23, AfterNight ca1c7ef | `f8c19a2eec7f22492b72e46124a8c90c7aa6128e72696cc42cac280b4ab1b34a` |
-| `assets/images/interface/fits-header-viewer-astrometry-info.webp` | Astrometry Info of the plate-solved linear master, opened by Info in the readout's Astrometry card | linear | 2026-11-23, AfterNight ca1c7ef | `739b04695687d78e65f1de0374ea1d189a5d47be1099d1981c26a29616e20051` |
-| `assets/images/interface/fits-header-viewer.webp` | The FITS header of a raw NGC 253 light frame, opened from the readout's Image card | cfa | 2026-11-23, AfterNight ca1c7ef | `13825fdb11d9d578e321997fa646260504730b15b860530acc78672b81bd09a3` |
-| `assets/images/interface/home-first-start.webp` | Home at the first start of a new profile, with its welcome | No image | 2026-11-27, AfterNight 8bcf1d6 | `668e58563d379ae0106fb07bc9c7d473805cf4868058bb63e94297e4ac541b06` |
-| `assets/images/interface/home.webp` | Home with two recent images, after they were opened and closed | linear; flat | 2026-11-27, AfterNight 8bcf1d6 | `71a5b3d9cbf107354b4a71dcc66085a62c5f5d77805080b01b873032643df250` |
-| `assets/images/interface/image-histogram.png` | Histogram Analysis of the linear master after Histogram Transformation with Shadows and Midtones at 0.02, opened from the readout's Histogram card, at its defaults | linear | 2026-11-23, AfterNight ca1c7ef | `09fce2f813954a06f33d44cc304de0e8bd1aedd375755115b2ee486be66cb449` |
 | `assets/images/interface/image-history.webp` | An image view whose history strip holds a Histogram Transformation and a Gamma Correction step | linear | 2026-11-23, AfterNight ca1c7ef | `eec4e002b90dd0dfa783cb90690f95f3cf5ab7eea6767def118b570fa7b2a341` |
-| `assets/images/interface/image-statistics.png` | Image Statistics of the linear master, opened from the readout's Statistics card, at its defaults | linear | 2026-11-23, AfterNight ca1c7ef | `c71f546dc6fe86b3fbb0eaa2b3c75d3d154a23ba99b0d735bdd62ed6ac1d69f6` |
-| `assets/images/interface/image-summary.webp` | The summary of a duplicate of a raw NGC 253 light frame, opened from the readout's Image card: a duplicate has never been a file, so the report names no folder | cfa | 2026-11-23, AfterNight ca1c7ef | `3997975251ef8075555e322b67db7e68cb4cc2996062142698042f9a81a90667` |
-| `assets/images/interface/image-viewer-autostretch-settings.webp` | The Autostretch Settings dialog of a view, at its defaults | linear | 2026-11-23, AfterNight ca1c7ef | `80c3b62e40d2be3beae7df8e59c09890f5bcca3d08b792c8179ddb4e7db48d6c` |
 | `assets/images/interface/image-viewer.webp` | An image view with its floating toolbar and history strip, fitted to its workspace, in the Autostretch display mode | linear | 2026-11-23, AfterNight ca1c7ef | `8ce0b29f74c2bf47eb832decf874c2e396d21358f47daced0ae7f6200ee53dbe` |
-| `assets/images/interface/integration-hub.webp` | The Integration place of a new profile, with its ways to integrate and no run yet | No image | 2026-11-27, AfterNight 8bcf1d6 | `4e975376a6b5ac8def337f5bd21b227602a78b07b57315e81faa3b8537eb5ffc` |
 | `assets/images/interface/log-viewer.webp` | The main window with the Session Console drawer open under an image, its session cleared | linear | 2026-12-28, AfterNight d6257fb3 | `edba5d99dd9b30a95f2078b85b3281d6786a5300b9970976dc97344d9f351e50` |
-| `assets/images/interface/masks-selector.webp` | Mask Selector on the stretched linear master, with the mask Range Selection made of it chosen in New Mask | linear | 2026-11-23, AfterNight ca1c7ef | `28b16f9cf66394ec644130b8696d12c6d3bce7ec478606ba29f57f92c38ad3aa` |
 | `assets/images/interface/masks.webp` | The stretched linear master with the mask Range Selection made of it linked and drawn in Overlay Red, and the Image > Mask menu open on Rendering Mode | linear | 2026-12-28, AfterNight d6257fb3 | `bc78f250b03d5e07942b43f1e88fa2e95a0967c633d6efe6e257916ed846e59e` |
 | `assets/images/interface/overview.webp` | The main window with one image open in its workspace, shown with Autostretch, and the readout beside it | linear | 2026-12-28, AfterNight d6257fb3 | `93c3c3bd1da5e9155fd28f2f259dc92b6f9185388a893700b556f6aaf5a87f8a` |
 | `assets/images/interface/process-windows.webp` | The Non-Local Bayes task previewing noise reduction on part of a stacked master | linear | 2026-11-27, AfterNight 8bcf1d6 | `4729085a02947f8b99f98abe00b9949ec0c2397dfb80fad520ccf0a13479eca9` |
-| `assets/images/interface/projects-new.webp` | The New Project dialog filled in for a project named Carina Nebula, with the open image added to it | linear; work | 2026-11-24, AfterNight ca1c7ef | `2976e11182b2a97887daca65232ab9d59e2449ac7d06c77d34f097369bb7ca34` |
 | `assets/images/interface/projects.webp` | Project Home of a new project, Carina Nebula, holding the image it was made with | linear; work | 2026-11-27, AfterNight 8bcf1d6 | `b356f8531c062dbf5c9e4ba84bf6103c51f9edf677dd8c6ab26ec50b3ee350cb` |
-| `assets/images/interface/rail-and-places.webp` | The main window with a workspace, the Integration place and a Histogram Transformation task in the rail | linear | 2026-11-27, AfterNight 8bcf1d6 | `5129ee71fdb5de0b138dd487fb449b20b4d4f9d4bbfc16b91ebd0a5c7efa54fa` |
 | `assets/images/interface/readout.webp` | The readout column of a linear master with its Histogram, Statistics, Astrometry and Image cards | linear | 2026-12-28, AfterNight d6257fb3 | `0faf87db5ff5787469894cec290da8d3f1841ad40f3d75af0e37ea4ecda67111` |
 | `assets/images/interface/saving-and-exporting.webp` | Export Sequence for an 8-bit SER video of Jupiter, set to write an MP4 video stretched by its view's Autostretch | jupiter | 2026-11-23, AfterNight ca1c7ef | `b9b500cf93adbf675c72a002267b5388c2aa68086a1c844f9516f62f88827c5b` |
 | `assets/images/interface/sequences-new-sequence.webp` | New Sequence with five raw NGC 253 lights added | ngc253 | 2026-11-27, AfterNight 8bcf1d6 | `41c8cb9fef216dfb67fe10f8c6f5e3b1c055829d27261559a21eb86213f84685` |
 | `assets/images/interface/sequences.webp` | The main window with an 8-bit SER video of Jupiter in its view, on its first frame, with the player under the picture | jupiter | 2026-11-27, AfterNight 8bcf1d6 | `783b4267d45605a2a33b76039bc2135bd2f330aed22158e0c5da9ca3e8073911` |
-| `assets/images/interface/settings-dialog-catalogs.webp` | The Settings dialog on its Catalogs & Data page, with the Gaia DR3 G<=14 pack installed and nothing downloaded for SPCC yet | No image | 2026-11-24, AfterNight ca1c7ef | `9b59f0c7c44a6f0bd2ff0ee581b6f4ef7a2a8d5e9810e5a8a70afbe8c46ffe1f` |
-| `assets/images/interface/settings-dialog-external-tools.webp` | The Settings dialog on its External Tools page, with StarNet2 and DeepSNR found and their versions supported | No image | 2026-11-24, AfterNight ca1c7ef | `465099dc5cb6c2aa14cd7578458c315e65682db63e2886aba6a146104ff2b6e5` |
 | `assets/images/interface/settings-dialog.webp` | The Settings dialog on its General page, at the defaults of a new profile | No image | 2026-11-23, AfterNight ca1c7ef | `f3a15483ce625ccb2521b8574dd87393280f8b5be299081eaf9d4fc13848525b` |
-| `assets/images/interface/tasks-floating.webp` | The Gamma Correction task floated in a window of its own, with Gamma at 0.50 | linear | 2026-11-23, AfterNight ca1c7ef | `07c571a562af2e3832fc89580e0ac48410d3050fdd604c5df9dd1a17deb7b78e` |
 | `assets/images/interface/tasks.webp` | The main window showing the Histogram Transformation task with Shadows and Midtones at 0.02, the preview on | linear | 2026-11-27, AfterNight 8bcf1d6 | `f283a434db7d10890cf65917718c8f29e8324f244d0728c1f2c204249686ff1a` |
-| `assets/images/interface/top-bar-and-menus.webp` | The main window with the menu bar shown and the View menu's Density submenu open | linear | 2026-12-28, AfterNight d6257fb3 | `e47aa8ba9790712565dd345d829f1bcd4375a99069d11ff1f9536bf88215a762` |
 | `assets/images/interface/workspaces.webp` | A workspace holding two images split side by side, with the layout icons in the top bar | linear; flat | 2026-11-27, AfterNight 8bcf1d6 | `94a92aba009a5d235db6f4a51c6512eba5874b8849897a0c8edfd3281aca8ac1` |
 
 ### Extensions
@@ -210,8 +117,6 @@ its row with the one the second script prints.
 | Picture | Shows | Data | Captured | SHA-256 |
 | --- | --- | --- | --- | --- |
 | `assets/images/extensions/extension-marketplace.png` | The Extensions window on its Browse tab with the official repository's list, the first card open on its details | No image | 2026-11-24, AfterNight ca1c7ef | `bd1b001ad1762808d56202772dcaf91668b7730c4d7223f618f5b69dee8516cd` |
-| `assets/images/extensions/extension-tasks.webp` | The main window showing HDR Multiscale, an extension's process, as a task AfterNight draws, at its defaults on the linear master, the preview on | linear | 2026-11-27, AfterNight edb51c6 | `8236cf64912fa158852319d9a7886f5428e58fa51e69ecabd1d8a5f16eeaf362` |
-| `assets/images/extensions/using-extensions.png` | The Extensions window on its Installed tab with the guide's kept packages, every one available, the first open on its details | No image | 2026-11-25, AfterNight dce5afe | `fa9d2cef327170be2de6c45eecca1a7b760dd8ad35a0028da509abccfb97a2ef` |
 
 ### Workflows
 
@@ -286,8 +191,6 @@ its row with the one the second script prints.
 | `assets/images/processes/star-operations/starmask-recombination.webp` | The Starmask Recombination task's column with the starless image and the star mask Starnet++ made of the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, without a mask, the preview on | A linear RGB master of the Carina Nebula, the maintainer's own data | 2026-12-22, AfterNight 288535cf | `527029dc70ff0a474b7ba97eb0c9d7dfbd4184a0c493a6e3203a35ef2f0be9ec` |
 | `assets/images/processes/star-operations/starnet.webp` | The Starnet++ task's column at its defaults on the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, StarNet2 ready to use; the canvas shows the target as its view does | A linear RGB master of the Carina Nebula, the maintainer's own data | 2026-12-22, AfterNight 288535cf | `11eed96d5e812b6a8abf4d208952f1b728d37de4181cac277dcc3cfda314e1cf` |
 | `assets/images/processes/star-operations/star-profiler.png` | The Star Profiler task's column after a detection on the linear master stretched by Histogram Transformation at Shadows and Midtones 0.02, Threshold at 3.00, the stars matched against the installed Gaia catalog, the summary over the table | A linear RGB master of the Carina Nebula, the maintainer's own data; A storage root kept by an earlier run, with a Gaia catalog pack installed for plate solving and an Image Integration job of the NGC 253 lights | 2026-12-06, AfterNight 4ee33a94 | `d09888781ad90e9d2d4a4fd023a5935358edfbb97c2e837cc29bd4f0f55fe56b` |
-| `assets/images/processes/star-operations/star-profiler-before.webp` | The middle of the stretched master at 100 % in the Star Profiler task's canvas, in the Linear display mode, before a detection | linear | 2026-11-24, AfterNight ca1c7ef | `86c97ffa7d66049bb94fd0f38d696ee7bf792ef8e70e259f2be2d8402130ca22` |
-| `assets/images/processes/star-operations/star-profiler-after.webp` | The same part of the canvas after a detection at Threshold 3.00, each star found drawn as a yellow or magenta ellipse | linear | 2026-11-24, AfterNight ca1c7ef | `1407d6c8a30b4d06d709e333c0b74050d0115e5228e612f01ed4208eceeef7db` |
 
 ### Color Composition
 
@@ -359,8 +262,6 @@ its row with the one the second script prints.
 | `assets/images/processes/masking/binarize-after.webp` | The image after Binarize with its default values, RGB/K at 0.5, the whole image, as its view shows it | A linear RGB master of the Carina Nebula, the maintainer's own data, after Histogram Transformation with Shadows and Midtones at 0.02, shown as Linear in its view | 2026-11-10, AfterNight 5bd712a | `a37fa128997904c077b3aa89d6b10cf79310e913e19213e46f145977146e99bc` |
 | `assets/images/processes/masking/morphological-transformation-before.webp` | The image before Morphological Transformation, a crop at 100 % of the middle of the image, as its view shows it | A linear RGB master of the Carina Nebula, the maintainer's own data, after Histogram Transformation with Shadows and Midtones at 0.02, shown as Linear in its view | 2026-11-10, AfterNight 5bd712a | `7bf2d97e33a1230d392981ab7236fcbde90b03db1e03b1b145856de6b506c6f3` |
 | `assets/images/processes/masking/morphological-transformation-after.webp` | The image after Morphological Transformation with Opening on a 7 x 7 circular element, a crop at 100 % of the middle of the image, as its view shows it | A linear RGB master of the Carina Nebula, the maintainer's own data, after Histogram Transformation with Shadows and Midtones at 0.02, shown as Linear in its view | 2026-11-10, AfterNight 5bd712a | `3b50cda58271c49050db2ae8146a7bf15d61ee4528d22ba33379315d789736a9` |
-| `assets/images/processes/masking/mask-drawing-before.webp` | The image Mask Drawing works on, the whole image, as its view shows it | A linear RGB master of the Carina Nebula, the maintainer's own data, shown as Autostretch in its view | 2026-11-10, AfterNight 5bd712a | `b7565d49aa12db306ac60ae7484aca3973acdc396b5df0eac88482e0b379c4f0` |
-| `assets/images/processes/masking/mask-drawing-after.webp` | The mask Mask Drawing made from one ellipse at Feather 100, the whole image, as its view shows it | A mask made from a linear RGB master of the Carina Nebula, the maintainer's own data, shown as Linear in its view | 2026-11-10, AfterNight 5bd712a | `ab87e0ae492c5495290ea8f25156715894ad75efcbfea3d9c0c8c4323a7b26c5` |
 | `assets/images/processes/masking/binarize.webp` | The Binarize task's column at its defaults, RGB/K at 0.50 in the joint mode, on the linear master after Histogram Transformation with Shadows and Midtones at 0.02, the preview on | linear | 2026-11-27, AfterNight 8bcf1d6 | `3942fba950d2d0826359462ff2f7d25765808b7cd2d92e98ab3a11ed02c811ba` |
 | `assets/images/processes/masking/mask-drawing.webp` | The Mask Drawing task's column on the linear master in the Autostretch display mode, with one rectangle drawn over the middle of the frame, still selected | linear | 2026-11-27, AfterNight 8bcf1d6 | `bd1c00953b5eff2edef06fed916712557b9c9464906ae9dd78ca7c4ddd684368` |
 | `assets/images/processes/masking/morphological-transformation.webp` | The Morphological Transformation task's column with Opening on a circular element of size 7 on the linear master after Histogram Transformation with Shadows and Midtones at 0.02, the preview on | A linear RGB master of the Carina Nebula, the maintainer's own data | 2026-12-23, AfterNight 584868e2 | `2d069e2489a80d1571ec0b7553ea8769a9af0bb1b1067a43bb188ab0d99c9eb3` |
@@ -479,27 +380,14 @@ its row with the one the second script prints.
 | `assets/images/processes/stacking-integration/image-stacking-before.webp` | The first bias, a crop at 100 % of the middle of the frame | One night of NGC 253 from a QHY183C color camera - 35 lights, 20 darks, 40 flats and 30 biases - from the project's sample data, after Histogram Transformation with Shadows 0.0270 and Highlights 0.0320, shown as Linear | 2026-11-10, AfterNight 5bd712a | `e66f79cd3303cb39969e5857a96e88b5100690bec585408746bf85f26e5096a1` |
 | `assets/images/processes/stacking-integration/image-stacking-after.webp` | The master bias of 30, the same crop at 100 % | One night of NGC 253 from a QHY183C color camera - 35 lights, 20 darks, 40 flats and 30 biases - from the project's sample data, after Histogram Transformation with Shadows 0.0270 and Highlights 0.0320, shown as Linear | 2026-11-10, AfterNight 5bd712a | `4e98443b624bb2cccf91a0d2f3c9bf4d21e240b51b76cf9e71e279c92d74c151` |
 | `assets/images/processes/stacking-integration/integration-report.webp` | The top of a run's report: the contents, the header with its four figures and the first issues of Needs attention | Narrowband frames of the Eagle Nebula (Ha, OIII, SII) and their flats, from the project's sample data, stacked by Image Integration Lite at the defaults; the report of that run as Chrome shows it at 1,440 px in the dark theme | 2026-11-11, AfterNight 2125a3c | `14855656851c4c3958148a39ed6621206c7f9c6012a37d1f2a31392ece42885b` |
-| `assets/images/processes/stacking-integration/integration-report-master.webp` | The picture section of one master's file in a run's report: the stretched preview, the spread of its samples and its statistics | Narrowband frames of the Eagle Nebula (Ha, OIII, SII) and their flats, from the project's sample data, stacked by Image Integration Lite at the defaults; the report of that run as Chrome shows it at 1,440 px in the dark theme | 2026-11-11, AfterNight 2125a3c | `5af31a5376501ee49d1ca1c38868020cc7fafdaefc21dce814dd17c791ea8c89` |
-| `assets/images/processes/stacking-integration/integration-report-lights.webp` | The chart of one master's lights in a run's report, on its FWHM measure | Narrowband frames of the Eagle Nebula (Ha, OIII, SII) and their flats, from the project's sample data, stacked by Image Integration Lite at the defaults; the report of that run as Chrome shows it at 1,440 px in the dark theme | 2026-11-11, AfterNight 2125a3c | `4b7462e8f54dcf2c988ab38f42b419f327c9aa2db1898c0d934c222f17d09c99` |
-| `assets/images/processes/stacking-integration/image-integration-lite-after.webp` | The Ha master of 25 lights the Lite recipe wrote, the same crop at 100 % in the Linear display, after Histogram Transformation at Shadows 0.03 and Midtones 0.02 | No image | 2026-11-24, AfterNight ca1c7ef | `7076652d6a0478b0c19e06229491738c2c9efbc1f770b61e14ea6f59cf2a32ad` |
-| `assets/images/processes/stacking-integration/image-integration-lite-before.webp` | One registered Ha light the Lite recipe wrote, the middle at 100 % in the Linear display, after Histogram Transformation at Shadows 0.03 and Midtones 0.02 | No image | 2026-11-24, AfterNight ca1c7ef | `88b6d77c06a7c26fc98b48df18adcab7da28f71a38004733b5b32853bc69bc90` |
 | `assets/images/processes/stacking-integration/image-integration-lite.webp` | The Image Integration Lite task with the Eagle Nebula lights and flats added from their folders and the output folder chosen, ready to run | eagle | 2026-11-27, AfterNight 8bcf1d6 | `9dfcdd00366f0a8c7e2dddd08f922373392af06e68fd7d9f7332bb91587b678f` |
 | `assets/images/processes/stacking-integration/image-integration-stacking.webp` | The Image Integration task on its Stacking stage after a run on the NGC 253 set with every setting at its default, the run's view closed: two integration groups and the measured lights of the first | ngc253 | 2026-11-27, AfterNight 8bcf1d6 | `47479abc7dda460185dda6d0fdd3f0ddd7170d63f25681a586c85b0bd685b740` |
 | `assets/images/processes/stacking-integration/image-integration.webp` | Image Integration's page holding the NGC 253 set, its frames grouped by type and filter | ngc253; work | 2026-11-24, AfterNight ca1c7ef | `9037219758387dc3ae126ac23f2605f5bbbf257aab1140e75e5106b8d624dd8f` |
 | `assets/images/processes/stacking-integration/image-list-analyzer.webp` | The Image List Analyzer task with the 35 raw lights of NGC 253, in Date order, optimized for playback and measured, showing the first | The NGC 253 color-camera set of the workflow pages: a folder of lights, darks, flats and bias frames, the maintainer's own data | 2026-12-26, AfterNight 713d6eda | `20877e167253c77789c5543a9886d4d7f724b79c1edd045d74c241c534f3d795` |
 | `assets/images/processes/stacking-integration/image-stacking.webp` | The Image Stacking task after stacking the 30 biases of NGC 253 into master_bias.fit, every other value as it opens | The NGC 253 color-camera set of the workflow pages: a folder of lights, darks, flats and bias frames, the maintainer's own data | 2026-12-23, AfterNight 584868e2 | `4135101985779f38c7eaee29441390b5b8f01753ea9cf57ef97c9ca45b33b9fb` |
 
-## Offline Runtime Policy
+## Offline use
 
-`docs/user-guide/mkdocs.yml` references Mermaid and MathJax through local assets
-under `assets/javascripts/`. Mermaid fences use the project `an-mermaid` host,
-which the local initializer renders from the trusted, repository-authored
-source with strict security. MathJax loads its
-fonts and font data from `assets/javascripts/mathjax/fonts/`, where
-`mathjax-config.js` points it; its default is jsDelivr. The configuration also
-turns semantic enrichment off, because its speech worker is made from a `blob:`
-URL that a page opened from disk may not load, and gives screen readers
-assistive MathML instead. Do not add CDN fallbacks to the documentation build;
-installer-bundled documentation must remain usable when opened from disk
-without network access, which `node build/scripts/render_user_guide.cjs
---offline` checks.
+The installers bundle the built guide and Help opens it from disk, so nothing a page loads comes from the network: the
+theme's scripts, its styles and its fonts are files of the guide, listed above.
+`node build/scripts/render_user_guide.cjs --offline` checks it in a browser with the network blocked.

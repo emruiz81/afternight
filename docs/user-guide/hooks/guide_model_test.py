@@ -28,18 +28,11 @@ GUIDE_DIR = pathlib.Path(__file__).resolve().parents[1]
 PROCESS_PAGE = """---
 kind: process
 menu: Process > Intensity Transformations > Histogram Transformation
-summary: >-
-  Maps the image through a shadows, midtones and highlights transfer.
-data_in: linear
-data_out: nonlinear
-destructive: true
 preview: real-time
 sequences: true
 masks: post-blend
 external: none
-glance:
-  enabled: An image view is active.
-  inputs: One image or sequence view.
+glance: {state: Any image.}
 derived: false
 ---
 # Histogram Transformation
@@ -74,14 +67,14 @@ class FrontMatterTests(TempDir):
         front = model.split_front_matter(PROCESS_PAGE)
         self.assertTrue(front.present)
         self.assertIsNone(front.error)
-        self.assertEqual(front.meta['preview'], 'real-time')
-        self.assertIs(front.meta['destructive'], True)
-        self.assertEqual(front.meta['summary'], 'Maps the image through a shadows, midtones and highlights transfer.')
-        self.assertEqual(front.key_lines['kind'], 2)
+        self.assertEqual(front.meta['kind'], 'process')
+        self.assertIs(front.meta['sequences'], True)
+        self.assertEqual(front.meta['glance'], {'state': 'Any image.'})
         self.assertEqual(front.key_lines['menu'], 3)
-        self.assertNotIn('enabled', front.key_lines)
+        self.assertEqual(front.key_lines['derived'], 9)
+        self.assertNotIn('state', front.key_lines)
+        self.assertEqual(front.body_line, 11)
         self.assertTrue(front.body.startswith('# Histogram Transformation'))
-        self.assertEqual(front.body_line, 18)
 
     def test_a_dotted_end_line_closes_the_front_matter_as_mkdocs_allows(self):
         front = model.split_front_matter('---\nkind: reference\n...\n# Title\n')
@@ -119,11 +112,11 @@ class SchemaTests(unittest.TestCase):
     def test_the_least_each_kind_needs_is_valid(self):
         self.assertEqual(self.problems(**self.HOME), [])
         self.assertEqual(self.problems(kind='catalog', summary='Every process.'), [])
-        self.assertEqual(self.problems(kind='process', summary='Crops.', menu='Process > Geometry > Crop'), [])
-        self.assertEqual(self.problems(kind='interface', summary='The viewer.'), [])
-        self.assertEqual(self.problems(kind='tutorial', summary='A first stack.', needs=[]), [])
-        self.assertEqual(self.problems(kind='workflow', summary='Broadband.'), [])
-        self.assertEqual(self.problems(kind='reference', summary='Formats.'), [])
+        self.assertEqual(self.problems(kind='process', menu='Process > Geometry > Crop'), [])
+        self.assertEqual(self.problems(kind='interface'), [])
+        self.assertEqual(self.problems(kind='tutorial'), [])
+        self.assertEqual(self.problems(kind='workflow'), [])
+        self.assertEqual(self.problems(kind='reference'), [])
 
     def test_an_unknown_kind_is_refused_and_nothing_else_is_judged(self):
         self.assertEqual(self.problems(kind='component', bogus=1), [('kind', "`kind` is 'component'; it must be one "
@@ -131,45 +124,46 @@ class SchemaTests(unittest.TestCase):
                                                                              "tutorial, workflow, reference")])
 
     def test_an_unknown_key_is_refused(self):
-        self.assertIn((('title'), 'unknown key `title`'), self.problems(kind='reference', summary='S.', title='T'))
+        self.assertIn((('title'), 'unknown key `title`'), self.problems(kind='reference', title='T'))
 
     def test_a_key_of_another_kind_is_refused(self):
         self.assertIn(('masks', '`masks` does not apply to a reference page'),
-                      self.problems(kind='reference', summary='S.', masks='none'))
+                      self.problems(kind='reference', masks='none'))
 
     def test_a_missing_required_key_is_named(self):
-        self.assertIn('a process page needs `menu`', self.messages(kind='process', summary='S.'))
+        self.assertIn('a process page needs `menu`', self.messages(kind='process'))
         self.assertEqual(self.messages(kind='home'), ['a home page needs `starts`', 'a home page needs `wants`',
                                                       'a home page needs `more`'])
-        self.assertEqual(self.messages(kind='tutorial', summary='Installing.'), [])
+        self.assertEqual(self.messages(kind='tutorial'), [])
         self.assertEqual(self.messages(kind='reference'), [])
 
-    def test_an_older_page_is_one_that_states_its_summary(self):
-        self.assertTrue(model.is_older({'kind': 'process', 'summary': 'S.'}))
-        self.assertFalse(model.is_older({'kind': 'process'}))
-        self.assertFalse(model.is_older({'kind': 'catalog', 'summary': 'S.'}))
+    def test_only_the_catalog_states_a_summary(self):
+        self.assertIn(('summary', '`summary` does not apply to a process page'),
+                      self.problems(kind='process', menu='Process > A', summary='S.'))
 
     def test_a_menu_is_a_path_or_a_list_of_paths(self):
-        valid = dict(kind='process', summary='S.')
+        valid = dict(kind='process')
         self.assertEqual(self.problems(menu=['Process > A > B', 'Image > C'], **valid), [])
         for menu in ('Process>A', 'Process >  A', ' > A', [], ['Process > A', 'Process > A'], 3):
             with self.subTest(menu=menu):
                 self.assertEqual([key for key, _ in self.problems(menu=menu, **valid)], ['menu'])
 
     def test_enumerations_and_booleans_take_only_their_values(self):
-        valid = dict(kind='process', summary='S.', menu='Process > A')
-        for key, value in (('data_in', 'raw'), ('data_out', True), ('preview', 'live'), ('masks', 'yes'),
-                           ('destructive', 'yes'), ('sequences', 1), ('derived', 'true'), ('external', '')):
+        valid = dict(kind='process', menu='Process > A')
+        for key, value in (('preview', 'live'), ('masks', 'yes'), ('sequences', 1), ('derived', 'true'),
+                           ('external', '')):
             with self.subTest(key=key):
                 self.assertEqual([found for found, _ in self.problems(**{key: value}, **valid)], [key])
 
-    def test_glance_holds_only_its_four_texts(self):
-        valid = dict(kind='process', summary='S.', menu='Process > A')
+    def test_glance_states_the_image_a_process_suits_and_nothing_else(self):
+        valid = dict(kind='process', menu='Process > A')
         self.assertEqual(self.problems(glance={'state': 'Linear.'}, **valid), [])
-        self.assertEqual([key for key, _ in self.problems(glance={'when': 'Now.'}, **valid)], ['glance'])
+        for glance in ({}, {'state': ''}, {'inputs': 'One image.'}, {'state': 'Linear.', 'inputs': 'One image.'}, 'Linear.'):
+            with self.subTest(glance=glance):
+                self.assertEqual([key for key, _ in self.problems(glance=glance, **valid)], ['glance'])
 
     def test_controls_ignore_names_a_label_and_a_reason(self):
-        valid = dict(kind='process', summary='S.', menu='Process > A')
+        valid = dict(kind='process', menu='Process > A')
         self.assertEqual(self.problems(controls_ignore=[{'label': 'Zoom', 'reason': 'Shared.'}], **valid), [])
         self.assertEqual([key for key, _ in self.problems(controls_ignore=[{'label': 'Zoom'}], **valid)],
                          ['controls_ignore'])
@@ -183,23 +177,6 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(model.menu_paths({'menu': 'A > B'}), ['A > B'])
         self.assertEqual(model.menu_paths({'menu': ['A > B', 'C']}), ['A > B', 'C'])
         self.assertEqual(model.menu_paths({}), [])
-
-    def test_page_runtimes_are_a_class_and_its_scripts_in_order(self):
-        self.assertEqual(model.page_runtimes(None), ([], None))
-        self.assertEqual(model.page_runtimes([]), ([], None))
-        runtimes, problem = model.page_runtimes([{'class': 'an-mermaid', 'scripts': ['js/a.js', 'js/b.js']},
-                                                 {'class': 'arithmatex', 'scripts': ['js/c.js']}])
-        self.assertIsNone(problem)
-        self.assertEqual(runtimes, [model.Runtime('an-mermaid', ('js/a.js', 'js/b.js')),
-                                    model.Runtime('arithmatex', ('js/c.js',))])
-        for stated in ('js/a.js', [{'class': 'a'}], [{'class': 'a', 'scripts': []}],
-                       [{'class': 'a', 'scripts': 'a.js'}], [{'class': 'a b', 'scripts': ['a.js']}],
-                       [{'class': 'a', 'scripts': ['/a.js']}], [{'class': 'a', 'scripts': ['../a.js']}],
-                       [{'class': 'a', 'scripts': ['a.css']}],
-                       [{'class': 'a', 'scripts': ['a.js'], 'defer': True}],
-                       [{'class': 'a', 'scripts': ['a.js']}, {'class': 'a', 'scripts': ['b.js']}]):
-            with self.subTest(stated=stated):
-                self.assertEqual(model.page_runtimes(stated), ([], model.RUNTIMES_SHAPE))
 
     HOME = {'kind': 'home', 'starts': [{'title': 'Install', 'text': 'Set it up.', 'page': 'start/install.md'}],
             'wants': [{'want': 'Remove the stars', 'pages': ['processes/starnet.md']}],
@@ -223,10 +200,10 @@ class SchemaTests(unittest.TestCase):
                 self.assertEqual([found for found, _ in self.problems(**dict(self.HOME, **{key: value}))], [key])
 
     def test_a_pages_search_words_are_distinct_phrases(self):
-        self.assertEqual(self.problems(kind='reference', summary='S.', search=['remove stars', 'starless']), [])
+        self.assertEqual(self.problems(kind='reference', search=['remove stars', 'starless']), [])
         for words in ([], 'starless', [''], ['Starless', 'starless'], [3]):
             with self.subTest(words=words):
-                self.assertEqual([key for key, _ in self.problems(kind='reference', summary='S.', search=words)],
+                self.assertEqual([key for key, _ in self.problems(kind='reference', search=words)],
                                  ['search'])
 
 
@@ -247,16 +224,14 @@ class NavTests(TempDir):
         ])
 
     def test_the_guide_navigates_each_of_its_pages_once_in_a_group(self):
-        # The number of pages is not held: a page that outgrows its budget splits off a reference page.
         config = model.load_config(str(GUIDE_DIR))
         entries = model.nav_entries(config)
         # A process of two menus is in two groups.
         placed = [(entry.groups, entry.path) for entry in entries]
         self.assertEqual(len(set(placed)), len(placed))
         paths = {entry.path for entry in entries}
-        self.assertGreaterEqual(len(paths), 113)
         docs = pathlib.Path(model.docs_dir(str(GUIDE_DIR), config))
-        self.assertEqual([path for path in sorted(paths) if not (docs / path).is_file()], [])
+        self.assertEqual(sorted(paths), sorted(page.relative_to(docs).as_posix() for page in docs.rglob('*.md')))
 
 
 class BodyTests(unittest.TestCase):
@@ -264,18 +239,6 @@ class BodyTests(unittest.TestCase):
         body = ('# Title\n\n## Section\n\n```bash\n# a comment\n```\n\n    ```python\n    # also code\n    ```\n'
                 'Text with `# not a heading`.\n<h1 class="x">HTML title</h1>\n#\n')
         self.assertEqual(model.h1_lines(body, first_line=10), [10, 22, 23])
-
-    def test_a_section_is_found_by_its_heading_with_its_line_and_text(self):
-        body = ('# Title\n\nOpening.\n\n## Steps\n\n1. One.\n\n```markdown\n## Credits\n- Not this one.\n```\n\n'
-                '## Credits ##\n\n- The upstream work.\n\n### Papers\n\n- A paper.\n\n## Related\n\n- A page.\n')
-        self.assertEqual(model.section(body, 'Credits', first_line=10),
-                         (23, '- The upstream work.\n\n### Papers\n\n- A paper.'))
-        self.assertEqual(model.section(body, 'Related'), (22, '- A page.'))
-        self.assertIsNone(model.section(body, 'Controls'))
-
-    def test_a_section_of_comments_and_blank_lines_has_no_text(self):
-        body = '# Title\n\n## Credits\n\n<!-- to be\nwritten -->\n\n# Another title\n\nText.\n'
-        self.assertEqual(model.section(body, 'Credits'), (3, ''))
 
     def test_image_references_read_markdown_and_html_outside_code(self):
         body = ('![A window](../../assets/images/a.png)\n'
@@ -287,21 +250,21 @@ class BodyTests(unittest.TestCase):
 
 
 class FenceTests(unittest.TestCase):
-    BODY = ('Text.\n\n```figure\nimage: ../assets/a.png\nalt: A.\ncaption: C.\n```\n\n'
-            '    ```controls\n    - name: A\n    ```\n\n'
+    BODY = ('Text.\n\n```figure\nimage: ../assets/a.png\nalt: A.\n```\n\n'
+            '    ```bash\n    ls\n    ```\n\n'
             '````markdown\n```figure\nimage: ../assets/shown.png\n```\n````\n\n'
             '~~~ { .python title="x" }\nprint()\n~~~\n\n```\nplain\n```\n')
 
     def test_fence_blocks_are_found_with_their_line_and_language(self):
         blocks = model.fence_blocks(self.BODY, first_line=10)
         self.assertEqual([(language, line) for language, line, _ in blocks],
-                         [('figure', 12), ('controls', 18), ('markdown', 22), ('python', 28)])
-        self.assertEqual(blocks[0][2], 'image: ../assets/a.png\nalt: A.\ncaption: C.')
-        self.assertEqual(blocks[1][2], '    - name: A')
+                         [('figure', 12), ('bash', 17), ('markdown', 21), ('python', 27)])
+        self.assertEqual(blocks[0][2], 'image: ../assets/a.png\nalt: A.')
+        self.assertEqual(blocks[1][2], '    ls')
 
     def test_a_figure_blocks_images_are_images_the_page_shows(self):
         self.assertEqual(model.image_references(self.BODY, first_line=10), [(13, '../assets/a.png')])
-        pair = '```figure\nimages:\n  - {image: a.png, alt: A, label: Before}\n  - image: b.webp\ncaption: C\n```\n'
+        pair = '```figure\nimages:\n  - {image: a.png, alt: A, label: Before}\n  - image: b.webp\n```\n'
         self.assertEqual(model.image_references(pair), [(3, 'a.png'), (4, 'b.webp')])
         self.assertEqual(model.figure_images('image: [unclosed'), [])
         self.assertEqual(model.figure_images('- a list'), [])
@@ -418,7 +381,7 @@ class ImageDensityTests(TempDir):
 
 PROSE = """# Title
 
-Opening with `code` and \\( x^2 \\) and a [link](../page.md "Title").
+Opening with `code` and a [link](../page.md "Title").
 
 <!-- a note
 over two lines -->
@@ -434,10 +397,6 @@ over two lines -->
 ## Not a heading
 1. Not an item
 ```
-
-\\[
-E = mc^2 \\tag{1}
-\\]
 
 ### Sub ##
 
@@ -477,16 +436,15 @@ class ProseTests(unittest.TestCase):
         opening = self.by_number[12]
         self.assertEqual(len(opening), len(PROSE.split('\n')[2]))
         self.assertIn('Opening with `code` and ', opening)
-        self.assertNotIn('x^2', opening)
 
-    def test_code_blocks_comments_and_math_say_nothing(self):
+    def test_code_blocks_and_comments_say_nothing(self):
         said = '\n'.join(text for _, text in self.lines)
-        for unsaid in ('Not a heading', 'Not an item', 'a note', 'two lines', 'mc^2'):
+        for unsaid in ('Not a heading', 'Not an item', 'a note', 'two lines'):
             self.assertNotIn(unsaid, said)
 
     def test_headings_are_read_without_their_attributes_and_closing_marks(self):
         self.assertEqual([(heading.level, heading.title, heading.line) for heading in model.headings(self.lines)],
-                         [(1, 'Title', 10), (2, 'Steps', 17), (3, 'Sub', 33)])
+                         [(1, 'Title', 10), (2, 'Steps', 17), (3, 'Sub', 29)])
 
     def test_section_lines_run_to_the_next_heading_of_the_level_or_above(self):
         found = model.headings(self.lines)
@@ -497,11 +455,11 @@ class ProseTests(unittest.TestCase):
 
     def test_ordered_items_and_bullets_are_the_top_level_ones(self):
         self.assertEqual(model.ordered_items(self.lines), [(19, '**One.** First.'), (20, '**Two.** Second,')])
-        self.assertEqual(model.bullets(self.lines), [(35, 'A bullet'), (36, '[ ] A task')])
+        self.assertEqual(model.bullets(self.lines), [(31, 'A bullet'), (32, '[ ] A task')])
 
     def test_a_table_is_its_header_and_its_rows_past_code_spans_and_escaped_bars(self):
         self.assertEqual(model.tables(self.lines), [
-            (53, ['A', 'B `x|y`', 'C \\| c'], [(55, ['1', '2', '3']), (56, ['4', '5', '6'])])])
+            (49, ['A', 'B `x|y`', 'C \\| c'], [(51, ['1', '2', '3']), (52, ['4', '5', '6'])])])
         self.assertEqual(model.tables([(1, 'A | B'), (2, '--- | ---'), (3, '1 | 2'), (4, ''), (5, 'x | y')]),
                          [(1, ['A', 'B'], [(3, ['1', '2'])])])
         self.assertEqual(model.tables([(1, 'not | a table'), (2, 'just text')]), [])
@@ -551,57 +509,31 @@ class ProseTests(unittest.TestCase):
         self.assertIn('this', said)
 
     def test_inline_images_are_the_ones_outside_figure_blocks(self):
-        body = '![A](a.png)\n\n```figure\nimage: b.png\nalt: B.\ncaption: C.\n```\n\n<img src="c.png" alt="">\n'
-        self.assertEqual(model.inline_images(body, 5), [(5, 'a.png'), (13, 'c.png')])
+        body = '![A](a.png)\n\n```figure\nimage: b.png\nalt: B.\n```\n\n<img src="c.png" alt="">\n'
+        self.assertEqual(model.inline_images(body, 5), [(5, 'a.png'), (12, 'c.png')])
 
 
 class BlockTests(unittest.TestCase):
     def test_a_figure_is_read_as_written(self):
-        figure = model.read_figure('image: a.png\nalt: An image.\ncaption: A caption.\npins:\n  - {n: 2, x: 1, y: 1}\n'
-                                   '  - {n: two, x: 1, y: 1}\n')
-        self.assertEqual(figure, {'pair': False, 'caption': 'A caption.', 'pins': [2], 'owed': False,
-                                  'images': [{'image': 'a.png', 'alt': 'An image.', 'label': ''}]})
+        figure = model.read_figure('image: a.png\nalt: An image.\npins:\n  - {n: 2, x: 1, y: 1}\n')
+        self.assertEqual(figure, {'pair': False, 'images': [{'image': 'a.png', 'alt': 'An image.', 'label': ''}]})
 
     def test_a_pair_is_read_with_its_labels_and_what_it_lacks_is_empty(self):
         figure = model.read_figure('images:\n  - image: a.png\n    label: Before\n  - image: b.png\n    alt: After.\n')
         self.assertTrue(figure['pair'])
-        self.assertEqual(figure['caption'], '')
         self.assertEqual([image['alt'] for image in figure['images']], ['', 'After.'])
 
     def test_a_block_that_is_no_mapping_is_not_read(self):
         self.assertIsNone(model.read_figure('- a\n- b\n'))
         self.assertIsNone(model.read_figure('image: [open\n'))
 
-    def test_block_texts_are_the_sentences_under_the_keys_asked_for(self):
-        source = ('window: Levels\ncontrols:\n  - name: Black point\n    kind: spinbox\n    effect: Higher maps more '
-                  'to black.\n    widget: {min: 0, max: 1}\n  - name: Channel\n    note: >-\n      A mono image '
-                  'shows Grayscale.\n')
-        self.assertEqual(model.block_texts(source, ('effect', 'note')),
-                         [(5, 'effect', 'Higher maps more to black.'), (8, 'note', 'A mono image shows Grayscale.')])
-        self.assertEqual(model.block_texts('effect: [open\n', ('effect',)), [])
-
-    def test_a_controls_block_is_read_as_written_with_the_line_of_each_control(self):
-        block = model.read_controls('window: Levels\ncontrols:\n  - name: Black point\n    kind: spinbox\n    default: '
-                                    '"0.25"\n    widget: {min: 0, max: 1}\n    effect: Higher.\n  - name: Channel\n    '
-                                    'object: channelSelector\n    kind: combo\n    default: RGB\n    options: [RGB, '
-                                    'Off]\n')
-        self.assertEqual(block['window'], 'Levels')
-        self.assertEqual(block['controls'], [
-            {'line': 3, 'name': 'Black point', 'kind': 'spinbox', 'default': '0.25', 'object': None,
-             'widget': {'min': '0', 'max': '1'}, 'options': None},
-            {'line': 8, 'name': 'Channel', 'kind': 'combo', 'default': 'RGB', 'object': 'channelSelector',
-             'widget': {}, 'options': ['RGB', 'Off']}])
-
-    def test_a_plain_list_of_controls_has_no_window_and_what_a_control_lacks_is_none(self):
-        block = model.read_controls('- name: Apply\n  kind: button\n')
-        self.assertIsNone(block['window'])
-        self.assertEqual(block['controls'][0]['default'], None)
-        self.assertEqual(block['controls'][0]['line'], 1)
-
-    def test_a_block_that_is_no_list_of_controls_is_not_read(self):
-        for source in ('window: Levels\n', 'controls: none\n', '- Apply\n', 'name: [open\n'):
-            with self.subTest(source):
-                self.assertIsNone(model.read_controls(source))
+    def test_block_texts_are_the_texts_under_the_keys_asked_for(self):
+        source = ('images:\n  - image: a.png\n    alt: >-\n      The master before.\n    label: Before\n'
+                  '  - {image: b.png, alt: After., label: After}\n')
+        self.assertEqual(model.block_texts(source, ('alt', 'label')),
+                         [(3, 'alt', 'The master before.'), (5, 'label', 'Before'), (6, 'alt', 'After.'),
+                          (6, 'label', 'After')])
+        self.assertEqual(model.block_texts('alt: [open\n', ('alt',)), [])
 
 
 def ui_file(identifier='tone.actionLevels', title='Levels <{image}>', controls=None):
@@ -658,7 +590,7 @@ class UiInventoryTests(TempDir):
                 ('tone.actionLevels.json', '[]', 'an inventory states `id`, `window` and `controls`'),
                 ('other.json', ui_file(), 'the file is named by its `id`'),
                 ('tone.actionLevels.json', ui_file(controls=[dict(control, kind='dial')]), 'the unknown kind \'dial\''),
-                ('tone.actionLevels.json', ui_file(controls=[dict(control, colour='red')]), 'the unknown key `colour`'),
+                ('tone.actionLevels.json', ui_file(controls=[dict(control, color='red')]), 'the unknown key `color`'),
                 ('tone.actionLevels.json', ui_file(controls=[dict(control, visible='yes')]), '`visible` is \'yes\''),
                 ('tone.actionLevels.json', ui_file(controls=[dict(control, min=True)]), '`min` is True'),
                 ('tone.actionLevels.json', ui_file(controls=[{'label': 'A', 'kind': 'check', 'object': 'a',
@@ -814,7 +746,7 @@ class LimitsTests(TempDir):
                 ('words: 250', 'words: 250\nsteps: 9', 'the file states `words`, `pages`'),
                 ('  interface/settings-dialog.md: ', '  Settings: ', '`pages` is a mapping of pages'),
                 ('  interface/settings-dialog.md: ', '  interface/settings-dialog.md: many # ', '`pages` is a mapping'),
-                ('every_process: [Target Image, Preview]', 'every_process: Preview', '`every_process` is a list'),
+                ('every_process: [', 'every_process: Preview # [', '`every_process` is a list'),
                 ('  max_bytes: 409600', '  max_bytes: 400 KB', '`images` states'),
         ):
             with self.subTest(new):

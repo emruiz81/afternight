@@ -267,10 +267,6 @@ alt: The Histogram Transformation task, described for a reader who cannot see it
 
 Then run `check_user_guide.py --page <page>` and the strict build.
 
-A picture written before it is taken adds `owed: true` to its block, and the page shows a frame holding its
-description until then. `check_user_guide.py --owed` lists the pictures still owed; when one is committed, its block
-drops `owed`, and the check refuses a block that is owed and whose picture exists.
-
 **When to capture.** At the start of a batch of pages, so that the writer describes the window they are looking at.
 And again whenever a window changes: the inventory test of the application's windows fails when a control is added,
 removed or changed, and the test of the main window's own parts fails when one of them changes; the picture of what

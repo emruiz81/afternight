@@ -1,0 +1,31 @@
+# The addresses the guide had and has no more, and where each leads now: `<old address>: <new address>`, relative to the
+# site's root. hooks/guide_redirects.py writes a page at each old address, so a link or a bookmark made while the page
+# was there still finds what took its place. A page that goes or moves gets its line here in the same change.
+extensions/extension-marketplace-reference.html: extensions/using-extensions.html
+extensions/extension-marketplace.html: extensions/using-extensions.html
+extensions/extension-tasks.html: extensions/using-extensions.html#use-one
+extensions/using-extensions-reference.html: extensions/using-extensions.html
+getting-started/supported-formats.html: interface/saving-and-exporting.html#every-format
+interface/appearance.html: interface/settings-dialog.html#interface
+interface/command-palette.html: interface/overview.html#find-anything
+interface/docking-panels.html: interface/workspaces.html
+interface/fits-header-viewer.html: interface/readout.html#image
+interface/home.html: interface/overview.html#home
+interface/image-histogram.html: interface/readout.html#histogram
+interface/image-statistics.html: interface/readout.html#statistics
+interface/image-summary.html: interface/readout.html#image
+interface/integration-hub.html: processes/stacking-integration/image-integration.html
+interface/log-viewer.html: reference/troubleshooting.html#see-what-happened
+interface/rail-and-places.html: interface/overview.html#the-buttons
+interface/settings-dialog-reference.html: interface/settings-dialog.html
+interface/tasks-reference.html: interface/tasks.html
+interface/top-bar-and-menus.html: interface/overview.html#the-buttons
+processes/analysis/image-blend-reference.html: processes/analysis/image-blend.html
+processes/calibration/image-calibration-reference.html: processes/calibration/image-calibration.html
+processes/registration-alignment/image-registration-reference.html: processes/registration-alignment/image-registration.html
+processes/stacking-integration/image-integration-reference.html: processes/stacking-integration/image-integration.html
+processes/stacking-integration/image-stacking-reference.html: processes/stacking-integration/image-stacking.html
+processes/stretching/gh-transformation-reference.html: processes/stretching/gh-transformation.html
+reference/file-formats.html: interface/saving-and-exporting.html#every-format
+reference/retired-processes.html: getting-started/coming-from-1-1.html#processes-that-are-gone
+reference/system-requirements.html: getting-started/installation.html#your-computer

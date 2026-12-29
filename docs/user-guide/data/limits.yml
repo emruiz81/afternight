@@ -1,18 +1,73 @@
 # The budgets of the guide's pages and what the checks need to know about the guide, for
 # build/scripts/tools/check_user_guide.py. docs/dev/USER_GUIDE_STYLE.md says how a page is written inside them.
 
-# The most words a page shows, counting everything the reader sees: tables, captions and headings as well. A page that
-# does not fit says too much. There is no least: a small process has a small page.
+# The most words a page shows, counting everything the reader sees: tables, headings and the labels of pictures as well.
+# A page that does not fit says too much. There is no least: a small process has a small page.
 words: 250
 
-# The pages with another budget: 500 for a medium process, 1,200 for a large one, 2,000 for Image Integration.
+# The pages with another budget: 500 for a medium process, 1,200 for a large one, 2,000 for Image Integration, and what a
+# page of another kind needs.
 pages:
-  processes/stacking-integration/image-integration-lite.md: 500
+  extensions/using-extensions.md: 700
+  getting-started/coming-from-1-1.md: 600
+  getting-started/first-launch.md: 350
+  getting-started/quick-start.md: 500
+  interface/annotate-image.md: 500
+  interface/astrometry-overlays.md: 400
+  interface/image-history.md: 400
+  interface/image-viewer.md: 500
+  interface/masks.md: 400
+  interface/overview.md: 600
+  interface/projects.md: 500
+  interface/readout.md: 600
+  interface/saving-and-exporting.md: 700
+  interface/sequences.md: 500
   interface/settings-dialog.md: 1500
+  interface/tasks.md: 700
+  interface/workspaces.md: 400
+  processes/analysis/image-blend.md: 500
+  processes/analysis/image-compare.md: 500
+  processes/background-extraction/auto-gradient-removal.md: 500
+  processes/background-extraction/background-extraction.md: 500
+  processes/calibration/image-calibration.md: 1200
+  processes/color-calibration/color-calibration.md: 500
+  processes/color-calibration/photometric-cc.md: 500
+  processes/color-calibration/spectrophotometric-cc.md: 1200
+  processes/color-composition/narrowband-palette-composer.md: 500
+  processes/color-composition/nb-color-mapper.md: 500
+  processes/color-composition/nbrgb-combination.md: 500
+  processes/masking/mask-drawing.md: 500
+  processes/multiscale/multiscale-linear.md: 500
+  processes/noise-reduction/deepsnr.md: 500
+  processes/pixel-math/pixel-math-reference.md: 900
+  processes/pixel-math/pixel-math.md: 1200
+  processes/registration-alignment/image-registration.md: 1200
+  processes/registration-alignment/plate-solving.md: 1200
+  processes/stacking-integration/image-integration-lite.md: 500
+  processes/stacking-integration/image-integration.md: 2000
+  processes/stacking-integration/image-list-analyzer.md: 500
+  processes/stacking-integration/image-stacking.md: 1200
+  processes/stacking-integration/integration-report.md: 500
+  processes/star-operations/star-mask.md: 500
+  processes/star-operations/star-profiler.md: 500
+  processes/star-operations/star-reduction.md: 500
+  processes/star-operations/starnet.md: 500
+  processes/stretching/curves-transformation.md: 500
+  processes/stretching/gh-transformation.md: 500
+  processes/stretching/statistical-stretch.md: 500
+  processes/utility/non-interactive-processes.md: 500
+  reference/command-line.md: 300
+  reference/glossary.md: 1800
+  reference/keyboard-shortcuts.md: 600
+  reference/troubleshooting.md: 1200
+  workflows/broadband-imaging.md: 800
+  workflows/mosaic-workflow.md: 600
+  workflows/narrowband-imaging.md: 700
+  workflows/planetary-imaging.md: 600
 
 # What the inventory of a window has and no process page repeats, beside its preview's toolbar and its Reset, Close and
 # Apply or OK: interface/tasks.md describes them once.
-every_process: [Target Image, Preview]
+every_process: [Target Image, Target image, Preview]
 
 # The pictures a page shows: PNG, WebP or JPEG, read from the file's own header. 409,600 bytes is 400 KB.
 images:

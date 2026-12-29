@@ -32,9 +32,6 @@
 
   Array.prototype.forEach.call(document.querySelectorAll(".prose pre > code"), function (code) {
     var pre = code.parentElement;
-    if (pre.classList.contains("an-mermaid")) {
-      return;
-    }
     var holder = pre.parentElement && pre.parentElement.classList.contains("highlight") ? pre.parentElement : null;
     if (!holder) {
       return;

@@ -28,7 +28,7 @@ theme:
   logo: assets/images/interface/logo.png
   favicon: assets/images/interface/favicon.png
 
-# The one hook file registers the guide's `controls` and `figure` blocks itself and writes the search index.
+# The one hook file registers the guide's `figure` block itself and writes the search index.
 hooks:
   - hooks/guide_hooks.py
 
@@ -54,91 +54,43 @@ extra:
   guide_download: getting-started/installation.md
   # What every process window shares, which a process page's settings end by linking.
   guide_every_process: interface/tasks.md
-  # The runtimes, which a page loads only when its content has an element of the class (hooks/guide_hooks.py).
-  # Mermaid is 1 MB to download and 3.5 MB to compile, and few pages have a diagram; MathJax is 0.3 MB and 1 MB, and
-  # many pages have no equation. Both are vendored, so a copy opened from disk needs no network.
-  guide_runtimes:
-    - class: an-mermaid
-      scripts:
-        - assets/javascripts/mermaid/mermaid.min.js
-        - assets/javascripts/mermaid/mermaid-init.js
-    - class: arithmatex
-      scripts:
-        # The configuration loads first: it points MathJax at its vendored fonts.
-        - assets/javascripts/mathjax/mathjax-config.js
-        - assets/javascripts/mathjax/tex-mml-chtml.js
 
+# What the pages use, and nothing else.
 markdown_extensions:
-  - abbr
   - admonition
   - attr_list
-  - def_list
-  - footnotes
-  - md_in_html
   - tables
   - toc:
       permalink: true
       toc_depth: 3
-  - pymdownx.arithmatex:
-      generic: true
-  - pymdownx.betterem
-  - pymdownx.caret
-  - pymdownx.critic
-  - pymdownx.details
   - pymdownx.highlight:
       anchor_linenums: true
       line_spans: __span
       pygments_lang_class: true
-  - pymdownx.inlinehilite
   - pymdownx.keys
-  - pymdownx.mark
-  - pymdownx.smartsymbols
-  - pymdownx.superfences:
-      custom_fences:
-        - name: mermaid
-          # Drawn by the vendored runtime (mermaid-init.js), so a copy opened from file:// needs no network.
-          class: an-mermaid
-          format: !!python/name:pymdownx.superfences.fence_code_format
-  - pymdownx.tabbed:
-      alternate_style: true
-  - pymdownx.tilde
+  - pymdownx.superfences
 
 nav:
   - Home: index.md
   - Get started:
       - Install: getting-started/installation.md
-      - First Launch: getting-started/first-launch.md
-      - Quick Start: getting-started/quick-start.md
-      - Coming from 1.1: getting-started/coming-from-1-1.md
+      - First steps: getting-started/first-launch.md
+      - Stack your first image: getting-started/quick-start.md
+      - "What's new in 2.0": getting-started/coming-from-1-1.md
   - Use AfterNight:
-      - The Main Window: interface/overview.md
-      - Home: interface/home.md
-      - The Rail and Its Places: interface/rail-and-places.md
-      - Top Bar and Menus: interface/top-bar-and-menus.md
-      - Command Palette: interface/command-palette.md
-      - Image Viewer: interface/image-viewer.md
-      - Docking Images: interface/docking-panels.md
-      - Workspaces: interface/workspaces.md
-      - Projects: interface/projects.md
-      - Saving and Exporting: interface/saving-and-exporting.md
-      - Supported Formats: getting-started/supported-formats.md
-      - Tasks: interface/tasks.md
-      - Tasks Reference: interface/tasks-reference.md
-      - Image History: interface/image-history.md
+      - The main window: interface/overview.md
+      - View an image: interface/image-viewer.md
+      - Open and save files: interface/saving-and-exporting.md
+      - Use a process: interface/tasks.md
+      - Undo and history: interface/image-history.md
       - Masks: interface/masks.md
-      - Sequences: interface/sequences.md
-      - Integration Hub: interface/integration-hub.md
-      - Readout: interface/readout.md
-      - Image Statistics: interface/image-statistics.md
-      - Histogram Analysis: interface/image-histogram.md
-      - Image and Sequence Summary: interface/image-summary.md
-      - FITS Header, EXIF and Astrometry: interface/fits-header-viewer.md
-      - Astrometry Overlays: interface/astrometry-overlays.md
+      - Image information: interface/readout.md
+      - Astrometry overlays: interface/astrometry-overlays.md
       - Annotate Image: interface/annotate-image.md
-      - Session Console: interface/log-viewer.md
-      - Appearance: interface/appearance.md
+      - Sequences: interface/sequences.md
+      - Arrange your images: interface/workspaces.md
+      - Projects: interface/projects.md
       - Settings: interface/settings-dialog.md
-      - Settings Reference: interface/settings-dialog-reference.md
   # The groups are the submenus of the application's Process menu, in its order and with the names it gives them, and
   # a group's pages are in the order of its entries. The Image menu's processes close the list.
   - Processes:
@@ -195,7 +147,6 @@ nav:
           - Color Saturation: processes/color-adjustment/color-saturation.md
           - Curves Transformation: processes/stretching/curves-transformation.md
           - Generalized Hyperbolic Transformation: processes/stretching/gh-transformation.md
-          - Generalized Hyperbolic Transformation Reference: processes/stretching/gh-transformation-reference.md
           - Histogram Transformation: processes/stretching/histogram-transformation.md
           - Statistical Stretch: processes/stretching/statistical-stretch.md
       - Mask Generation:
@@ -212,17 +163,13 @@ nav:
           - Total Variation Denoise Filter: processes/noise-reduction/total-variation-denoise.md
       - Pixel Math:
           - Pixel Math: processes/pixel-math/pixel-math.md
-          - Pixel Math Reference: processes/pixel-math/pixel-math-reference.md
+          - Pixel Math Functions: processes/pixel-math/pixel-math-reference.md
       - Preprocess:
           - Image Calibration: processes/calibration/image-calibration.md
-          - Image Calibration Reference: processes/calibration/image-calibration-reference.md
           - Image Registration: processes/registration-alignment/image-registration.md
-          - Image Registration Reference: processes/registration-alignment/image-registration-reference.md
           - Image Stacking: processes/stacking-integration/image-stacking.md
-          - Image Stacking Reference: processes/stacking-integration/image-stacking-reference.md
           - Image Integration: processes/stacking-integration/image-integration.md
-          - Image Integration Reference: processes/stacking-integration/image-integration-reference.md
-          - Image Integration Report: processes/stacking-integration/integration-report.md
+          - Integration report: processes/stacking-integration/integration-report.md
           - Image Integration Lite: processes/stacking-integration/image-integration-lite.md
       - Star Processing:
           - Starmask Recombination: processes/star-operations/starmask-recombination.md
@@ -231,7 +178,6 @@ nav:
           - Star Profiler: processes/star-operations/star-profiler.md
       - Utilities:
           - Image Blend: processes/analysis/image-blend.md
-          - Image Blend Reference: processes/analysis/image-blend-reference.md
           - Image Compare: processes/analysis/image-compare.md
           - Noise Generator: processes/utility/noise-generator.md
           - Image List Analyzer: processes/stacking-integration/image-list-analyzer.md
@@ -246,15 +192,7 @@ nav:
       - Mosaic: workflows/mosaic-workflow.md
   - Help:
       - Troubleshooting: reference/troubleshooting.md
-      - Keyboard Shortcuts: reference/keyboard-shortcuts.md
+      - Keyboard shortcuts: reference/keyboard-shortcuts.md
+      - Extensions: extensions/using-extensions.md
+      - Command line: reference/command-line.md
       - Glossary: reference/glossary.md
-      - System Requirements: reference/system-requirements.md
-      - File Formats: reference/file-formats.md
-      - Command Line: reference/command-line.md
-      - Extensions:
-          - Using Extensions: extensions/using-extensions.md
-          - Using Extensions Reference: extensions/using-extensions-reference.md
-          - Extensions in the Window: extensions/extension-tasks.md
-          - Extension Marketplace: extensions/extension-marketplace.md
-          - Extension Marketplace Reference: extensions/extension-marketplace-reference.md
-      - Processes Retired in 2.0: reference/retired-processes.md

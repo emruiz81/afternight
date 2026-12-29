@@ -25,32 +25,30 @@ Rules, each reported with its id:
       menu, sits on a page's `menu`, as the path itself or under a submenu the page names.
   R5  Every image a page shows exists, spelled with the file's own case: its Markdown and HTML images and the images of
       its `figure` blocks. An image under assets/images that no page, README.md or the site's logo and favicon uses is
-      a warning. A picture a `figure` block states `owed: true` for is not yet taken: it must not exist, it is counted
-      in the summary and listed by --owed, and --no-owed refuses it, for a build that must show every picture.
-  R6  Credits. A process page that states `derived: true` says whose work its result is computed with: a line that
-      opens with `Credits:`, on an older page a `## Credits` section that says something.
+      a warning.
+  R6  Credits. A process page that states `derived: true` says whose work its result is computed with, in a line that
+      opens with `Credits:`.
 
 R7-R14 hold the pages to docs/dev/USER_GUIDE_STYLE.md, with the budgets of data/limits.yml, the vocabulary of
-data/vocabulary.yml and the inventory of the process windows under data/ui/. A page that still states a `summary` is an
-older page, which that guide has not reached: of these rules it is held to R9, to R11, and to R14 as its
-`controls` blocks were written for it.
+data/vocabulary.yml and the inventory of the process windows under data/ui/.
 
   R7  Shape. A page opens with a sentence that says what it is for. A process page then has its steps, an ordered list
       before its first `##`, and at most two sections, `## Settings` and `## Good to know`, in that order, the second
       of at most five bullets; only its settings have `###` headings. No section of any page is empty, no heading is
       deeper than `###`, no page has an equation, and no list has a box to check: nothing keeps it. The home page and
       the catalog have nothing below their H1.
-  R8  Budget. The words a page shows - its text, tables and captions - are within its budget in data/limits.yml.
+  R8  Budget. The words a page shows - its text, its tables and the labels of its pictures - are within its budget in
+      data/limits.yml.
   R9  Vocabulary. The page says none of the forbidden words of data/vocabulary.yml - what cites its proof, names
-      code, dates the application or is not American English - in its prose, its front matter, its `controls` facets
-      and its captions, apart from what the allow-list states with a reason. An allowance its page does not use is a
-      warning. An HTML comment is a note for the page's authors, and is refused with them.
+      code, dates the application or is not American English - in its prose, its front matter and the texts of its
+      pictures, apart from what the allow-list states with a reason. An allowance its page does not use is a warning.
+      An HTML comment is a note for the page's authors, and is refused with them.
   R10 Pictures. Every picture is a `figure` block with an alternative text, and a process page has one picture of its
       window before its first section.
   R11 Image files. A picture a page shows is a PNG, WebP or JPEG file within the size and weight of data/limits.yml,
       with a row in the guide's media provenance.
   R12 A process page states what the website's list of processes reads from it: `preview`, `masks`, `sequences`,
-      `external`, the `state` of its `glance` - and whether it is `derived`.
+      `external`, `glance` - and whether it is `derived`.
   R14 Settings. The names a process page gives are the ones its windows show. The windows are the ones its `menu`
       reaches, and what they hold is their inventory under data/ui/, which a test of the application writes by opening
       every process window and fails on when a window changes. Every control of a window is named by the page - in the
@@ -60,9 +58,8 @@ older page, which that guide has not reached: of these rules it is held to R9, t
       the second column is a control, a choice or a tab of the window, unless it is a menu path or a link; "Default
       **0.9**", "On by default" and "Off by default" are the control's. Under a `###` heading that is the title of a tab
       or a group, a label is that tab's. The names of the Settings page are texts of the sources of the Settings window.
-      On an older page the names, kinds, defaults, numbers and choices of the `controls` blocks are the window's, and
-      the `controls` blocks of the older interface pages are held in the same way to the main window's own parts - the
-      rail, the top bar, the floating toolbar, the readout and the rest - which data/ui/shell/ records.
+      Over the whole guide, every control of the main window's own parts - the rail, the top bar, the floating toolbar,
+      the readout and the rest, which data/ui/shell/ records - is named by an interface page, in bold or as a heading.
 
   R15 Help pages. Help (F1) in a process window opens that process's page, which the application reads from the
       help table of ProcessRegistryBuiltins.cpp: a row per action, and one page for the non-interactive operations
@@ -86,7 +83,7 @@ older page, which that guide has not reached: of these rules it is held to R9, t
       every search, and first for at least as many of the searches as the file says.
 
 Usage, with the documentation toolchain's Python, which has PyYAML (docs/user-guide/.venv, made by the build helper):
-    python build/scripts/tools/check_user_guide.py [--guide docs/user-guide] [--page <page> ...] [--owed] [--no-owed]
+    python build/scripts/tools/check_user_guide.py [--guide docs/user-guide] [--page <page> ...]
                                                    [--site <site>] [--tokens <the website's assets/css/tokens.css>]
 
 R2-R14 hold every page, or with --page only the pages named (relative to the docs folder or to the working
@@ -123,7 +120,6 @@ MENU_TREE = 'src/AfterNightShellCore/actions/MenuTree.cpp'
 SETTINGS_WINDOW = 'src/AfterNightControls/controls/settings'
 SETTINGS_PAGE_MENU = 'Edit > Settings...'
 IMAGE_EXTENSIONS = ('.png', '.webp', '.jpg', '.jpeg', '.gif', '.svg')
-CREDITS = 'Credits'
 
 RULES = {
     'R1': 'built-site references',
@@ -159,12 +155,8 @@ DATA_DRAWN_KINDS = ('home', 'catalog')
 TASK_ITEM = re.compile(r'^\[[ xX]\][ \t]')
 # What a process page states for the website, beside the keys its schema asks for (R12).
 PROCESS_KEYS = ('preview', 'sequences', 'masks', 'external', 'glance', 'derived')
-# The sentences a block puts on the page, which R9 reads; a control's name, default and options are the window's own
-# words.
-BLOCK_PROSE = {
-    'controls': ('range', 'effect', 'enabled', 'tradeoff', 'scope', 'persistence', 'note'),
-    'figure': ('alt', 'caption', 'label'),
-}
+# The texts a `figure` block puts on the page, which R9 reads.
+FIGURE_TEXTS = ('alt', 'label')
 
 
 # What Node.js runs for R17: the search box's own script over the index a site was built with. It reads the searches as
@@ -655,10 +647,6 @@ def _covered_by(places, menu):
     return any(_covered(place, (menu,)) for place in places)
 
 
-def _article(kind):
-    return ('an %s' if kind[:1] in 'aeiou' else 'a %s') % kind
-
-
 def _count(count, singular, plural=None):
     return '%d %s' % (count, singular if count == 1 else plural or singular + 's')
 
@@ -676,7 +664,7 @@ def _meta_prose(meta):
             for item in value.values():
                 yield from texts(item)
 
-    for key in ('summary', 'external', 'glance', 'needs', 'starts', 'wants', 'more'):
+    for key in ('summary', 'external', 'glance', 'starts', 'wants', 'more'):
         for text in texts(meta.get(key)):
             yield key, text
 
@@ -709,14 +697,13 @@ class _Writing:
         self.check_vocabulary()
         if self.kind in DATA_DRAWN_KINDS:
             self.check_nothing_below_the_title()
-        elif self.model.is_older(self.meta):
-            self.check_controls()
         else:
             self.check_shape()
             self.check_budget()
             self.check_pictures()
             self.check_process_keys()
             self.check_settings()
+            self.note_shell_names()
 
     # --- Reading the page ---
 
@@ -798,7 +785,7 @@ class _Writing:
         words = model.count_words('\n'.join(text for _, text in self.lines))
         for language, _, source in self.fences:
             words += model.count_words(source) if language != 'figure' else sum(
-                model.count_words(text) for _, _, text in model.block_texts(source, ('caption', 'label')))
+                model.count_words(text) for _, _, text in model.block_texts(source, ('label',)))
         limit = self.limits.of(self.relative)
         self.check.word_counts[self.relative] = (words, limit)
         if words > limit:
@@ -811,8 +798,8 @@ class _Writing:
         said = [(number, model.without_addresses(text)) for number, text in self.lines]
         said += [(self.front.key_lines.get(key, 1), text) for key, text in _meta_prose(self.meta)]
         for language, line, source in self.fences:
-            said += [(line + offset, text) for offset, _, text in model.block_texts(source,
-                                                                                    BLOCK_PROSE.get(language, ()))]
+            if language == 'figure':
+                said += [(line + offset, text) for offset, _, text in model.block_texts(source, FIGURE_TEXTS)]
         # A comment says nothing to the reader: it is a note for the page's authors, which a page does not carry. The
         # lines of a fenced block are empty here, so a comment shown as code is not one.
         for (number, text), written in zip(self.lines, self.front.body.split('\n')):
@@ -865,10 +852,6 @@ class _Writing:
         for key in PROCESS_KEYS:
             if key not in self.meta:
                 self.report('R12', self.front.key_lines.get('kind', 1), 'a process page states `%s`' % key)
-        glance = self.meta.get('glance')
-        if isinstance(glance, dict) and 'state' not in glance:
-            self.report('R12', self.front.key_lines.get('glance', 1), '`glance` states no `state`, the image the '
-                        'process suits')
 
     # --- R14: the names of a page against its windows ---
 
@@ -931,6 +914,12 @@ class _Writing:
                             (window.name, _KIND_WORDS[control.kind], control.label, _whereabouts(window, control)))
         self._report_unused(ignores, 'the page\'s windows do not have it, or the page names it')
 
+    def note_shell_names(self):
+        """Keeps what an interface page names, for the rule that holds the whole guide to the main window's parts."""
+        if self.kind == 'interface':
+            named = [name for _, text in self.lines for name in BOLD.findall(self.model.without_links(text))]
+            self.check.shell_named.update(map(_spoken_name, named + [heading.title for heading in self.headings]))
+
     def _check_row(self, number, text, controls, names, labels, others):
         """The names and the default a row's text states, against the controls the row is of."""
         for name in BOLD.findall(STATED_DEFAULT.sub('', self.model.without_links(text))):
@@ -963,8 +952,6 @@ class _Writing:
                                   'names "%s", which excuses no control: %s; remove the entry' %
                                   (entry.get('label'), why), 'warning')
 
-    # --- R14: the `controls` blocks of the older pages against the windows' inventory ---
-
     def windows(self):
         """The inventories of the windows the page describes, in the order the application registers them: the
         windows its `menu` reaches that no other page's `menu` names more exactly. A page that names a submenu has
@@ -973,191 +960,6 @@ class _Writing:
         if product is None or not inventory:
             return []
         return windows_of(product, inventory, self.model.menu_paths(self.meta), self.check.all_menus().values())
-
-    def check_controls(self):
-        if self.kind == 'interface':
-            self.check_shell_controls()
-            return
-        if self.kind != 'process':
-            return
-        windows = self.windows()
-        if not windows:
-            return  # a page of actions that open no window
-        heading = self.section('Controls')
-        anchor = heading.line if heading else self.top
-        blocks = []
-        for name, line, source in self.fences:
-            if name == 'controls':
-                block = self.model.read_controls(source)
-                if block is None:
-                    self.report('R14', line, 'the `controls` block is not a list of controls, so the page cannot be '
-                                'held to its window; the build says what is wrong with it')
-                    return
-                blocks.append((line, block))
-        if not blocks:
-            self.report('R14', anchor, 'the page has no `controls` block of its window')
-            return
-        self.check.held_windows.update(window.id for window in windows)
-        matched = {window.id: {} for window in windows}   # the place of a control in its window -> (line, name)
-        # The controls a finding about a block already speaks of, which are not then reported as unlisted too.
-        spoken_of = {window.id: set() for window in windows}
-        described = set()
-        for line, block in blocks:
-            if block['window'] is None and len(windows) > 1:
-                self.report('R14', line, 'the page describes %d windows (%s); the block says which one it is of with '
-                            '`window`' % (len(windows), ', '.join('"%s"' % window.name for window in windows)))
-                continue
-            target = _block_target(block['window'], windows)
-            if target is None:
-                continue  # a window the inventory does not have: a dialog one of the window's buttons opens
-            window, group = target
-            described.add(window.id)
-            for entry in block['controls']:
-                # A readout is what the window shows, not a control: the inventory has none to hold it to.
-                if entry['name'] and entry['kind'] != 'readout':
-                    self._check_control(window, group, entry, line + entry['line'], matched[window.id],
-                                        spoken_of[window.id])
-        ignores = [dict(entry, used=False) for entry in self.meta.get('controls_ignore') or []
-                   if isinstance(entry, dict)]
-        for window in windows:
-            if window.id not in described:
-                self.report('R14', anchor, 'no `controls` block is of the window "%s"; a block of it states no '
-                            '`window`, or the window\'s title, or the title of a tab or a group in it' % window.name)
-                continue
-            for control in window.controls:
-                if control.index in matched[window.id] or control.index in spoken_of[window.id] or control.shared:
-                    continue
-                excuses = [entry for entry in ignores if entry.get('label') == control.label
-                           and entry.get('object', control.object) == control.object]
-                for entry in excuses:
-                    entry['used'] = True
-                if not excuses:
-                    self.report('R14', anchor, 'the window "%s" has the %s "%s"%s, which no `controls` block lists; '
-                                'document it, or name it in `controls_ignore` with the reason' %
-                                (window.name, _KIND_WORDS[control.kind], control.label, _whereabouts(window, control)))
-            self._check_order(window, matched[window.id])
-        self._report_unused(ignores, 'the page\'s windows do not have it, or its blocks list it')
-
-    def check_shell_controls(self):
-        """An interface page's blocks against the parts of the shell they name: each control a block lists is in its
-        part as the block says it; which of a part's controls the page lists or excuses is kept, so that the whole
-        guide can be held to every part once every page is read."""
-        parts = list(self.check.shell.values())
-        if not parts:
-            return
-        described = []
-        matched = {part.id: {} for part in parts}
-        spoken_of = {part.id: set() for part in parts}
-        for name, line, source in self.fences:
-            if name != 'controls':
-                continue
-            block = self.model.read_controls(source)
-            if block is None or block['window'] is None:
-                continue  # the build reports a block it cannot read; one that names no part is of another window
-            target = _block_target(block['window'], parts)
-            if target is None:
-                continue  # a window the shell's record does not hold: a dialog, a page of the Settings
-            part, group = target
-            if part not in described:
-                described.append(part)
-            self.check.shell_described.setdefault(part.id, (self.path, line))
-            for entry in block['controls']:
-                if entry['name'] and entry['kind'] != 'readout':
-                    self._check_control(part, group, entry, line + entry['line'], matched[part.id],
-                                        spoken_of[part.id])
-        ignores = [dict(entry, used=False) for entry in self.meta.get('controls_ignore') or []
-                   if isinstance(entry, dict)]
-        for part in described:
-            listed = self.check.shell_listed.setdefault(part.id, set())
-            listed.update(matched[part.id])
-            listed.update(spoken_of[part.id])
-            for control in part.controls:
-                if control.index in matched[part.id]:
-                    continue
-                excuses = [entry for entry in ignores if entry.get('label') == control.label
-                           and entry.get('object', control.object) == control.object]
-                for entry in excuses:
-                    entry['used'] = True
-                if excuses:
-                    listed.add(control.index)
-            self._check_order(part, matched[part.id])
-        self._report_unused(ignores, 'the parts of the shell the page describes do not have it, or its blocks list it')
-
-    def _check_control(self, window, group, entry, line, matched, spoken_of):
-        name = entry['name']
-        if entry['object']:
-            found = [control for control in window.controls if control.object == entry['object']]
-            if not found:
-                self.report('R14', line, '"%s" states `object: %s`, and the window "%s" has no control of that '
-                            'object name' % (name, entry['object'], window.name))
-                return
-            control = next((control for control in found if control.index not in matched), found[0])
-            # A control is called by its label; one the window gives no caption is the writer's to name.
-            if control.label != name and control.label != control.object:
-                self.report('R14', line, '"%s" states `object: %s`, which the window "%s" labels "%s"; a control is '
-                            'called by its label' % (name, entry['object'], window.name, control.label))
-                matched[control.index] = (line, name)
-                return
-        else:
-            found = [control for control in window.controls
-                     if control.label == name and (group is None or group in control.groups)]
-            if not found:
-                self.report('R14', line, '"%s" is no control of %s%s' %
-                            (name, 'the window "%s"' % window.name if group is None else
-                             '"%s" in the window "%s"' % (group, window.name), _near_miss(window, name, group)))
-                spoken_of.update(control.index for control in window.controls
-                                 if control.label.lower() == name.lower())
-                return
-            if len(found) > 1:
-                spoken_of.update(control.index for control in found)
-                objects = [control.object for control in found if control.object]
-                self.report('R14', line, 'the window "%s" has %d controls labelled "%s"%s; %s' %
-                            (window.name, len(found), name, ' under "%s"' % group if group else '',
-                             'say which one this is with `object`: %s' % ', '.join(objects)
-                             if len(objects) == len(found) else
-                             'put each in a block of its own tab or group, or name the rest in `controls_ignore`'))
-                return
-            control = found[0]
-        if control.index in matched:
-            self.report('R14', line, '"%s" is the control "%s" of line %d again' %
-                        (name, matched[control.index][1], matched[control.index][0]))
-            return
-        matched[control.index] = (line, name)
-        if entry['kind'] and entry['kind'] != control.kind:
-            self.report('R14', line, '"%s" is %s in the window%s, and the block says `kind: %s`' %
-                        (name, _article(_KIND_WORDS[control.kind]),
-                         ', which moves with a slider beside it' if control.slider else '', entry['kind']))
-            return
-        # A list the window opens empty is filled from what is installed or open: its choices are the writer's to say.
-        empty_list = control.options is not None and not control.options
-        if control.default is not None and entry['default'] is not None and entry['default'] != control.default \
-                and not empty_list:
-            self.report('R14', line, '"%s" opens with "%s" in the window, and the block says `default: "%s"`' %
-                        (name, control.default, entry['default']))
-        for key in self.model.UI_NUMBERS:
-            if key not in control.numbers:
-                continue
-            stated = entry['widget'].get(key)
-            if stated is None:
-                self.report('R14', line, '"%s": the window has `%s` %s, and the block\'s `widget` does not state it' %
-                            (name, key, _number_text(control.numbers[key])))
-            elif not _same_number(stated, control.numbers[key]):
-                self.report('R14', line, '"%s": `widget.%s` is %s, and the window has %s' %
-                            (name, key, stated.strip(), _number_text(control.numbers[key])))
-        if control.options and entry['options'] is not None and entry['options'] != list(control.options):
-            self.report('R14', line, '"%s": its `options` are not the window\'s: %s' %
-                        (name, _options_difference(entry['options'], list(control.options))))
-
-    def _check_order(self, window, matched):
-        """A warning for the first control the page lists before one the window shows earlier."""
-        last = None
-        for index, (line, name) in sorted(matched.items(), key=lambda item: item[1][0]):
-            if last is not None and index < last[0]:
-                self.check.report('R14', self.path, line, '"%s" comes before "%s" in the window "%s", and after it on '
-                                  'the page; the blocks follow the window\'s order' % (name, last[1], window.name),
-                                  'warning')
-                return
-            last = (index, name)
 
 
 _KIND_WORDS = {
@@ -1169,6 +971,11 @@ _KIND_WORDS = {
 def _plain_label(label):
     """A control's label as a page writes it: a label before a box ends with a colon, and its name does not."""
     return label[:-1] if label.endswith(':') else label
+
+
+def _spoken_name(name):
+    """A name as a sentence or a heading writes it: `**Continue:**` names the button Continue."""
+    return name.strip(' .,:').casefold()
 
 
 def _names(cell, known):
@@ -1201,20 +1008,6 @@ def _same_text_number(one, other):
         return False
 
 
-def _block_target(name, windows):
-    """What a block named `name` is of: (window, None) for a window by its title or for the page's one window when
-    the block has no name, (window, group) for the title of a tab or a group in a window; None for another window."""
-    if name is None:
-        return windows[0], None
-    for window in windows:
-        if name == window.name:
-            return window, None
-    for window in windows:
-        if any(name in control.groups for control in window.controls):
-            return window, name
-    return None
-
-
 def _whereabouts(window, control):
     """Where a control sits and how to name it, for a message: its group, and its object when its label repeats."""
     parts = []
@@ -1223,39 +1016,6 @@ def _whereabouts(window, control):
     if control.object and sum(1 for other in window.controls if other.label == control.label) > 1:
         parts.append('object `%s`' % control.object)
     return ' (%s)' % ', '.join(parts) if parts else ''
-
-
-def _near_miss(window, name, group):
-    """What a name the window lacks may have meant: the same label under another group, or in another case."""
-    elsewhere = sorted({control.group for control in window.controls if control.label == name and control.group})
-    if group is not None and elsewhere:
-        return '; the window has it under %s' % ', '.join('"%s"' % place for place in elsewhere)
-    spelled = sorted({control.label for control in window.controls if control.label.lower() == name.lower()})
-    if spelled:
-        return '; the window labels it "%s"' % spelled[0]
-    return ''
-
-
-def _number_text(number):
-    return ('%d' % number) if float(number).is_integer() and abs(number) < 1e15 else ('%.12g' % number)
-
-
-def _same_number(stated, number):
-    try:
-        value = float(stated.strip())
-    except ValueError:
-        return False
-    return abs(value - number) <= 1e-9 * max(1.0, abs(number))
-
-
-def _options_difference(stated, recorded):
-    missing = [option for option in recorded if option not in stated]
-    extra = [option for option in stated if option not in recorded]
-    if missing:
-        return 'the window also has %s' % ', '.join('"%s"' % option for option in missing)
-    if extra:
-        return 'the window has no %s' % ', '.join('"%s"' % option for option in extra)
-    return 'the window lists them as %s' % ', '.join(recorded)
 
 
 class _GuideCheck:
@@ -1275,15 +1035,12 @@ class _GuideCheck:
         self.shell_menus = model.load_shell_menus(guide)
         self.product = None            # the application's menus, once read
         self.held_windows = set()      # the ids of the windows whose inventory a page was held to
-        self.shell_described = {}      # part id -> (path, line) of the first block of an interface page that names it
-        self.shell_listed = {}         # part id -> the places of its controls some interface page lists or excuses
+        self.shell_named = set()       # what the interface pages name in bold or as a heading, as _spoken_name gives it
         self._menus = None
         self.nav = model.nav_entries(self.config)
         self.exact = _ExactCase(self.docs)
         self.pages = {}
         self.shown = {}                # image -> [the pages that show it]
-        self.owed = []                 # (page, line, url) of every picture a figure block says is not yet taken
-        self.refuse_owed = False       # a release asks for every picture: an owed one is then an R5 error
         self.used_allowances = set()
         self.word_counts = {}          # page -> (the words R8 counted, its budget)
         self._settings_texts = None
@@ -1353,36 +1110,16 @@ class _GuideCheck:
                                 'action of the application' % menu)
         # R5: its images exist.
         referenced = set()
-        shown = model.image_references(front.body, front.body_line)
-        # A picture a figure block says is owed must not exist yet; it is counted, and refused only when a release asks
-        # for every picture.
-        for line, url in model.image_references(front.body, front.body_line, owed=True):
-            target = urllib.parse.unquote(url.strip().split('#', 1)[0].split('?', 1)[0])
-            resolved = posixpath.normpath(posixpath.join(posixpath.dirname(relative), target))
-            if self.exact.kind(resolved) in ('file', 'case'):
-                self.report('R5', path, line, 'image %s exists: remove `owed`, and the page shows it' % url)
-                continue
-            self.owed.append((relative, line, url))
-            if self.refuse_owed:
-                self.report('R5', path, line, 'image %s is owed: take it before a release' % url)
-        for line, url in shown:
+        for line, url in model.image_references(front.body, front.body_line):
             resolved = self.check_image(path, relative, line, url)
             if resolved:
                 referenced.add(resolved)
                 self.shown.setdefault(resolved, []).append(relative)
         # R6: a derived page credits the work it is derived from.
-        if front.meta and front.meta.get('derived') is True and not model.is_older(front.meta):
-            if not CREDITS_LINE.search(front.body):
-                self.report('R6', path, front.key_lines.get('derived', 1), 'the page states `derived: true` and has no '
-                            'line that opens with `Credits:` and names the work, its authors and its licence')
-        elif front.meta and front.meta.get('derived') is True:
-            credits = model.section(front.body, CREDITS, front.body_line)
-            if credits is None:
-                self.report('R6', path, front.key_lines.get('derived', 1), 'the page states `derived: true` and has '
-                            'no `## Credits` section; it credits the upstream work, its authors and its licence there')
-            elif not credits[1]:
-                self.report('R6', path, credits[0], 'the `## Credits` section is empty, and the page states '
-                            '`derived: true`; it credits the upstream work, its authors and its licence there')
+        if front.meta and front.meta.get('derived') is True \
+                and not CREDITS_LINE.search(front.body):
+            self.report('R6', path, front.key_lines.get('derived', 1), 'the page states `derived: true` and has no '
+                        'line that opens with `Credits:` and names the work, its authors and its license')
         # R7-R10, R12, R14: the page against the style guide and its windows.
         if front.meta and front.meta.get('kind') in model.KINDS:
             _Writing(self, relative, path, front).run()
@@ -1612,21 +1349,13 @@ class _GuideCheck:
                     self.report('R5', full, 1, 'no page, README.md, logo or favicon shows this image', 'warning')
 
     def check_shell_coverage(self):
-        """R14 over the whole guide: every part of the shell is named by an interface page's block, and every
-        control of it listed or excused by one."""
+        """R14 over the whole guide: every control of the main window's own parts is named by an interface page."""
         for part in self.shell.values():
-            if part.id not in self.shell_described:
-                self.report('R14', part.path, 1, 'the shell\'s "%s" is described by no interface page; a `controls` '
-                            'block of the page that describes it names it with `window: %s`' % (part.name, part.name))
-                continue
-            path, line = self.shell_described[part.id]
-            listed = self.shell_listed.get(part.id, set())
             for control in part.controls:
-                if control.index in listed or control.shared:
-                    continue
-                self.report('R14', path, line, 'the shell\'s "%s" has the %s "%s"%s, which no `controls` block of an '
-                            'interface page lists; document it, or name it in `controls_ignore` with the reason' %
-                            (part.name, _KIND_WORDS[control.kind], control.label, _whereabouts(part, control)))
+                if not control.shared and _spoken_name(control.label) not in self.shell_named:
+                    self.report('R14', part.path, 1, 'the main window\'s "%s" has the %s "%s"%s, which no interface page '
+                                'names; name it in bold on the page that describes this part' %
+                                (part.name, _KIND_WORDS[control.kind], control.label, _whereabouts(part, control)))
 
     def run(self, selected=None):
         """R2-R15 over every page, or R2-R14 over the pages selected; returns what the summary reports."""
@@ -1668,11 +1397,11 @@ def _guide_summary(check, pages, coverage):
         len(pages), ', '.join('%d %s' % (kinds[kind], kind) for kind in list(check.model.KINDS) + [None]
                               if kinds.get(kind)), derived)]
     if check.inventory:
-        lines.append('controls: %d of the %d windows of the inventory described' %
+        lines.append('windows: %d of the inventory\'s %d described' %
                      (len(check.held_windows), len(check.inventory)))
     if check.shell:
-        lines.append('shell: %d of the %d parts of the shell described' %
-                     (len(check.shell_described), len(check.shell)))
+        lines.append('main window: %d parts, %d controls' %
+                     (len(check.shell), sum(len(part.controls) for part in check.shell.values())))
     if coverage:
         registered, unregistered, covered = coverage
         lines.append('menus: %d of %d registered actions and other Process menu actions on a page\'s `menu`' %
@@ -1705,9 +1434,6 @@ def main(argv=None, stream=None):
     parser.add_argument('--page', action='append', help='hold only this page to R2-R14; may be repeated')
     parser.add_argument('--site', help='a built site to hold to R1, such as docs/user-guide/site')
     parser.add_argument('--tokens', help='the website\'s assets/css/tokens.css, to hold the theme\'s copy to (R16)')
-    parser.add_argument('--owed', action='store_true', help='list every picture a figure block says is not yet taken')
-    parser.add_argument('--no-owed', action='store_true', help='refuse every picture not yet taken (R5), for a build '
-                        'that must show every picture')
     arguments = parser.parse_args(argv)
     stream = stream or sys.stdout
     guide = arguments.guide or os.path.join(arguments.repo, 'docs', 'user-guide')
@@ -1725,7 +1451,6 @@ def main(argv=None, stream=None):
     except model.GuideDataError as error:
         print('the guide\'s data cannot be read: %s' % error, file=stream)
         return 2
-    check.refuse_owed = arguments.no_owed
     selected = None
     if arguments.page:
         selected = []
@@ -1738,14 +1463,6 @@ def main(argv=None, stream=None):
     pages, coverage = check.run(selected)
     findings.extend(check.findings)
     summary.extend(_guide_summary(check, pages, coverage))
-    if check.owed:
-        owing = len({page for page, _, _ in check.owed})
-        summary.append('%d picture%s owed, on %d page%s%s' % (
-            len(check.owed), '' if len(check.owed) == 1 else 's', owing, '' if owing == 1 else 's',
-            '' if arguments.owed else '; --owed lists them'))
-    if arguments.owed:
-        for page, line, url in check.owed:
-            print('owed: %s:%d: %s' % (page, line, url), file=stream)
     # A page checked by name is being written: its count against its budget, which R8 states only once it is over.
     for relative in selected or []:
         if relative in check.word_counts:

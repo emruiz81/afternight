@@ -23,7 +23,7 @@ import guide_search  # noqa: E402
 CONTENT = (
     '<p>The <b>opening</b> of the page.</p>\n'
     '<h2 id="steps">Steps<a class="headerlink" href="#steps" title="Permanent link">&para;</a></h2>\n'
-    '<p>Raise Shadows. <span class="arithmatex">\\(x^2\\)</span></p>\n'
+    '<p>Raise Shadows.</p>\n'
     '<div class="highlight"><pre tabindex="0"><code>code is not searched</code></pre></div>\n'
     '<h3 id="by-hand">By hand</h3>\n<p>Move the handle.</p>\n'
     '<h3>No id</h3>\n<p>Still part of By hand? No: a heading without an id ends it.</p>\n'
@@ -204,7 +204,7 @@ class RankingTests(unittest.TestCase):
 
 
 class EntryTests(unittest.TestCase):
-    def test_a_page_is_one_entry_without_its_code_and_equations(self):
+    def test_a_page_is_one_entry_without_its_code(self):
         entry = guide_search.page_entry(
             CONTENT, 'processes/ht.html', 'Histogram Transformation', 'Histogram Transformation',
             ['Process > Intensity Transformations > Histogram Transformation'], 'Stretches the image.',
@@ -218,7 +218,6 @@ class EntryTests(unittest.TestCase):
         self.assertEqual(entry['h'], ['Steps', 'By hand', 'No id', 'Empty'])
         self.assertTrue(entry['x'].startswith('The opening of the page. Steps Raise Shadows.'), entry['x'])
         self.assertNotIn('code is not searched', entry['x'])
-        self.assertNotIn('x^2', entry['x'])
 
     def test_a_title_other_than_the_name_in_the_menu_is_kept(self):
         entry = guide_search.page_entry('<p>Text.</p>', 'a.html', 'Installation', 'Install AfterNight')

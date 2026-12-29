@@ -14,7 +14,7 @@ searches:
   linux: [getting-started/installation.md]
   uninstall: [getting-started/installation.md]
   update afternight: [getting-started/installation.md]
-  gpu: [reference/system-requirements.md, interface/settings-dialog.md]
+  gpu: [interface/settings-dialog.md, getting-started/installation.md]
 
   # Stacking
   stack: &stack
@@ -92,17 +92,12 @@ searches:
   undo: [interface/image-history.md]
   save as tiff: &save
     - interface/saving-and-exporting.md
-    - getting-started/supported-formats.md
-    - reference/file-formats.md
   export jpg: *save
-  raw files: [getting-started/supported-formats.md, reference/file-formats.md]
+  raw files: [interface/saving-and-exporting.md]
   settings: [interface/settings-dialog.md]
-  dark theme: [interface/appearance.md]
+  dark theme: [interface/settings-dialog.md]
   shortcuts: [reference/keyboard-shortcuts.md]
   crash: [reference/troubleshooting.md]
-  log: [interface/log-viewer.md]
-  extensions:
-    - extensions/using-extensions.md
-    - extensions/extension-marketplace.md
-    - extensions/extension-tasks.md
+  log: [reference/troubleshooting.md]
+  extensions: [extensions/using-extensions.md]
   command line: [reference/command-line.md]
