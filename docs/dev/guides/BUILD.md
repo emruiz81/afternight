@@ -53,8 +53,8 @@ keep theirs.
 
 Pull requests to `main` run `.github/workflows/ci.yml`: the format check over the complete changed C/C++ files under
 `src/`, and the Windows and Linux builds with every `Test_*` suite, the checks and the tools' tests. A change to
-documentation alone, the user guide's check with it, builds nothing. The campaigns in [TESTING.md](TESTING.md) run
-locally.
+documentation alone, the user guide's check and the script that takes its pictures with it, builds nothing. The
+campaigns in [TESTING.md](TESTING.md) run locally.
 
 ## The short loop
 
