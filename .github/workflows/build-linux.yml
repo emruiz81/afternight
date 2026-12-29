@@ -80,8 +80,21 @@ env:
   RUNNABLE: bin/clang/release
   # The compiler cache: a directory of the workspace, saved to the Actions cache. A unit that uses a precompiled header
   # is cached only when the header's definitions and times are let alone.
+  #
+  # The repository has 10 GB for all its caches, and GitHub evicts the one read longest ago. A run reads the dependency
+  # trees before this cache, so two entries of it that leave them no room push them out, and the next run builds every
+  # library from source. The whole set, as saved, in GB:
+  #   Linux trees             1.05   vcpkg 0.33, Qt 0.29, Python 0.42
+  #   Windows trees           1.26   vcpkg 0.52, Qt 0.38, Python 0.36
+  #   the ports, Linux        0.62   archives 0.37, sources 0.25
+  #   the ports, Windows      1.48   archives 0.59, sources 0.89
+  #   sccache                 0.83
+  #   CodeQL                  0.35
+  #   this cache, twice       2.73   1.36 for one whole build; the last run's stays until cache-prune.yml deletes it
+  # That is 8.3 GB, and 9.6 GB with both entries at the limit below. The limit is one build and what a run adds to it
+  # before the build job drops what it did not use: nearer to one build, ccache evicts results the run still needs.
   CCACHE_DIR: ${{ github.workspace }}/.ccache
-  CCACHE_MAXSIZE: 4G
+  CCACHE_MAXSIZE: 2G
   CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
 
 jobs:
@@ -191,10 +204,17 @@ jobs:
           require_docs=OFF
           if [ "${{ inputs.upload_release_assets }}" = "true" ]; then require_docs=ON; fi
           ccache --zero-stats
+          echo "BUILD_STARTED=$(date +%s)" >> "$GITHUB_ENV"
           cmake --preset ci-linux -DAFTERNIGHT_REQUIRE_DOCS=$require_docs
 
       - name: Build
         run: cmake --build --preset ci-linux
+
+      # The entry saved is what this build used and nothing older: ccache dates a result when it serves it, so one dated
+      # before the build started is one no unit asked for. Only a whole build may say so; one that failed asked for less.
+      - name: Drop what the build did not use
+        if: ${{ github.event_name != 'pull_request' }}
+        run: ccache --evict-older-than "$(( $(date +%s) - BUILD_STARTED ))s"
 
       # How much the cache served, measured: the compiles it was asked for, its hits and its misses.
       - name: Report the compiler cache
