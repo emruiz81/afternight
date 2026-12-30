@@ -1,15 +1,16 @@
-name: Prune Linux Compiler Cache
+name: Prune Compiler Caches
 
-# Every run on main that builds Linux saves a compiler cache of its own (build-linux.yml), and a saved entry is never
-# written again, so the one before it stays, read by nobody, until GitHub evicts it. By then the 10 GB the repository
-# has for its caches are full, and what GitHub evicts to make room is whatever was read longest ago: first the ports'
-# archives and sources, which only a rebuild of the libraries reads. This deletes the older entries once a run is over
-# and keeps the newest, whatever the run's result: when it saved nothing, the newest is still the last good one.
+# Every run on main that builds saves a compiler cache of its own for each system (build-linux.yml, build-windows.yml),
+# and a saved entry is never written again, so the one before it stays, read by nobody, until GitHub evicts it. By then
+# the 10 GB the repository has for its caches are full, and what GitHub evicts to make room is whatever was read longest
+# ago: first the ports' archives and sources, which only a rebuild of the libraries reads. This deletes the older entries
+# of each system once a run is over and keeps the newest, whatever the run's result: when it saved nothing, the newest is
+# still the last good one.
 
 on:
   workflow_run:
-    # Every workflow whose run on main saves the entry.
-    workflows: [CI, Release, Tests, Build Linux]
+    # Every workflow whose run on main saves an entry.
+    workflows: [CI, Release, Tests, Build Linux, Build Windows clang-cl]
     types: [completed]
     branches: [main]
 
@@ -22,7 +23,7 @@ concurrency:
 
 jobs:
   prune:
-    name: Keep the newest entry
+    name: Keep the newest entries
     # A pull request saves none, and one from a fork may come from a branch that is named main too.
     if: ${{ github.event.workflow_run.event != 'pull_request' }}
     runs-on: ubuntu-24.04
@@ -30,15 +31,17 @@ jobs:
     permissions:
       actions: write
     steps:
-      - name: Delete main's older ccache entries
+      - name: Delete main's older entries
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          older=$(gh cache list --ref refs/heads/main --key ccache-ci-linux- --sort created_at --order desc \
-            --limit 100 --json id,key --jq '.[1:][] | "\(.id) \(.key)"')
-          if [ -z "$older" ]; then echo "Nothing to delete"; exit 0; fi
-          while read -r id key; do
-            echo "Deleting $key"
-            gh cache delete "$id"
-          done <<< "$older"
+          for prefix in ccache-ci-linux- sccache-ci-windows-; do
+            older=$(gh cache list --ref refs/heads/main --key "$prefix" --sort created_at --order desc \
+              --limit 100 --json id,key --jq '.[1:][] | "\(.id) \(.key)"')
+            if [ -z "$older" ]; then echo "$prefix: nothing to delete"; continue; fi
+            while read -r id key; do
+              echo "Deleting $key"
+              gh cache delete "$id"
+            done <<< "$older"
+          done
