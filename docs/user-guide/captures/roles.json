@@ -7,6 +7,7 @@
     "blue": "The blue stack of the same set, the maintainer's own data",
     "lum": "The luminance stack of the same set, the maintainer's own data",
     "flat": "A master flat of the Carina Nebula set, the maintainer's own data",
+    "gallery": "A folder of the maintainer's own finished pictures as PNG files named after what they show: M20_Trifid, NGC7293_Helix, M42_Orion, NGC2237_Rosette, Saturn, M45_Pleiades, IC434_Horsehead, M8_Lagoon, Comet_Leonard, Full_Moon",
     "ngc253": "The NGC 253 color-camera set of the workflow pages: a folder of lights, darks, flats and bias frames, the maintainer's own data",
     "eagle": "The Eagle Nebula narrowband lights and flats of the workflow pages, the maintainer's own data",
     "cfa": "A raw color-filter frame of the NGC 253 set, the maintainer's own data",
