@@ -96,7 +96,7 @@ make the oldest run the newest. A case holds it:
 | --- | --- |
 | `WorkflowManifest` | The groups and their own settings: each bias, dark and flat group with its stacking settings; each light's calibration (the masters it takes and its `CalibrationSettings`); each registration group with its settings, its reference and its lights' exposures and capture times; each integration group with its lights, its stacking, normalization and drizzle settings and the registration group it takes frames from. Only the execution, the plate solve and the RGB combination are stated once for the run. The lights the user left out, which no group names, are listed apart (`leftOutLights`). |
 | `WorkflowExecutor::Result` | The outcome, the warnings and errors as text, each stage's status and time, the calibration, alignment and integration group results, the integration groups the run reused (`reusedIntegrationGroups`), the log, the timings and, when collected, the counters, the cache diagnostics and the engine's memory. |
-| `IntegrationGroupResult` | One per master the run attempted: the output, the lights combined, the lights the stack dropped with the reason of each (`droppedLights`), the solution's origin, the time and the finalization phases, the maps, and the stack's `StackQualityRecord`. A combined RGB output is one more result, keyed by `combinedRgbGroupKey`. |
+| `IntegrationGroupResult` | One per master the run attempted: the output, the lights combined, the lights the stack dropped with the reason of each (`droppedLights`), the lights it was normalized to (`normalizationReferences`), the solution's origin, the time and the finalization phases, the maps, and the stack's `StackQualityRecord`. A combined RGB output is one more result, keyed by `combinedRgbGroupKey`. |
 | `registration_metrics.db` | Per light and settings version: the stars, the star width, the SNR, the eccentricity, the noise figures, the photometric and astrometric figures, whether registration succeeded, the registered output and the transform. Per registration group: the reference frame. |
 | The files | Each light's header, each master's header and samples, the normalization coefficients, the session notes and the earlier runs under `history/`. Reading a header or an image's samples takes the engine session the report is given; without one the report states no figure that needs either. The coefficients, the notes and the earlier runs' stored reports are read as plain files. |
 
@@ -129,6 +129,9 @@ Facts worth knowing before changing what a report states:
 - **A light the stack dropped is on its group's result.** `IntegrationGroupResult::droppedLights` names each with
   one of four reasons: no registered output, no registration transform, no star base product, no comet-aligned
   image. The stage's warning, "Skipping N light frame(s): ...", still says the same in words.
+- **The light a group was normalized to is on its group's result.** The manifest names one before the run, and a
+  light the application chose may then not be in the stack; `IntegrationGroupResult::normalizationReferences` names
+  the ones used, and the report states those. A group with no result states the manifest's.
 - **A light the user left out is in no group, and in the manifest's list.** An excluded light is dropped when the
   lights are grouped, and a stack-excluded light stays in its registration group's lights and leaves its
   integration group's. A group whose every light is left out is no group at all. `WorkflowManifest::leftOutLights`

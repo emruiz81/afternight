@@ -12,6 +12,7 @@
 
 #include <QFileInfo>
 
+#include <algorithm>
 #include <utility>
 
 /**
@@ -180,12 +181,18 @@ private:
     ReportSettingsBlock m_block;
 };
 
-/// The names of a group's normalization reference lights, in order and once each.
-[[nodiscard]] QStringList normalizationReferences(const WorkflowManifest::IntegrationGroup& group)
+/// The names of a group's normalization reference lights, in order and once each: those its stack used, which its
+/// result states, else those its plan names.
+[[nodiscard]] QStringList normalizationReferences(const WorkflowManifest::IntegrationGroup& group,
+                                                  const IntegrationGroupResult* result)
 {
+    const bool stated = result != nullptr && !result->normalizationReferences.isEmpty();
+    const std::vector<FrameId> frames =
+        stated ? std::vector<FrameId>(result->normalizationReferences.begin(), result->normalizationReferences.end())
+               : group.normalizationReferenceFrames;
     QStringList references;
-    references.reserve(static_cast<qsizetype>(group.normalizationReferenceFrames.size()));
-    for (const FrameId& frame : group.normalizationReferenceFrames)
+    references.reserve(static_cast<qsizetype>(frames.size()));
+    for (const FrameId& frame : frames)
     {
         const QString label = frameLabel(frame);
         if (!label.trimmed().isEmpty() && label != QStringLiteral("-"))
@@ -357,8 +364,18 @@ struct RejectionDecision
     return rows.take();
 }
 
+/// What the run states of a group it stacked; nothing for a group it did not.
+[[nodiscard]] const IntegrationGroupResult* resultOf(const WorkflowExecutor::Result& run, const QString& groupKey)
+{
+    const auto found =
+        std::find_if(run.integrationGroupResults.begin(), run.integrationGroupResults.end(),
+                     [&groupKey](const IntegrationGroupResult& group) { return group.groupKey == groupKey; });
+    return found != run.integrationGroupResults.end() ? &*found : nullptr;
+}
+
 /// Which lights a group was normalized to, and who chose them. Nothing for a group that is not normalized.
-[[nodiscard]] std::optional<ReportSettingsBlock> normalizationBlock(const WorkflowManifest::IntegrationGroup& group)
+[[nodiscard]] std::optional<ReportSettingsBlock> normalizationBlock(const WorkflowManifest::IntegrationGroup& group,
+                                                                    const IntegrationGroupResult* result)
 {
     const StackingSettings& stacking = group.stacking;
     if (stacking.normalizationMode == NormalizationMode::None)
@@ -366,7 +383,7 @@ struct RejectionDecision
         return std::nullopt;
     }
     Rows rows(QT_TRANSLATE_NOOP("ImageIntegrationReport", "Normalization Reference"));
-    const QStringList references = normalizationReferences(group);
+    const QStringList references = normalizationReferences(group, result);
     const bool byUser = normalizationReferenceChosenByUser(stacking);
     if (byUser)
     {
@@ -780,7 +797,8 @@ void fillSettings(ReportBuild& build, ReportModel& model)
                 group.stacking.drizzle.enabled || (group.drizzle.has_value() && group.drizzle->enabled);
             master.settings.push_back(
                 stackingBlock(group.stacking, static_cast<int>(group.lightFiles.size()), &master.exposure, drizzled));
-            if (std::optional<ReportSettingsBlock> block = normalizationBlock(group); block.has_value())
+            if (std::optional<ReportSettingsBlock> block = normalizationBlock(group, resultOf(build.result(), key));
+                block.has_value())
             {
                 master.settings.push_back(std::move(*block));
             }
