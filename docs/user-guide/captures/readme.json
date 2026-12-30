@@ -4,10 +4,10 @@
     {
       "picture": "docs/readme/dashboard.webp",
       "page": "README.md",
-      "data": ["linear", "flat"],
-      "note": "The README's alt text says what the picture shows; it changes with the picture.",
-      "shows": "Home with recent images, after they were opened and closed",
-      "options": ["-View", "File > Close All;@Home", "-MainWindow", "dashboard", "-Width", "1280"]
+      "data": ["gallery"],
+      "note": "The README's alt text says what the picture shows; it changes with the picture. Home puts the file opened last first, so the order of the files is the order of the picture, backward.",
+      "shows": "Home with its last image, its last sequence and a full list of recent images, after they were opened and closed",
+      "options": ["-Open", "{red},{gallery}\\Full_Moon.png,{gallery}\\Comet_Leonard.png,{gallery}\\M8_Lagoon.png,{gallery}\\IC434_Horsehead.png,{gallery}\\M45_Pleiades.png,{gallery}\\Saturn.png,{jupiter},{gallery}\\NGC2237_Rosette.png,{linear},{gallery}\\M42_Orion.png,{gallery}\\NGC7293_Helix.png,{gallery}\\M20_Trifid.png", "-View", "File > Close All;@Home", "-MainWindow", "dashboard", "-Width", "1280"]
     },
     {
       "picture": "docs/readme/stretch-before-after.jpg",

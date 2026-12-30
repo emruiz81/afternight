@@ -27,7 +27,7 @@
   <a href="CONTRIBUTING.md"><strong>Contribute</strong></a>
 </p>
 
-![AfterNight on Home, with the two images opened last - a master flat and the Carina Nebula master - under the actions that open an image, start a sequence, an integration or a project](docs/readme/dashboard.webp)
+![AfterNight on Home: the Trifid Nebula, opened last, beside the last sequence, a video of Jupiter, and under them the recent images - among them the Helix, Orion, Carina and Rosette nebulae, Saturn and the Pleiades](docs/readme/dashboard.webp)
 
 AfterNight is a desktop application for processing astronomical images. It calibrates, registers and stacks a
 night's frames into a master, and then carries the master through the processes that finish it: background
