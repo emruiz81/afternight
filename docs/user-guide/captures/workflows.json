@@ -3,10 +3,11 @@
   "captures": [
     {
       "picture": "assets/images/workflows/broadband-imaging.webp",
-      "page": "workflows/broadband-imaging.md",
-      "data": ["ngc253", "work"],
-      "shows": "The Image Integration task on its Lights page with the NGC 253 set added, in the Hierarchical display: one group of lights for the object NGC253 and one for Target",
-      "options": ["-Capture", "broadband-imaging=Process > Preprocess > Image Integration", "-Set", "actionAddFolder?{ngc253}\\biases;%wait=Import Complete;Darks;actionAddFolder?{ngc253}\\darks;%wait=Import Complete;Flats;actionAddFolder?{ngc253}\\flats;%wait=Import Complete;Lights;actionAddFolder?{ngc253}\\lights;%wait=Import Complete;outputDirectoryBrowseButton?{work};Hierarchical=On", "-Width", "1536", "-Height", "980"]
+      "page": "README.md",
+      "data": ["eagle", "eaglecal", "work"],
+      "note": "The Calibrated preview needs the set's masters: name as the work folder one an integration of the same frames has written its masters to. The drag widens the column of the preview, whose toolbar folds the Calibrated box away otherwise.",
+      "shows": "The Image Integration task on its Lights page with the Eagle Nebula set added, in the Hierarchical display: the hydrogen-alpha lights listed, one of them selected and shown in the preview, calibrated and autostretched",
+      "options": ["-Capture", "broadband-imaging=Process > Preprocess > Image Integration", "-Set", "actionAddFolder?{eaglecal}\\biases;%wait=Import Complete;Darks;actionAddFolder?{eaglecal}\\darks;%wait=Import Complete;Flats;actionAddFolder?{eagle}\\FLAT;%wait=Import Complete;Lights;Hierarchical=On;actionAddFolder?{eagle}\\LIGHT;%wait=Import Complete;outputDirectoryBrowseButton?{work};integrationStagePages@72.2,60>60,60;Frames@30,45;%until=chkCalibrationPreview;chkCalibrationPreview=On", "-Width", "1536", "-Height", "980"]
     },
     {
       "picture": "assets/images/workflows/broadband-imaging-result.webp",
