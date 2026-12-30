@@ -41,15 +41,16 @@ written in C++20 and Qt 6, on an image engine of its own.
 
 ### Stack a night - or three
 
-![Image Integration's run sheet holding a night of NGC 253: 30 bias, 20 dark, 40 flat and 35 light frames, the lights in two groups](docs/user-guide/docs/en/assets/images/workflows/broadband-imaging.webp)
+![Image Integration holding a night of the Eagle Nebula: the run sheet at the left, the hydrogen-alpha lights listed in their group, and the selected one in the preview, calibrated and autostretched](docs/user-guide/docs/en/assets/images/workflows/broadband-imaging.webp)
 
 **Image Integration** takes the bias, dark, flat and light frames as they came off the camera, groups them by
 filter, object and night, matches the lights to their calibration frames and runs the whole chain: calibration
 masters, calibration, star detection, registration, alignment, normalization and stacking, with rejection, weighting
 and drizzle. A stage whose inputs and settings have not changed is reused rather than run again, and the run ends in
-a report. The integration above holds one night of NGC 253 from a color camera: 35 lights and their bias, dark and
-flat frames, an hour and 45 minutes of exposure. **Image Integration Lite** is the same workflow behind a simpler
-page, and the Integration hub lists every integration run with where it stands.
+a report. The integration above holds one night of M 16, the Eagle Nebula, through three narrowband filters: 64 lights
+and their bias, dark and flat frames, five hours and 20 minutes of exposure. The light selected in the list is shown
+beside it, calibrated and stretched. **Image Integration Lite** is the same workflow behind a simpler page, and the
+Integration hub lists every integration run with where it stands.
 
 ### The picture is already in the data
 
@@ -112,7 +113,7 @@ stretched and finished in AfterNight. The stretch, the curve and the history sho
 | Background | Background Extraction, Auto Gradient Removal |
 | Color calibration | Photometric Color Calibration, Spectrophotometric Color Calibration, Background Neutralization, SCNR, Linear Match |
 | Color and composition | LRGB Combination, NBRGB Combination, Channel Composition, Narrowband Palette Composer, NB Color Mapper, Color Saturation, Pixel Math |
-| Noise reduction | Non-Local Bayes, Patch PCA Denoise, Total Variation Denoise, Wavelet Denoise, GRAYCstoration, DeepSNR, Bilateral Filter, Median Filter |
+| Noise reduction | Non-Local Bayes, Total Variation Denoise, DeepSNR, Bilateral Filter, Median Filter |
 | Detail | Multiscale Linear Transform, Unsharp Mask, Local Contrast Enhancement, CLA Histogram Equalization, High Pass, Dark Structure Enhance |
 | Stars | Starnet++, Star Mask, Star Reduction, Starmask Recombination, Star Profiler |
 | Preprocessing and geometry | Image Calibration, Cosmetic Correction, Debayer, Image Registration, Image Stacking, Crop, Rotate, Resize |

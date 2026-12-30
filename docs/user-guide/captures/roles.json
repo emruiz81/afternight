@@ -10,6 +10,7 @@
     "gallery": "A folder of the maintainer's own finished pictures as PNG files named after what they show: M20_Trifid, NGC7293_Helix, M42_Orion, NGC2237_Rosette, Saturn, M45_Pleiades, IC434_Horsehead, M8_Lagoon, Comet_Leonard, Full_Moon",
     "ngc253": "The NGC 253 color-camera set of the workflow pages: a folder of lights, darks, flats and bias frames, the maintainer's own data",
     "eagle": "The Eagle Nebula narrowband lights and flats of the workflow pages, the maintainer's own data",
+    "eaglecal": "The bias frames and the 300 s darks of the Eagle set's camera, at the gain, offset and temperature of its lights, in folders named biases and darks, the maintainer's own data",
     "cfa": "A raw color-filter frame of the NGC 253 set, the maintainer's own data",
     "synthetic": "A synthetic mono frame made for the purpose",
     "work": "An empty folder a recipe writes to - a project, a run's output - whose path names nothing personal, such as D:\\Captures, since a picture may show it",
