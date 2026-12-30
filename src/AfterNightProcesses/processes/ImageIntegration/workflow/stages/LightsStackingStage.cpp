@@ -24,6 +24,7 @@
 #include "processes/ImageIntegration/workflow/ArtifactTracker.h"
 #include "processes/ImageIntegration/workflow/ExecutionPreparationSnapshot.h"
 #include "processes/ImageIntegration/workflow/ManifestHashing.h"
+#include "processes/ImageIntegration/workflow/NormalizationReferences.h"
 #include "processes/ImageIntegration/workflow/WorkflowArtifactPublicationLedger.h"
 #include "processes/ImageIntegration/workflow/WorkflowArtifactStamp.h"
 #include "processes/ImageIntegration/workflow/WorkflowStageCompanions.h"
@@ -1147,15 +1148,6 @@ StageResult LightsStackingStage::execute(const WorkflowManifest& manifest, Cance
             const bool wantsLocal =
                 sanitized.normalizationMode == NormalizationMode::Local && sanitized.localNormalization.enabled;
 
-            const bool userReferences = !group.normalizationReferenceFrames.empty();
-            std::vector<FrameId> referenceFrames = group.normalizationReferenceFrames;
-            if (referenceFrames.empty())
-            {
-                reporter.logger().warning(QStringLiteral(
-                    "No stacking reference frames were provided; falling back to the first input frame."));
-                referenceFrames = {inputFrames.front()};
-            }
-
             std::optional<int> settingsVersion;
             if (metricsReader && registration != nullptr && !registrationKey.trimmed().isEmpty())
             {
@@ -1681,33 +1673,42 @@ StageResult LightsStackingStage::execute(const WorkflowManifest& manifest, Cance
                 }
             }
 
-            // The reference, among the lights the stack reads.
-            const FrameId referenceLight = referenceFrames.front();
-            std::size_t referenceIndex = 0u;
-            const auto referenceFound =
-                std::find_if(stackedLights.begin(), stackedLights.end(),
-                             [&](const FrameId& light) { return light.identityKey() == referenceLight.identityKey(); });
-            if (referenceFound != stackedLights.end())
+            // The reference, among the lights the stack reads. Where another light takes the place of the one the
+            // manifest names, the group is stacked as if the manifest named that light, so a later run, whose manifest
+            // does once the lights are measured, finds the master current.
+            if (group.normalizationReferenceFrames.empty())
             {
-                referenceIndex = static_cast<std::size_t>(std::distance(stackedLights.begin(), referenceFound));
+                reporter.logger().warning(QStringLiteral(
+                    "No stacking reference frames were provided; falling back to the first input frame."));
             }
-            else if (userReferences)
+            const ImageIntegration::GroupNormalizationReferences references =
+                ImageIntegration::normalizationReferencesAmong(
+                    group, stackedLights, {metricsPath, plan.settingsVersion, executionCounterAccumulator()});
+            if (references.used.empty())
             {
                 return StageResult::failure(
                     IntegrationError(IntegrationErrorCode::InvalidConfiguration,
                                      QStringLiteral("Normalization reference frame not found in group inputs"),
-                                     referenceLight.canonicalPath(), groupLabel));
+                                     references.notRead.front().canonicalPath(), groupLabel));
             }
-            else
+            const std::vector<FrameId>& referenceFrames = references.used;
+            WorkflowManifest::IntegrationGroup stackedGroup = group;
+            if (!references.notRead.empty())
             {
-                warn(QStringLiteral("Reference frame was not available; using the first available frame."));
+                warn(ImageIntegration::normalizationReferencesNotReadText(references));
+                stackedGroup.normalizationReferenceFrames = referenceFrames;
             }
+            const auto referenceFound =
+                std::find_if(stackedLights.begin(), stackedLights.end(), [&](const FrameId& light) {
+                    return light.identityKey() == referenceFrames.front().identityKey();
+                });
+            auto referenceIndex = static_cast<std::size_t>(std::distance(stackedLights.begin(), referenceFound));
 
             // The stack's identity, and whether the master on disk already is it.
             const InputsFingerprint inputsFingerprint = fingerprintInputs(stackInputs);
             const QString artifactHash = computeStackedLightArtifactHash(
-                manifest, group, inputsFingerprint.fingerprint, plan.transformsFingerprint, plan.distortionFingerprint,
-                plan.cometProductsFingerprint, nullptr);
+                manifest, stackedGroup, inputsFingerprint.fingerprint, plan.transformsFingerprint,
+                plan.distortionFingerprint, plan.cometProductsFingerprint, nullptr);
             const bool canSkip = group.skipIfExists && !manifest.reprocessExisting;
             if (canSkip && tracker.isArtifactValid(outputPath, artifactHash))
             {
@@ -2812,6 +2813,13 @@ StageResult LightsStackingStage::execute(const WorkflowManifest& manifest, Cance
             groupResult.registrationInputPolicy = plan.policy;
             groupResult.lightFrameCount = static_cast<int>(stackedLights.size());
             groupResult.droppedLights = plan.dropped;
+            if (sanitized.normalizationMode != NormalizationMode::None)
+            {
+                for (const FrameId& reference : referenceFrames)
+                {
+                    groupResult.normalizationReferences << reference.canonicalPath();
+                }
+            }
             groupTiming.beginFinalization();
 
             const bool embedsWcs = stage_utils::supportsEmbeddedWcsOutput(outputPath);

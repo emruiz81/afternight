@@ -386,6 +386,30 @@ TEST(ReportSettingsFacts, TheNormalizationsReferenceSaysWhoChoseIt)
     EXPECT_EQ(decisionOf(manual, QStringLiteral("Normalization Reference: Reference Frames")), nullptr);
 }
 
+// The light planned as the reference may be one the stack does not read; the report names the one the group was
+// normalized to in its place, which the group's result states.
+TEST(ReportSettingsFacts, TheNormalizationsReferenceIsTheOneTheStackUsed)
+{
+    auto scenario = built(ReportScenarioId::OneMonoMaster);
+    ASSERT_TRUE(scenario.has_value());
+    WorkflowManifest::IntegrationGroup& group = scenario->manifest.integrationGroups.front();
+    ASSERT_GE(group.lightFiles.size(), 2u);
+    group.stacking.normalizationMode = NormalizationMode::Global;
+    group.stacking.normalizationReferenceMode = NormalizationReferenceMode::Automatic;
+    group.normalizationReferenceFrames = {group.lightFiles.front()};
+    const FrameId used = group.lightFiles.back();
+    const auto result = std::find_if(
+        scenario->result.integrationGroupResults.begin(), scenario->result.integrationGroupResults.end(),
+        [&group](const IntegrationGroupResult& candidate) { return candidate.groupKey == group.groupKey.toString(); });
+    ASSERT_TRUE(result != scenario->result.integrationGroupResults.end());
+    result->normalizationReferences = {used.canonicalPath()};
+
+    const ReportModel model = buildScenarioModel(*scenario);
+    EXPECT_EQ(valueOf(model.masters.front().settings, QStringLiteral("Normalization Reference"),
+                      QStringLiteral("Reference Frames")),
+              QFileInfo(used.canonicalPath()).fileName());
+}
+
 TEST(ReportSettingsFacts, LocalNormalizationStatesItsOwnSettingsAndTheGlobalMethodItSets)
 {
     auto scenario = built(ReportScenarioId::OneMonoMaster);

@@ -14,6 +14,7 @@
 #include "processes/ImageIntegration/core/NormalizationOptionParsing.h"
 #include "processes/ImageIntegration/core/RegistrationSettingsUtils.h"
 #include "processes/ImageIntegration/core/CometStackingMode.h"
+#include "processes/ImageIntegration/workflow/NormalizationReferences.h"
 #include "processes/ProcessCommonUtils.h"
 
 #include "controls/settings/SettingsDefaults.h"
@@ -27,7 +28,6 @@
 #include <QSet>
 
 #include <algorithm>
-#include <limits>
 #include <set>
 #include <unordered_map>
 
@@ -288,8 +288,7 @@ std::vector<FrameId> selectNormalizationReferenceFrames(const IntegrationDataMod
         }
     }
 
-    if (settings.normalizationReferenceMode == NormalizationReferenceMode::Manual &&
-        !settings.manualNormalizationReference.trimmed().isEmpty())
+    if (ImageIntegration::normalizationReferenceNamedByHand(settings))
     {
         const FrameId manual(settings.manualNormalizationReference);
         for (const auto& id : frameIds)
@@ -337,8 +336,9 @@ std::vector<FrameId> selectNormalizationReferenceFrames(const IntegrationDataMod
         return QString();
     };
 
-    std::vector<FrameId> ordered = rankFramesByQualityScore(frameIds, getMetrics, getFilter);
-    if (ordered.empty())
+    std::vector<FrameId> references =
+        ImageIntegration::rankNormalizationReferences(frameIds, settings, getMetrics, getFilter);
+    if (references.empty())
     {
         std::sort(frameIds.begin(), frameIds.end());
 
@@ -354,136 +354,47 @@ std::vector<FrameId> selectNormalizationReferenceFrames(const IntegrationDataMod
         return {frameIds.front()};
     }
 
+    const std::size_t count = ImageIntegration::automaticNormalizationReferenceCount(settings);
+    if (references.size() > count)
+    {
+        references.erase(references.begin() + static_cast<std::ptrdiff_t>(count), references.end());
+    }
+    if (!logged)
+    {
+        return references;
+    }
+
     if (settings.normalizationMode == NormalizationMode::Local && settings.localNormalization.enabled)
     {
-        auto rankByCriteria = [&]() -> std::vector<FrameId> {
-            const auto criteria =
-                ImageIntegration::parseLocalNormEvaluationCriteria(settings.localNormalization.evaluationCriteria);
-
-            if (criteria == ImageIntegration::LocalNormEvaluationCriteria::QualityScore ||
-                criteria == ImageIntegration::LocalNormEvaluationCriteria::PsfSignalWeight)
-            {
-                return ordered;
-            }
-
-            struct ScoredFrame
-            {
-                FrameId id;
-                double score = -std::numeric_limits<double>::infinity();
-            };
-
-            std::vector<ScoredFrame> scored;
-            scored.reserve(frameIds.size());
-
-            for (const auto& id : frameIds)
-            {
-                const auto metrics = getMetrics(id);
-                if (!metrics.has_value())
-                {
-                    continue;
-                }
-
-                const auto& m = metrics.value();
-                if (!m.succeeded)
-                {
-                    continue;
-                }
-
-                double score = -std::numeric_limits<double>::infinity();
-                switch (criteria)
-                {
-                case ImageIntegration::LocalNormEvaluationCriteria::PsfSnr:
-                    score = m.snr;
-                    break;
-                case ImageIntegration::LocalNormEvaluationCriteria::StarCount:
-                    score = static_cast<double>(m.stars);
-                    break;
-                case ImageIntegration::LocalNormEvaluationCriteria::Median:
-                case ImageIntegration::LocalNormEvaluationCriteria::MStar:
-                    // No direct median/background metric is currently tracked in FrameQualityMetrics.
-                    // Fall back to the default quality ranking.
-                    score = frameQualityScore(m);
-                    break;
-                case ImageIntegration::LocalNormEvaluationCriteria::PsfSignalWeight:
-                case ImageIntegration::LocalNormEvaluationCriteria::QualityScore:
-                    score = frameQualityScore(m);
-                    break;
-                }
-
-                scored.push_back({id, score});
-            }
-
-            if (scored.empty())
-            {
-                return ordered;
-            }
-
-            std::sort(scored.begin(), scored.end(), [](const ScoredFrame& a, const ScoredFrame& b) {
-                if (a.score == b.score)
-                {
-                    return a.id < b.id;
-                }
-                return a.score > b.score;
-            });
-
-            std::vector<FrameId> ranked;
-            ranked.reserve(scored.size());
-            for (const auto& item : scored)
-            {
-                ranked.push_back(item.id);
-            }
-            return ranked;
-        };
-
-        std::vector<FrameId> criteria_ordered = rankByCriteria();
         const QString strategy = settings.localNormalization.referenceStrategy.trimmed();
         if (ImageIntegration::isIntegrateBestFramesLocalNormReferenceStrategy(strategy))
         {
-            const size_t max_refs =
-                (std::max<size_t>)(1, static_cast<size_t>(settings.localNormalization.maxIntegratedFrames));
-            if (criteria_ordered.size() > max_refs)
-            {
-                criteria_ordered.resize(max_refs);
-            }
-
-            if (logged)
-            {
-                LOG_INFO("Normalization reference selection: group='{}' mode=Local strategy='Integrate Best Frames' "
-                         "source=Automatic best frames eligible frames={} metrics={} -> chosen refs={} primary='{}' "
-                         "all='{}' ({})",
-                         group.key.toString().toStdString(), static_cast<int>(frameIds.size()), metrics_available,
-                         static_cast<int>(criteria_ordered.size()),
-                         criteria_ordered.front().canonicalPath().toStdString(),
-                         describeFrameList(criteria_ordered).toStdString(),
-                         describeMetrics(model.frameQualityMetrics(criteria_ordered.front())).toStdString());
-            }
-            return criteria_ordered;
+            LOG_INFO("Normalization reference selection: group='{}' mode=Local strategy='Integrate Best Frames' "
+                     "source=Automatic best frames eligible frames={} metrics={} -> chosen refs={} primary='{}' "
+                     "all='{}' ({})",
+                     group.key.toString().toStdString(), static_cast<int>(frameIds.size()), metrics_available,
+                     static_cast<int>(references.size()), references.front().canonicalPath().toStdString(),
+                     describeFrameList(references).toStdString(),
+                     describeMetrics(model.frameQualityMetrics(references.front())).toStdString());
+            return references;
         }
 
-        if (logged)
-        {
-            LOG_INFO(
-                "Normalization reference selection: group='{}' mode=Local strategy='{}' source=Automatic best frame "
-                "eligible frames={} metrics={} -> chosen refs={} primary='{}' ({})",
-                group.key.toString().toStdString(), strategy.toStdString(), static_cast<int>(frameIds.size()),
-                metrics_available, describeFrameList({criteria_ordered.front()}).toStdString(),
-                criteria_ordered.front().canonicalPath().toStdString(),
-                describeMetrics(model.frameQualityMetrics(criteria_ordered.front())).toStdString());
-        }
-        return {criteria_ordered.front()};
+        LOG_INFO("Normalization reference selection: group='{}' mode=Local strategy='{}' source=Automatic best frame "
+                 "eligible frames={} metrics={} -> chosen refs={} primary='{}' ({})",
+                 group.key.toString().toStdString(), strategy.toStdString(), static_cast<int>(frameIds.size()),
+                 metrics_available, describeFrameList(references).toStdString(),
+                 references.front().canonicalPath().toStdString(),
+                 describeMetrics(model.frameQualityMetrics(references.front())).toStdString());
+        return references;
     }
 
-    if (logged)
-    {
-        LOG_INFO(
-            "Normalization reference selection: group='{}' mode={} source=Automatic best quality eligible frames={} "
-            "metrics={} -> chosen refs={} primary='{}' ({})",
-            group.key.toString().toStdString(), normalizationModeToString(settings.normalizationMode).toStdString(),
-            static_cast<int>(frameIds.size()), metrics_available, describeFrameList({ordered.front()}).toStdString(),
-            ordered.front().canonicalPath().toStdString(),
-            describeMetrics(model.frameQualityMetrics(ordered.front())).toStdString());
-    }
-    return {ordered.front()};
+    LOG_INFO("Normalization reference selection: group='{}' mode={} source=Automatic best quality eligible frames={} "
+             "metrics={} -> chosen refs={} primary='{}' ({})",
+             group.key.toString().toStdString(), normalizationModeToString(settings.normalizationMode).toStdString(),
+             static_cast<int>(frameIds.size()), metrics_available, describeFrameList(references).toStdString(),
+             references.front().canonicalPath().toStdString(),
+             describeMetrics(model.frameQualityMetrics(references.front())).toStdString());
+    return references;
 }
 
 QString integrationFilename(const GroupKey& group_key, const GroupingOptions& options, FrameType frameType)

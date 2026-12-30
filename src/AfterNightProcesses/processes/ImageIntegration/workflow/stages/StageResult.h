@@ -657,6 +657,10 @@ struct IntegrationGroupResult
     /// too.
     std::vector<DroppedLight> droppedLights;
 
+    /// The lights the group was normalized to, the one its lights are brought to first: the manifest's, or the best of
+    /// the lights stacked where the one the application chose was not among them. Empty for a group not normalized.
+    QStringList normalizationReferences;
+
     // Rejection maps generated alongside this stacked output.
     std::vector<RejectionMapResult> rejectionMaps;
 

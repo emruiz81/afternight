@@ -1895,6 +1895,14 @@ The stack reads the coefficients through `stackNormalizationInputsFor`
 (`workflow/stages/StackNormalizationArtifacts.h`). `Test_ImageIntegration`'s `LightsNormalizationTest`,
 `LightsDrizzleTest` and `NormalizationDocumentTest` hold them.
 
+A manifest names a group's normalization reference before the run, and on a first run before any light is measured, so
+the light it names may be one the registration then refuses. `normalizationReferencesAmong`
+(`workflow/NormalizationReferences.h`) settles it over the lights a stage reads: the named lights that are among them,
+else the best of them by the registration's records, ranked as the manifest ranks a group already measured. The
+normalization and the stack each ask, so they agree; the coefficients and the master are stated under the light used,
+so a later run, whose manifest names that light itself, reuses both. The run warns of a named light that is not in the
+stack, and only a light a person named fails the group when it is not there.
+
 ### Stacking and the final publication (`workflow/stages/LightsStackingStage.h`, `workflow/stages/StackFrameSources.h`, `workflow/stages/StackMasterWcs.h`, `processes/core/LinearChannelMatch.h`)
 
 A group's lights reach `executeStack` in one admitted operation through `stage_utils::WorkflowStackFrameSource` - each

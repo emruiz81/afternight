@@ -19,6 +19,7 @@
 #include "processes/ImageIntegration/workflow/ArtifactTracker.h"
 #include "processes/ImageIntegration/workflow/ExecutionPreparationSnapshot.h"
 #include "processes/ImageIntegration/workflow/ManifestHashing.h"
+#include "processes/ImageIntegration/workflow/NormalizationReferences.h"
 #include "processes/ImageIntegration/workflow/WorkflowStageCompanions.h"
 #include "processes/ImageIntegration/workflow/WorkflowStageServices.h"
 #include "processes/ImageIntegration/workflow/stages/NormalizationArtifactSupport.h"
@@ -1505,17 +1506,6 @@ StageResult LightsNormalizationStage::execute(const WorkflowManifest& manifest, 
             std::sort(inputFrames.begin(), inputFrames.end());
             inputFrames.erase(std::unique(inputFrames.begin(), inputFrames.end()), inputFrames.end());
 
-            const bool userReferences = !group.normalizationReferenceFrames.empty();
-            std::vector<FrameId> referenceFrames =
-                userReferences ? group.normalizationReferenceFrames : std::vector<FrameId>{inputFrames.front()};
-            if (!userReferences)
-            {
-                reporter.logger().warning(QStringLiteral(
-                    "No normalization reference frames were provided; falling back to the first light frame."));
-            }
-            reporter.logger().operationDetail(QStringLiteral("Reference frames"),
-                                              stage_utils::describeReferenceSelection(group.stacking, referenceFrames));
-
             // A standard global group whose stack warps its lights as it reads them may reuse coefficients measured
             // for that route without reading a registered light.
             const bool drizzled = group.drizzle.has_value() && group.drizzle->enabled;
@@ -1548,6 +1538,36 @@ StageResult LightsNormalizationStage::execute(const WorkflowManifest& manifest, 
             }
 
             // The references, among the lights measured.
+            std::vector<FrameId> measuredLights;
+            measuredLights.reserve(plan.frames.size());
+            for (const MeasuredFrame& frame : plan.frames)
+            {
+                measuredLights.push_back(frame.logical);
+            }
+            if (group.normalizationReferenceFrames.empty())
+            {
+                reporter.logger().warning(QStringLiteral(
+                    "No normalization reference frames were provided; falling back to the first light frame."));
+            }
+            const ImageIntegration::GroupNormalizationReferences references =
+                ImageIntegration::normalizationReferencesAmong(
+                    group, measuredLights,
+                    {metricsPath, plan.registrationSettingsVersion, executionCounterAccumulator()});
+            if (references.used.empty())
+            {
+                return StageResult::failure(
+                    IntegrationError(IntegrationErrorCode::InvalidConfiguration,
+                                     QStringLiteral("Normalization reference frame not found in group inputs"),
+                                     references.notRead.front().canonicalPath(), groupLabel));
+            }
+            if (!references.notRead.empty())
+            {
+                reporter.logger().warning(ImageIntegration::normalizationReferencesNotReadText(references));
+            }
+            const std::vector<FrameId>& referenceFrames = references.used;
+            reporter.logger().operationDetail(QStringLiteral("Reference frames"),
+                                              stage_utils::describeReferenceSelection(group.stacking, referenceFrames));
+
             MeasurementSettings settings;
             settings.method = useLocal
                                   ? an::NormalizationMethod::AdditiveScaling
@@ -1556,33 +1576,14 @@ StageResult LightsNormalizationStage::execute(const WorkflowManifest& manifest, 
             for (const FrameId& reference : referenceFrames)
             {
                 const auto found =
-                    std::find_if(plan.frames.begin(), plan.frames.end(), [&](const MeasuredFrame& frame) {
-                        return frame.logical.identityKey() == reference.identityKey();
-                    });
-                if (found == plan.frames.end())
-                {
-                    if (userReferences &&
-                        group.stacking.normalizationReferenceMode == NormalizationReferenceMode::Manual)
-                    {
-                        return StageResult::failure(
-                            IntegrationError(IntegrationErrorCode::InvalidConfiguration,
-                                             QStringLiteral("Normalization reference frame not found in group inputs"),
-                                             reference.canonicalPath(), groupLabel));
-                    }
-                    reporter.logger().warning(QStringLiteral("Reference frame %1 is not measured and is left out.")
-                                                  .arg(QFileInfo(reference.canonicalPath()).fileName()));
-                    continue;
-                }
-                const auto index = static_cast<std::size_t>(std::distance(plan.frames.begin(), found));
+                    std::find_if(measuredLights.begin(), measuredLights.end(),
+                                 [&](const FrameId& light) { return light.identityKey() == reference.identityKey(); });
+                const auto index = static_cast<std::size_t>(std::distance(measuredLights.begin(), found));
                 if (std::find(settings.references.begin(), settings.references.end(), index) ==
                     settings.references.end())
                 {
                     settings.references.push_back(index);
                 }
-            }
-            if (settings.references.empty())
-            {
-                settings.references.push_back(0u);
             }
             settings.primaryReference = settings.references.front();
 

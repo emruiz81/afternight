@@ -292,6 +292,46 @@ protected:
         ASSERT_TRUE(registered.isSuccess()) << registered.error.toLogString().toStdString();
     }
 
+    /// Three lights, the first without a star, so the registration refuses it, and named as the group's normalization
+    /// reference, as a manifest names the first light before any is measured. Of the two others the second is the
+    /// better: it holds twice the stars, and its background lies at 0.10 over the other's 0.05. The registration aligns
+    /// them to it, and the alignment writes both.
+    void registerWithTheNamedReferenceRefused()
+    {
+        m_registration.groupKey = GroupKey{QStringLiteral("reg|160x120|Lum")};
+        m_registration.settings.autoReferenceDuringRegistration = false;
+        m_registration.settings.enrichWithGaiaCatalog = false;
+        m_registration.settings.transformMode = QStringLiteral("Linear");
+        m_registration.settings.transformation = QStringLiteral("Affine");
+        m_integration.registrationGroupKey = m_registration.groupKey;
+        const auto objectCard = [](const std::string& object) {
+            return FixtureCard{"OBJECT", object, "", an::tests::fixtures::FixtureCardKind::Text};
+        };
+        m_stars = starCatalogue(30u, 17u);
+        std::vector<FixtureStar> fewer(m_stars.begin(), m_stars.begin() + 15);
+        m_refusedPath = writeStarLight(QStringLiteral("light_001"), {}, 73u, 0.05, {objectCard("Refused")});
+        m_lightPath = writeStarLight(QStringLiteral("light_002"),
+                                     movedStars(fewer, [](double x, double y) { return std::pair{x + 4.0, y - 3.0}; }),
+                                     72u, 0.05, {objectCard("Fewer stars")});
+        m_referencePath = writeStarLight(QStringLiteral("light_003"), m_stars, 71u, 0.10, {objectCard("More stars")});
+        m_registration.lightFiles = {FrameId(m_refusedPath), FrameId(m_lightPath), FrameId(m_referencePath)};
+        m_registration.referenceFrame = FrameId(m_referencePath);
+        m_registration.settings.referenceImage = FrameId(m_referencePath).canonicalPath();
+        m_integration.lightFiles = m_registration.lightFiles;
+        m_integration.lightExposureSeconds = {60.0, 60.0, 60.0};
+        m_integration.stacking.normalizationMode = NormalizationMode::Global;
+        m_integration.normalizationReferenceFrames = {FrameId(m_refusedPath)};
+        m_manifest.registrationGroups = {m_registration};
+        m_manifest.integrationGroups = {m_integration};
+        LightsRegistrationStage registration;
+        const StageResult registered = m_run.run(registration, m_manifest);
+        ASSERT_TRUE(registered.isSuccess()) << registered.error.toLogString().toStdString();
+        ASSERT_TRUE(registered.isPartialSuccess()) << "the light without a star was registered";
+        LightsAlignmentStage alignment;
+        const StageResult aligned = m_run.run(alignment, m_manifest);
+        ASSERT_TRUE(aligned.isSuccess()) << aligned.error.toLogString().toStdString();
+    }
+
     /// Three starless lights on one sky, registered from their own solutions with the Intersection canvas: the
     /// reference, and a panel either side of it that overlaps it by sixty columns and the other panel by none, so no
     /// area is common to all three while each overlaps the reference's own plane.
@@ -559,6 +599,7 @@ protected:
     WorkflowManifest::RegistrationGroup m_registration;
     WorkflowManifest::IntegrationGroup m_integration;
     std::vector<FixtureStar> m_stars;
+    QString m_refusedPath;
     QString m_referencePath;
     QString m_lightPath;
 };
@@ -3276,6 +3317,115 @@ TEST_F(LightsStackingTest, ALightWithNoRegisteredOutputIsNamedAmongTheLightsTheS
     {
         EXPECT_NE(FrameId(weight.light).identityKey(), FrameId(third).identityKey());
     }
+}
+
+// A run names a group's normalization reference before any light is measured, so the light it names may be one the
+// registration then refuses. The group is normalized to the best of the lights its stack reads instead - by the
+// normalization and by the stack alike - and the run says so. The stack failed the group, naming a light nobody chose.
+TEST_F(LightsStackingTest, AnAutomaticReferenceTheRegistrationRefusedGivesWayToTheBestLightOfTheStack)
+{
+    ASSERT_NO_FATAL_FAILURE(registerWithTheNamedReferenceRefused());
+    updateGroup([](auto& group) { group.skipIfExists = true; });
+    LightsNormalizationStage normalization;
+    const StageResult normalized = m_run.run(normalization, m_manifest);
+    ASSERT_TRUE(normalized.isSuccess()) << normalized.error.toLogString().toStdString();
+
+    const StageResult result = stack();
+    ASSERT_TRUE(result.isSuccess()) << result.error.toLogString().toStdString();
+    ASSERT_EQ(result.groupResults.size(), 1u);
+    const IntegrationGroupResult& group = result.groupResults.front();
+    EXPECT_EQ(group.lightFrameCount, 2);
+    const QString warnings = result.warnings.join(QLatin1Char('\n'));
+    EXPECT_TRUE(anyContains(result.warnings, QStringLiteral("Normalization reference not in the stack: light_001.fits. "
+                                                            "The group is normalized to light_003.fits.")))
+        << warnings.toStdString();
+    EXPECT_FALSE(anyContains(result.warnings, QStringLiteral("measures its own"))) << warnings.toStdString();
+    ASSERT_EQ(group.normalizationReferences.size(), 1);
+    EXPECT_EQ(FrameId(group.normalizationReferences.front()).identityKey(), FrameId(m_referencePath).identityKey());
+
+    // The master stands at that light's level and carries its cards.
+    const auto written = readWrittenImage(masterPath());
+    ASSERT_TRUE(written.has_value());
+    ASSERT_TRUE(written->card("OBJECT").has_value());
+    EXPECT_NE(written->card("OBJECT")->find("More stars"), std::string::npos) << *written->card("OBJECT");
+    const auto stacked = meanOf(masterPath());
+    ASSERT_TRUE(stacked.has_value());
+    EXPECT_GT(*stacked, 0.09);
+
+    // Planned again with the lights measured, the group names that light itself: neither stage has anything to redo.
+    updateGroup([this](auto& planned) { planned.normalizationReferenceFrames = {FrameId(m_referencePath)}; });
+    const QString coefficients =
+        stage_utils::normalizationArtifactPath(m_manifest, m_manifest.integrationGroups.front());
+    const QDateTime measured = QFileInfo(coefficients).lastModified();
+    ASSERT_TRUE(measured.isValid());
+    ASSERT_TRUE(m_run.run(normalization, m_manifest).isSuccess());
+    EXPECT_EQ(QFileInfo(coefficients).lastModified(), measured);
+    const StageResult again = stack();
+    ASSERT_TRUE(again.isSuccess()) << again.error.toLogString().toStdString();
+    EXPECT_EQ(again.reusedGroups.size(), 1u);
+}
+
+// A person who asks for a reference of their own and names none has the application choose, so a reference it chose
+// that is not in the stack gives way there too.
+TEST_F(LightsStackingTest, AReferenceToBeChosenByHandThatNobodyChoseGivesWayAsAnAutomaticOne)
+{
+    ASSERT_NO_FATAL_FAILURE(registerWithTheNamedReferenceRefused());
+    updateGroup([](auto& group) {
+        group.stacking.normalizationReferenceMode = NormalizationReferenceMode::Manual;
+        group.stacking.manualNormalizationReference.clear();
+    });
+    LightsNormalizationStage normalization;
+    const StageResult normalized = m_run.run(normalization, m_manifest);
+    ASSERT_TRUE(normalized.isSuccess()) << normalized.error.toLogString().toStdString();
+    const StageResult result = stack();
+    ASSERT_TRUE(result.isSuccess()) << result.error.toLogString().toStdString();
+}
+
+// A reference chosen by hand that the stack does not read fails the group, naming that light, rather than normalizing
+// the group to a light nobody chose.
+TEST_F(LightsStackingTest, AReferenceChosenByHandThatTheStackDoesNotReadFailsTheGroupNamingIt)
+{
+    ASSERT_NO_FATAL_FAILURE(registerWithTheNamedReferenceRefused());
+    updateGroup([this](auto& group) {
+        group.stacking.normalizationReferenceMode = NormalizationReferenceMode::Manual;
+        group.stacking.manualNormalizationReference = FrameId(m_refusedPath).canonicalPath();
+    });
+    const StageResult result = stack();
+    ASSERT_FALSE(result.errorReport.errors.empty() && !result.isFailure()) << "the group is stacked";
+    const IntegrationError& error = result.isFailure() ? result.error : result.errorReport.errors.front();
+    EXPECT_EQ(error.code(), IntegrationErrorCode::InvalidConfiguration);
+    EXPECT_TRUE(error.toLogString().contains(FrameId(m_refusedPath).canonicalPath()))
+        << error.toLogString().toStdString();
+    EXPECT_FALSE(QFileInfo::exists(masterPath()));
+}
+
+// Of several references a local normalization integrates, the first the stack reads is the one it is brought to, as the
+// normalization measured the group; only the ones left out are said.
+TEST_F(LightsStackingTest, OfSeveralNamedReferencesTheFirstInTheStackIsUsed)
+{
+    ASSERT_NO_FATAL_FAILURE(registerWithTheNamedReferenceRefused());
+    updateGroup([this](auto& group) {
+        group.stacking.normalizationMode = NormalizationMode::Local;
+        group.stacking.localNormalization.enabled = true;
+        group.stacking.localNormalization.referenceStrategy = QStringLiteral("Integrate Best Frames");
+        group.normalizationReferenceFrames = {FrameId(m_refusedPath), FrameId(m_lightPath), FrameId(m_referencePath)};
+    });
+    LightsNormalizationStage normalization;
+    const StageResult normalized = m_run.run(normalization, m_manifest);
+    ASSERT_TRUE(normalized.isSuccess()) << normalized.error.toLogString().toStdString();
+    const StageResult result = stack();
+    ASSERT_TRUE(result.isSuccess()) << result.error.toLogString().toStdString();
+    ASSERT_EQ(result.groupResults.size(), 1u);
+    const QString warnings = result.warnings.join(QLatin1Char('\n'));
+    EXPECT_TRUE(anyContains(result.warnings, QStringLiteral("Normalization reference not in the stack: light_001.fits. "
+                                                            "The group is normalized to light_002.fits, "
+                                                            "light_003.fits.")))
+        << warnings.toStdString();
+    EXPECT_FALSE(anyContains(result.warnings, QStringLiteral("measures its own"))) << warnings.toStdString();
+    const auto written = readWrittenImage(masterPath());
+    ASSERT_TRUE(written.has_value());
+    ASSERT_TRUE(written->card("OBJECT").has_value());
+    EXPECT_NE(written->card("OBJECT")->find("Fewer stars"), std::string::npos) << *written->card("OBJECT");
 }
 
 // The detail is the master's centre at full scale: 960 by 540 pixels of a master larger than that, and the whole of a
