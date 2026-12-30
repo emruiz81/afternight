@@ -113,7 +113,7 @@ stretched and finished in AfterNight. The stretch, the curve and the history sho
 | Background | Background Extraction, Auto Gradient Removal |
 | Color calibration | Photometric Color Calibration, Spectrophotometric Color Calibration, Background Neutralization, SCNR, Linear Match |
 | Color and composition | LRGB Combination, NBRGB Combination, Channel Composition, Narrowband Palette Composer, NB Color Mapper, Color Saturation, Pixel Math |
-| Noise reduction | Non-Local Bayes, Patch PCA Denoise, Total Variation Denoise, Wavelet Denoise, GRAYCstoration, DeepSNR, Bilateral Filter, Median Filter |
+| Noise reduction | Non-Local Bayes, Total Variation Denoise, DeepSNR, Bilateral Filter, Median Filter |
 | Detail | Multiscale Linear Transform, Unsharp Mask, Local Contrast Enhancement, CLA Histogram Equalization, High Pass, Dark Structure Enhance |
 | Stars | Starnet++, Star Mask, Star Reduction, Starmask Recombination, Star Profiler |
 | Preprocessing and geometry | Image Calibration, Cosmetic Correction, Debayer, Image Registration, Image Stacking, Crop, Rotate, Resize |
